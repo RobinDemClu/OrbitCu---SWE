@@ -216,7 +216,7 @@ The project was run as a series of experiments. For each one, the rule and the s
 Capacity table from free sources & None exists plant by plant; operator documents leave large holes & Own list from operator documents\\
 Smelter list graded A/B/C by operator evidence & 8 A, 11 B, 10 C (no recent confirmation that they run) & \textcolor{done}{Kept}\\
 Furnace position from VIIRS heat density, then Sentinel-2 & 10 sites high confidence, 5 medium, 14 low & \textcolor{done}{Kept}\\
-Low-confidence sites placed by hand, then a Sentinel-2 hot-cluster search (App.~\ref{sec:moved}) & 7 moved on 27 Nov.; on 29 Nov.\ 6 confirmed, 2 reverted, Kutch kept on its clearance documents, 5 still not found & \textcolor{done}{Kept}; 6 sites open\\
+Low-confidence sites placed by hand, then a Sentinel-2 hot-cluster search (App.~\ref{sec:moved}) & 7 moved on 27 Nov.; on 29 Nov.\ 6 confirmed, 2 reverted, Kutch kept on its clearance documents, Toyo kept after a visual check, 5 still not found & \textcolor{done}{Kept}; 5 sites open\\
 \midrule
 \multicolumn{3}{@{}l}{\sffamily\bfseries\color{copper} Measuring activity}\\
 Hot pixels on images, usual rule (TAI $>0.45$) & Fires on 95\,\% of clear images over central Paris (false alarms) & \textcolor{todo}{Replaced}\\
@@ -999,7 +999,7 @@ Image intensity, fine adjustment, \SOtwo{} fusion, more Chinese sites, nickel & 
 \toprule
 \textbf{\#} & \textbf{Task} & \textbf{Owner}\\
 \midrule
-1 & Check the Toyo candidate pixel and place Kamoa, Dahej, Gresik, Manyar and Onahama from site maps (no heat seen); choose slot 30 and Manyar's capacity & Baptiste\\
+1 & Place Kamoa, Dahej, Gresik, Manyar and Onahama from site maps (no heat seen); choose slot 30 and Manyar's capacity & Baptiste\\
 2 & \SOtwo: measure the December 2024 software step (and a Norilsk-specific step); add country statistics to test more sites; use \SOtwo{} with heat in the daily estimate & Ethan\\
 3 & Redo \SOtwo{} fits at the moved sites; re-test the image fine adjustment, intensity and surprise flags with more published figures; add the ``VIIRS, else hot images'' surprise flag to the weekly status & Radu\\
 4 & Add the daily image score to the dashboard data & Radu\\
@@ -1033,33 +1033,33 @@ target delay and availability of the results · tools for scheduling, storage an
 3 & Kamoa-Kakula & DR Congo & Ivanhoe Mines / Zijin & 500 & A & low\\
 4 & Kutch Copper (Mundra) & India & Adani Enterprises & 500 & A & medium\\
 5 & Birla Copper (Dahej) & India & Hindalco & 421 & A & low\\
-6 & Jinguan (Tongling) & China & Tongling Nonferrous & 480 & B & low\\
+6 & Jinguan (Tongling) & China & Tongling Nonferrous & 480 & B & medium\\
 7 & Glogow I + II & Poland & KGHM & 475 & A & high\\
 8 & Chuquicamata & Chile & Codelco & 450 & C & high\\
 9 & Jinchuan Fangchenggang & China & Jinchuan Group & 450 & C & medium\\
 10 & Hamburg & Germany & Aurubis & 450 & A & medium\\
-11 & Toyo (Niihama) & Japan & Sumitomo Metal Mining & 450 & C & low\\
+11 & Toyo (Niihama) & Japan & Sumitomo Metal Mining & 450 & C & medium\\
 12 & Saganoseki & Japan & JX Advanced Metals & 450 & B & high\\
-13 & Chifeng Yunjin & China & Yunnan Copper (45\,\%) & 400 & B & low\\
-14 & Southeast Copper (Ningde) & China & Yunnan Copper / Chinalco & 400 & B & low\\
+13 & Chifeng Yunjin & China & Yunnan Copper (45\,\%) & 400 & B & medium\\
+14 & Southeast Copper (Ningde) & China & Yunnan Copper / Chinalco & 400 & B & medium\\
 15 & Xiangguang (Yanggu) & China & Xiangguang Copper & 400 & C & medium\\
-16 & Dongying Fangyuan & China & Dongying Fangyuan & 400 & C & low\\
+16 & Dongying Fangyuan & China & Dongying Fangyuan & 400 & C & medium\\
 17 & Caletones (El Teniente) & Chile & Codelco & 250 & B & high\\
 18 & Norilsk Copper Plant & Russia & Nornickel & 400 & C & high\\
 19 & Pirdop & Bulgaria & Aurubis & 360 & A & high\\
 20 & Ilo & Peru & Southern Copper & 360 & B & high\\
 21 & Jinchuan HQ (Jinchang) & China & Jinchuan Group & 350 & C & high\\
-22 & Heding (Fuyang) & China & Jiangxi Copper JV & 350 & B & low\\
-23 & Jinlong (Tongling) & China & Tongling Nonferrous & 350 & B & low\\
+22 & Heding (Fuyang) & China & Jiangxi Copper JV & 350 & B & medium\\
+23 & Jinlong (Tongling) & China & Tongling Nonferrous & 350 & B & medium\\
 24 & Sarcheshmeh & Iran & NICICO & 350 & C & high\\
 25 & PT Smelting (Gresik) & Indonesia & Freeport Indonesia / Mitsubishi & 342 & A & low\\
-26 & Daye Nonferrous (Huangshi) & China & China Daye Non-Ferrous & 300 & B & low\\
-27 & Chifeng Jintong & China & Tongling Nonferrous (50\,\%) & 300 & C & low\\
+26 & Daye Nonferrous (Huangshi) & China & China Daye Non-Ferrous & 300 & B & medium\\
+27 & Chifeng Jintong & China & Tongling Nonferrous (50\,\%) & 300 & C & medium\\
 28 & Onahama & Japan & Mitsubishi Materials JV & 230 & B & low\\
 29 & Manyar (PTFI smelter) & Indonesia & Freeport Indonesia & n/a & A & low\\
 30 & \emph{open slot} & & & & & \\
 \bottomrule
-\caption{The 29 smelters. ``Position'' is how sure we are of the furnace coordinates. Sources, quotes and dates for each site are in \code{data/registry/smelter\_registry.csv}.}
+\caption{The 29 smelters. ``Position'' is how sure we are of the furnace coordinates, after the second position search of 29 November 2026 (Appendix~\ref{sec:moved}). Sources, quotes and dates for each site are in \code{data/registry/smelter\_registry.csv}.}
 \end{longtable}
 }
 
@@ -1438,7 +1438,7 @@ The Kutch ``hit'' among the surprise flags (Q3 2026) disappears: it came from th
   \item \textbf{Confirmed (hot cluster within 0.15\,km), now medium confidence:} Dongying, Heding, Jinlong, Daye, Jinguan, Chifeng Jintong.
   \item \textbf{Reverted:} Chifeng Yunjin (main cluster, hot on 77\,\% of scenes, 40\,m from the earlier position and 0.9\,km from the 27 November one) and Southeast (cluster 50\,m from the earlier position, 0.4\,km from the new one). Both now medium; their data are those of the earlier position.
   \item \textbf{Kutch:} the position agrees with the environmental-clearance project centre (22.8155, 69.5756; 0.8\,km) and a published acid-plant location (0.4\,km), so it is kept (medium); the plant itself emits no detectable heat.
-  \item \textbf{Not found (still low):} Kamoa, Dahej, Gresik, Manyar, Onahama: no persistent hot pixel even in a 20\,km box; addresses are known only at estate level (Dahej GIDC Lakhigam; Jl.\ Raya Roomo, Gresik; Onahama aza Nagisa 1-1). Toyo: one pixel hot on 38--40\,\% of scenes 3.4\,km north-east of the position (33.9756, 133.2510), to be checked against a map. Enclosed modern furnaces with indoor slag handling are the likely reason.
+  \item \textbf{Not found (still low):} Kamoa, Dahej, Gresik, Manyar, Onahama: no persistent hot pixel even in a 20\,km box; addresses are known only at estate level (Dahej GIDC Lakhigam; Jl.\ Raya Roomo, Gresik; Onahama aza Nagisa 1-1). Toyo: the position is kept (medium) after a visual check (ship pier and dark concentrate stockpiles); the one pixel hot on 38--40\,\% of scenes 3.4\,km north-east lies in a tank farm (likely a flare). Enclosed modern furnaces with indoor slag handling are the likely reason why these plants show no heat.
 \end{itemize}
 The test results are unchanged by this second step (estimate 8.0 vs 11.1\,\%, surprise flags 9 right of 14, 55 stops and 57 restarts).
 
