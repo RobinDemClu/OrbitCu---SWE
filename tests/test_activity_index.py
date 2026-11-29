@@ -44,3 +44,28 @@ def test_capacity_index_counts_start_up_as_stopped_before_start():
     idx = A.capacity_index(st, [_Site("A", 100), _Site("B", 300)], start_dates={"B": "2022-01-15"})
     assert np.allclose(idx.running_share, [0.25, 0.25, 1.0, 1.0])
     assert np.allclose(idx.coverage, [1.0, 1.0, 1.0, 1.0])
+
+
+def test_weekly_surprise_viirs_first_then_images():
+    import numpy as np
+    import pandas as pd
+    from orbitcu import activity_index as A
+    weeks = pd.date_range("2024-06-02", periods=3, freq="W-SUN")
+    st = pd.DataFrame({"site_id": ["S1"] * 3 + ["S2"] * 3, "week_end": list(weeks) * 2,
+                       "r": [0.5, 1.0, 1.5, np.nan, np.nan, np.nan],
+                       "visible": [True] * 3 + [False] * 3})
+    # S2: hot on every image during the reference year, cold in the last 8 weeks
+    days = pd.date_range("2023-04-01", "2024-06-16", freq="5D")
+    hot = days < pd.Timestamp("2024-04-15")
+    sc = pd.DataFrame({"site_id": "S2", "acquired_at": days, "available_at": days + pd.Timedelta(days=1),
+                       "hot_seen": hot, "cold_seen": ~hot, "quality": "clear"})
+    out = A.weekly_surprise(st, sc).set_index(["site_id", "week_end"])
+    assert list(out.loc["S1", "surprise"]) == ["down", "none", "up"]
+    assert set(out.loc["S1", "surprise_source"]) == {"viirs"}
+    s2 = out.loc["S2"]
+    assert s2["surprise_source"].iloc[-1] == "images"
+    assert s2["surprise"].iloc[-1] == "down"
+    # an image published after the week end is not used
+    late = sc.assign(available_at=sc["acquired_at"] + pd.Timedelta(days=400))
+    out2 = A.weekly_surprise(st, late).set_index(["site_id", "week_end"])
+    assert set(out2.loc["S2", "surprise"]) == {"unknown"}
