@@ -70,11 +70,12 @@ keeps it:
 * Pushes to `developpement` run CI.
 * Pushes to `main` and tags `v*` run CI **and** publish an image.
 
-### 3.2 GitHub Actions (planned)
+### 3.2 GitHub Actions
 
-Two workflows, described in [CI_CD.md](CI_CD.md): `ci.yml` (tests, Docker
-build without push, manifest validation) and `docker-publish.yml` (GHCR
-publish with the built-in `GITHUB_TOKEN`). Free for public repositories.
+Two workflows, described in [CI_CD.md](CI_CD.md): `ci.yml` (**implemented**,
+Phase 4: tests on Python 3.10/3.12/3.14, plus a Docker build and smoke tests;
+manifest validation will be added in Phase 7) and `docker-publish.yml`
+(planned, Phase 5: GHCR publish with the built-in `GITHUB_TOKEN`). Free for public repositories.
 Private repositories get the GitHub Free minutes quota.
 
 ### 3.3 Container image (planned)

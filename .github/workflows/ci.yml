@@ -1,0 +1,93 @@
+# OrbitCu continuous integration (docs/CI_CD.md).
+# Runs the existing pytest suite and checks that the Docker image builds and works.
+# No secrets are used: the tests are offline and the image is not pushed here.
+name: CI
+
+on:
+  pull_request:
+    branches: [developpement, main]
+  push:
+    branches: [developpement, main]
+  workflow_dispatch:
+
+# Least privilege for every job: read the code, nothing else.
+permissions:
+  contents: read
+
+# One run per branch/PR; a new push cancels the outdated run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10: minimum in pyproject.toml; 3.12: Docker image; 3.14: latest stable
+        python-version: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # All extras, as in the README: tests/test_emissions.py needs scipy (emissions extra).
+      - name: Install orbitcu with all extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,era5,s5p,emissions]"
+
+      - name: Record resolved dependency versions
+        run: pip freeze --exclude-editable > resolved-requirements.txt
+
+      - name: Run the test suite (offline)
+        run: pytest -ra --junitxml=pytest-report.xml
+
+      - name: Test summary
+        if: always()
+        run: python .github/scripts/pytest_summary.py pytest-report.xml "Python ${{ matrix.python-version }}"
+
+      - name: Upload test report and versions
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-py${{ matrix.python-version }}
+          path: |
+            pytest-report.xml
+            resolved-requirements.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  docker:
+    name: Docker build and smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Build only (push: false). Publishing to GHCR is a separate workflow (Phase 5).
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: orbitcu:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke tests
+        run: bash .github/scripts/docker_smoke_test.sh orbitcu:ci

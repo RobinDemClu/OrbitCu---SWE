@@ -220,7 +220,9 @@ exactly three differences:
 Everything else (lock install, editable install, `pip check`, user,
 entrypoint, `WORKDIR`) ran exactly as written. **To confirm on a normal
 machine:** that `apt-get install libexpat1 tini` succeeds. It will also be
-checked on every pull request once CI exists (Phase 4).
+checked on every pull request by the `docker` job of
+[`ci.yml`](../.github/workflows/ci.yml) (Phase 4), which runs the same checks
+as §6 through [`docker_smoke_test.sh`](../.github/scripts/docker_smoke_test.sh).
 
 ## 7. Updating dependencies
 

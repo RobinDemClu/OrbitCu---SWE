@@ -337,3 +337,12 @@ the infrastructure:
 Phase 3 resolved R1 (editable install in the image) and part of R2 (the
 image is pinned by `docker/requirements.lock`; local installs are still
 unpinned).
+
+## Addendum, 29 November 2026 (Phase 4)
+
+* Test suite on the declared minimum **Python 3.10** (3.10.22, official
+  image): **55 passed**. pip resolves numpy 2.2.6, pandas 2.3.3 and rasterio
+  1.4.4 there. Also 55 passed on Python 3.14.10 (numpy 2.5.5, pandas 3.1.1).
+  The open question in §6 ("tests have never run on Python 3.10") is answered.
+* R11 (no CI) is addressed by `.github/workflows/ci.yml`. It still has to
+  pass its first run on GitHub.

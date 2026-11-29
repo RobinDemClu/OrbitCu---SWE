@@ -49,10 +49,10 @@ All commands and options are described in the report, section "Using the code".
 
 ## Infrastructure
 
-> **Status (29 November 2026): Docker image implemented and tested; the rest
-> is designed and documented, not implemented.** Runs are still started by
-> hand. The repository has no GitHub Actions workflow and no Kubernetes
-> manifest yet, and the image is not published. See
+> **Status (29 November 2026): Docker image and CI workflow implemented;
+> the rest is designed and documented, not implemented.** Runs are still
+> started by hand. The image is not published, and there is no Kubernetes
+> manifest yet. See
 > [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for what
 > exists, what was tested and what remains.
 
@@ -61,7 +61,8 @@ All commands and options are described in the report, section "Using the code".
 | Audit of the current code | Commands, data layout, idempotency, risks | [`docs/INFRASTRUCTURE_AUDIT.md`](docs/INFRASTRUCTURE_AUDIT.md) |
 | Architecture | GitHub → GHCR → Kubernetes CronJob → Azure Blob | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Docker (**implemented**) | [`Dockerfile`](Dockerfile): `python:3.12-slim`, pinned dependencies, non-root, tini, `/work` volume | [`docs/DOCKER.md`](docs/DOCKER.md) |
-| CI/CD | `ci.yml` (pytest 3.10/3.12, Docker build, manifest checks), `docker-publish.yml` (GHCR) | [`docs/CI_CD.md`](docs/CI_CD.md) |
+| CI (**implemented**) | [`ci.yml`](.github/workflows/ci.yml): pytest on Python 3.10/3.12/3.14 and a Docker build with smoke tests, on every PR and push to `developpement`/`main`; no secrets, SHA-pinned actions | [`docs/CI_CD.md`](docs/CI_CD.md) |
+| Image publishing (planned) | `docker-publish.yml` → GHCR | [`docs/CI_CD.md`](docs/CI_CD.md) |
 | Container image | `ghcr.io/robindemclu/orbitcu:<commit-sha>` (not published yet) | [`docs/CI_CD.md`](docs/CI_CD.md) |
 | Kubernetes and daily schedule | CronJob `orbitcu-daily` 06:30 UTC (`concurrencyPolicy: Forbid`), upload 12:00 UTC, manual backfill Job | [`docs/KUBERNETES.md`](docs/KUBERNETES.md) |
 | Storage | Durable Azure Blob copy (copy-only, soft delete, versioning) and a PVC working copy | [`docs/STORAGE.md`](docs/STORAGE.md) |

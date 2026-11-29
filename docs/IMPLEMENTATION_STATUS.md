@@ -1,22 +1,27 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **29 November 2026** (branch `feature/phase3-docker`; Phase 2
-> documentation on `feature/phase2-infrastructure-docs`, PR #13).
+> Last updated: **29 November 2026** (branch `feature/phase4-ci`, stacked on
+> `feature/phase3-docker` (PR #14) and `feature/phase2-infrastructure-docs` (PR #13)).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
 
 ## 1. Summary
 
-The **application** works and is run by hand. **Phase 3 (Docker) is
-implemented**: `Dockerfile`, `.dockerignore`, a dependency lock file,
-`.env.example` and the `.gitignore` rules for local secrets are in the
-repository, and the image was built and tested (see [DOCKER.md](DOCKER.md)
-§6). The rest of the infrastructure (CI, image publishing, Kubernetes, cloud
-storage, daily automation) is **designed and documented but not
-implemented**: there is no `.github/workflows/`, no `infra/` and no cloud
-resource. Nothing has been deployed to any cluster or cloud, and the image is
-not published.
+The **application** works and is run by hand. Two infrastructure parts are
+implemented:
+
+* **Phase 3 (Docker):** `Dockerfile`, `.dockerignore`, a dependency lock
+  file, `.env.example` and the `.gitignore` rules for local secrets. The image
+  was built and tested ([DOCKER.md](DOCKER.md) §6).
+* **Phase 4 (CI):** `.github/workflows/ci.yml` runs pytest on Python 3.10,
+  3.12 and 3.14, plus a Docker build with smoke tests. It was validated
+  locally ([CI_CD.md](CI_CD.md) §7), but **has not run on GitHub yet**.
+
+The rest (image publishing, Kubernetes, cloud storage, daily automation) is
+**designed and documented but not implemented**: there is no `infra/` and no
+cloud resource. Nothing has been deployed to any cluster or cloud, and the
+image is not published.
 
 ## 2. Existing functionality (verified)
 
@@ -40,7 +45,9 @@ not published.
 | Dependency lock for the image | `docker/requirements.lock` | ✅ | 75 lines, Python 3.12/Linux; update procedure in [DOCKER.md](DOCKER.md) §7 |
 | `.env.example`, `.gitignore` additions | `.env.example`, `.gitignore` | ✅ | Placeholders only; `git check-ignore` confirmed `.env`, `.env.*`, `rclone.conf`, `/work/`, `/logs/`, `*.tmp` are ignored and `.env.example` is not |
 | Published image | `ghcr.io/robindemclu/orbitcu` | ❌ | Phase 5 |
-| CI workflow | `.github/workflows/ci.yml` | 📝 | YAML parsed; never run on GitHub |
+| CI workflow | `.github/workflows/ci.yml`, `.github/scripts/` | ✅ (local) | Phase 4. Schema-valid, SHA-pinned, `contents: read`, no secrets. Test suite verified on Python 3.10, 3.13 and 3.14; smoke test passes on the good image and fails on a broken one. **First real run on GitHub pending** (it starts with the PR). |
+| Action updates | `.github/dependabot.yml` | ✅ (local) | Monthly grouped PR into `developpement`; schema-valid |
+| Branch protection requiring CI | GitHub settings | ❌ | A repo admin sets it after the first run ([CI_CD.md](CI_CD.md) §6) |
 | Image publishing (GHCR) | `.github/workflows/docker-publish.yml` | 📝 | YAML parsed; never run. The package must be made public, or a pull secret used |
 | Kubernetes manifests | `infra/kubernetes/*.yaml` | 🧪 | Structural checks passed; `kubectl kustomize`, kubeconform and `apply --dry-run=server` **not run** |
 | Daily pipeline script | `infra/scripts/daily.sh` | 🧪 | Dry run, missing-key and SIGTERM tests passed in the local image; no real API run |
@@ -64,7 +71,7 @@ The infrastructure work did not change any application code.
 | G4 | `optical`/`firms`/`s5p` overwrite per-window files; `era5` never refreshes a month | Not usable for daily accumulation | Per-month files, or append mode |
 | G5 | Registry path tied to `__file__` (`REPO_ROOT`) | Forces an editable install | Optional `ORBITCU_REGISTRY_DIR` override |
 | G6 | Fusion, indices, copper estimate and trading have no CLI | They cannot be scheduled | Add commands as these modules mature |
-| G7 | No pinned dependencies | Builds are not reproducible | Constraints file from CI |
+| G7 | No pinned dependencies in `pyproject.toml` | Local installs are not reproducible (the image is pinned since Phase 3) | CI records the resolved versions of each run (artifact `tests-py<version>`) |
 | G8 | README said 24 tests, the report says 42, the real count is 55 | Confusing | README fixed; the LaTeX report still says 42 |
 
 ## 5. Next steps (in order)
@@ -74,10 +81,12 @@ The infrastructure work did not change any application code.
    additions~~ (done, Phase 3). **Remaining:** build once on a team laptop to
    confirm the `apt-get install libexpat1 tini` line (`docker build -t
    orbitcu:dev .`).
-3. Add `.github/workflows/ci.yml` (the `tests` job first). Check Python 3.10.
-   Turn on branch protection on `main`.
-4. Add `infra/kubernetes/` and `infra/scripts/daily.sh`, plus the
-   `docker-build` and `k8s-manifests` CI jobs. Add
+3. ~~Add `.github/workflows/ci.yml`; check Python 3.10~~ (done, Phase 4:
+   3.10, 3.12 and 3.14 pass locally). **Remaining:** check the first GitHub run
+   on the PR, then a repo admin turns on branch protection on `main`, requiring
+   the 4 CI checks.
+4. Add `infra/kubernetes/` and `infra/scripts/daily.sh`, plus a
+   `k8s-manifests` job in `ci.yml` (kustomize build and kubeconform). Add
    `COPY infra/scripts/ infra/scripts/` to the `Dockerfile` in the same change,
    because the planned CronJob runs `/app/infra/scripts/daily.sh`.
 5. Add `docker-publish.yml`, publish the first image from `main`, and make
