@@ -1043,11 +1043,12 @@ function renderCompare() {
 // ---------- strategies (markets tab) ----------
 const SCOL = { candidate: "--run", rejected: "--stop", noedge: "--unk" };
 function renderStrategies() {
-  const S = DATA.strategies || [];
+  const S = (DATA.strategies || []).filter(x => x.status === "candidate");
   if (!S.length) return;
   if (!S.some(x => x.id === state.strat)) state.strat = S[0].id;
   const nTot = (DATA.nowcast?.searches || []).reduce((a, r) => a + r[2], 0);
-  document.getElementById("stratIntro").innerHTML = `${nTot ? `About ${fr(nTot)} strategies were tested in ${DATA.nowcast.searches.length} searches.` : ""} Only one survived the controls for luck. It is now frozen and tracked on live data. The other two below show what was tried and why it failed. Click a strategy to see its backtest and its economic logic.`;
+  document.getElementById("stratIntro").innerHTML = `${nTot ? `About ${fr(nTot)} strategies were tested in ${DATA.nowcast.searches.length} searches.` : ""} Only the candidates that survived the controls for luck are shown: ${S.length === 1 ? "one strategy, now frozen and tracked on live data" : S.length + " strategies"}.`;
+  document.getElementById("stratCards").hidden = S.length < 2;
   document.getElementById("stratCards").innerHTML = S.map((x, k) => { const c = x.curve.v; const lo = d3.min(c), hi = d3.max(c);
     const d = c.map((v, i) => `${i ? "L" : "M"}${(i / (c.length - 1) * 100).toFixed(2)},${(38 - (v - lo) / ((hi - lo) || 1) * 34).toFixed(2)}`).join("");
     return `<button class="strat" data-s="${x.id}" aria-pressed="${state.strat === x.id}" style="--sc:var(${SCOL[x.status]})"><span class="rk">#${k + 1}</span><span class="tag" style="color:var(${SCOL[x.status]})">${esc(x.status_label)}</span><b>${esc(x.name)}</b>
