@@ -13,7 +13,7 @@
 | `CDSAPI_URL` | `src/orbitcu/ingest/era5.py` | Not secret (endpoint) | Optional, ConfigMap |
 | `PC_SDK_SUBSCRIPTION_KEY` | `planetary-computer` library | Optional; OrbitCu works anonymously | Not used |
 | Storage credential (Azure SAS URL, or S3 key pair) | rclone (planned) | Blob container `orbitcu` | Kubernetes Secret `orbitcu-storage` (`rclone.conf`) |
-| `GITHUB_TOKEN` | GitHub Actions (planned) | Built-in, per run | Provided by GitHub; nothing to store |
+| `GITHUB_TOKEN` | GitHub Actions (`ci.yml`: read-only, `contents: read`; publishing in Phase 5) | Built-in, per run | Provided by GitHub; nothing to store |
 | GHCR pull token | Kubernetes (only if the package is private) | `read:packages` | Secret `ghcr-pull` |
 
 **No credential is needed to run the tests or to build the image.**
@@ -26,8 +26,8 @@
    image history.
 3. Give them only at run time: `docker run --env-file .env`, or Kubernetes
    `secretRef`.
-4. GitHub Secrets are used **only** by GitHub Actions, and the planned
-   workflows need none besides `GITHUB_TOKEN`. Do not upload data-provider
+4. GitHub Secrets are used **only** by GitHub Actions, and the workflows
+   need none besides `GITHUB_TOKEN`. `ci.yml` references no secret at all. Do not upload data-provider
    keys to GitHub.
 5. Least privilege everywhere: a SAS without the delete permission, CI jobs
    with `contents: read`, `packages: write` only on the publish job, no
