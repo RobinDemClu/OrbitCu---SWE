@@ -213,6 +213,45 @@ tr[data-site] { cursor: pointer; } tr[data-site]:hover td { background: var(--pl
 footer { color: var(--muted); font-size: 0.8rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 24px; }
 footer p { margin: 0; }
 footer strong { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); display: block; font-size: 0.78rem; }
+.strats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .strats { grid-template-columns: 1fr; } }
+.strat { text-align: left; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-top: 4px solid var(--sc); padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; position: relative; }
+.strat[aria-pressed="true"] { border-color: var(--ink); border-top-color: var(--sc); box-shadow: inset 0 0 0 1px var(--ink); background: var(--plate); }
+.strat b { font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.15; padding-right: 26px; }
+.strat .rk { position: absolute; right: 10px; top: 8px; font-family: var(--font-data); font-size: 0.8rem; color: var(--muted); }
+.strat .tag { align-self: flex-start; }
+.strat .sv { display: flex; align-items: baseline; gap: 8px; } .strat .big { font-size: 1.6rem; font-weight: 500; }
+.strat svg { width: 100%; height: 40px; display: block; }
+.sdh { border-bottom: 1px solid var(--rule); border-left: 6px solid var(--sc); margin-bottom: 14px; }
+.sdh h2 { font-family: var(--font-display); font-weight: 700; font-size: 1.7rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 6px 0 4px; line-height: 1.05; }
+.sdh p { margin: 0; max-width: 95ch; }
+ol.logic { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.88rem; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.checks div { border: 1px solid var(--rule); padding: 7px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; }
+.verdict { margin-top: 14px; padding: 10px 14px; border-left: 6px solid var(--sc); background: var(--plate); font-size: 0.9rem; }
+details.ctx summary { cursor: pointer; list-style: none; display: flex; } details.ctx summary::-webkit-details-marker { display: none; }
+details.ctx summary::before { content: "▸"; margin-right: 8px; font-size: 0.9rem; align-self: center; } details.ctx[open] summary::before { content: "▾"; }
+.plate { border: 1px solid var(--rule); }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 800px) { .steps { grid-template-columns: 1fr 1fr; } }
+.steps div { border-top: 3px solid var(--ink); padding: 8px 2px; display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.steps b { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.strow { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 6px; }
+@media (max-width: 640px) { .strow { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.stn { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; } .stn b { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.stb { position: relative; } .stb svg { width: 100%; height: 22px; display: block; }
+.stb .cur { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.stb.axis { height: 14px; } .stb.axis span { position: absolute; font-family: var(--font-data); font-size: 0.66rem; color: var(--muted); border-left: 1px solid var(--border); padding-left: 3px; }
+.mult { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+@media (max-width: 800px) { .mult { grid-template-columns: 1fr; } }
+.mt { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.statusrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.sc { border: 1px solid var(--rule); padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; } .sc b { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; } .sc .tag { align-self: flex-start; }
+.mrow { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); align-items: center; }
+@media (max-width: 640px) { .mrow { grid-template-columns: minmax(0, 1fr); } }
+.mbars { display: grid; gap: 3px; } .mb { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; align-items: center; }
+.mb .bar { height: 10px; background: var(--plate); position: relative; display: block; } .mb .bar span { position: absolute; left: 0; top: 0; bottom: 0; }
+.mb .m { font-family: var(--font-data); font-size: 0.78rem; text-align: right; }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -224,6 +263,7 @@ footer strong { font-family: var(--font-display); font-weight: 600; letter-spaci
       <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
       <button role="tab" data-tab="site" aria-selected="false">Site</button>
       <button role="tab" data-tab="production" aria-selected="false">Production</button>
+      <button role="tab" data-tab="nowcast" aria-selected="false">Nowcast</button>
       <button role="tab" data-tab="alerts" aria-selected="false">Alerts<span class="badge" id="alertBadge" hidden></span></button>
       <button role="tab" data-tab="markets" aria-selected="false">Markets</button>
       <button role="tab" data-tab="compare" aria-selected="false">Compare</button>
@@ -328,6 +368,37 @@ footer strong { font-family: var(--font-display); font-weight: 600; letter-spaci
     </div>
   </section>
 
+  <!-- NOWCAST -->
+  <section id="tab-nowcast" role="tabpanel" hidden>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="kpis" id="ncTiles"></div>
+      <div class="frame pad">
+        <h3 class="sec-title"><span class="n">N1</span>China refined copper output: satellite nowcast vs official figure</h3>
+        <p class="hint">Each month, 5 days after it ends, the model gives China's refined copper output from the satellite status of the Chinese smelters, about 11 days before the National Bureau of Statistics publishes it. Each point below was made with only the data available on that day (out-of-sample test, March 2022 to October 2026; January and February are published together and skipped).</p>
+        <div class="chart" id="ncChart"></div>
+        <div class="keys"><span><span class="swl" style="border-color:var(--rep)"></span>Official (NBS)</span><span><span class="swl" style="border-color:var(--est)"></span>Satellite nowcast</span><span><span class="sw" style="background:var(--est);opacity:.22"></span>80 % range</span><span><span class="swd" style="border-color:var(--muted)"></span>Best forecast without satellites</span></div>
+      </div>
+      <div class="two">
+        <div class="frame pad"><h3 class="sec-title"><span class="n">N2</span>Did the satellites help this month?</h3><p class="hint">Error of the forecast without satellites minus error of the satellite nowcast, kt. Green: the satellite nowcast was closer; red: it was further away.</p><div class="chart" id="ncGain"></div></div>
+        <div class="frame pad"><h3 class="sec-title"><span class="n">N3</span>Accuracy, 48 months</h3><div class="scroll"><table class="t" id="ncTable"></table></div><p class="hint" style="margin-top:8px">The satellite nowcast is closer than the best naive forecast in most months (Diebold-Mariano test p = 0.04) and beats all 56 time-shifted placebo signals. The gain is real but small: useful as one input, not as a stand-alone product.</p></div>
+      </div>
+      <div class="frame pad">
+        <h3 class="sec-title"><span class="n">N4</span>How the nowcast is made</h3>
+        <div class="steps">
+          <div><b>1 · Status</b><span>VIIRS night heat gives the weekly status (running / stopped) of the 12 Chinese smelters in the registry, about one third of China's output.</span></div>
+          <div><b>2 · Signal</b><span>Share of their capacity running in the month, minus its own 12-month median: a low share means less output than usual.</span></div>
+          <div><b>3 · Benchmark</b><span>The best forecast without satellites: a mix of last month's figure and the same month last year times recent growth.</span></div>
+          <div><b>4 · Nowcast</b><span>Benchmark plus the satellite signal, weights re-estimated each month on past data only; the 80 % range comes from past errors.</span></div>
+        </div>
+      </div>
+      <div class="frame pad">
+        <h3 class="sec-title"><span class="n">N5</span>Real-time supply gauges</h3>
+        <p class="hint">What the satellites say now about all 29 smelters, ahead of any company or official figure.</p>
+        <div class="tiles" id="ncGauges"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ALERTS -->
   <section id="tab-alerts" role="tabpanel" hidden>
     <div class="frame pad">
@@ -346,22 +417,38 @@ footer strong { font-family: var(--font-display); font-weight: 600; letter-spaci
   <!-- MARKETS -->
   <section id="tab-markets" role="tabpanel" hidden>
     <div style="display:flex;flex-direction:column;gap:14px">
-      <div class="filters frame"><span class="lbl">Period</span><div class="chips" id="mkRange"></div><span class="code">Prices: COMEX and LME weekly closes; company shares: monthly closes (Yahoo, adjusted), in local currency</span></div>
-      <div class="two">
-        <div class="frame pad"><h3 class="sec-title"><span class="n">M1</span>Copper price</h3><p class="hint">USD per tonne. COMEX is quoted in USD per pound and converted (× 2,204.62).</p><div class="chart" id="mkCu"></div><div class="keys"><span><span class="swl" style="border-color:var(--c1)"></span>LME 3-month</span><span><span class="swl" style="border-color:var(--c2)"></span>COMEX front month</span></div></div>
-        <div class="frame pad"><h3 class="sec-title"><span class="n">M2</span>LME copper stocks</h3><p class="hint">Tonnes in LME warehouses. Falling stocks usually mean a tight physical market.</p><div class="chart" id="mkStock"></div></div>
-      </div>
-      <div class="two">
-        <div class="frame pad"><h3 class="sec-title"><span class="n">M3</span>Base metals, indexed</h3><p class="hint">LME 3-month prices, 100 at the start of the period.</p><div class="chart" id="mkBase"></div><div class="keys"><span><span class="swl" style="border-color:var(--c1)"></span>Copper</span><span><span class="swl" style="border-color:var(--c3)"></span>Aluminium</span><span><span class="swl" style="border-color:var(--c7)"></span>Zinc</span></div></div>
-        <div class="frame pad"><h3 class="sec-title"><span class="n">M4</span>LME cash minus 3-month</h3><p class="hint">USD per tonne. Above zero (backwardation): metal is wanted now, a sign of short supply.</p><div class="chart" id="mkSpread"></div></div>
-      </div>
       <div class="frame pad">
+        <h3 class="sec-title"><span class="n">S1</span>Trading strategies built on the satellite signals</h3>
+        <p class="hint" id="stratIntro"></p>
+        <div class="strats" id="stratCards"></div>
+      </div>
+      <div class="frame" id="stratDetail"></div>
+      <div class="frame pad">
+        <h3 class="sec-title"><span class="n">S2</span>Every search, and what survived</h3>
+        <p class="hint">Testing many strategies always produces some that look good by luck. Each search was therefore checked against placebo signals (the same signal shifted in time, which cannot carry real information): a result counts only if almost no placebo does as well.</p>
+        <div class="scroll"><table class="t" id="searchTable"></table></div>
+      </div>
+      <details class="frame pad ctx" id="mkCtx">
+        <summary><span class="sec-title" style="margin:0"><span class="n">M</span>Market context: copper prices, stocks and company shares</span></summary>
+        <div style="display:flex;flex-direction:column;gap:14px;margin-top:12px">
+      <div class="filters"><span class="lbl">Period</span><div class="chips" id="mkRange"></div><span class="code">Prices: COMEX and LME weekly closes; company shares: monthly closes (Yahoo, adjusted), in local currency</span></div>
+      <div class="two">
+        <div class="pad plate"><h3 class="sec-title"><span class="n">M1</span>Copper price</h3><p class="hint">USD per tonne. COMEX is quoted in USD per pound and converted (× 2,204.62).</p><div class="chart" id="mkCu"></div><div class="keys"><span><span class="swl" style="border-color:var(--c1)"></span>LME 3-month</span><span><span class="swl" style="border-color:var(--c2)"></span>COMEX front month</span></div></div>
+        <div class="pad plate"><h3 class="sec-title"><span class="n">M2</span>LME copper stocks</h3><p class="hint">Tonnes in LME warehouses. Falling stocks usually mean a tight physical market.</p><div class="chart" id="mkStock"></div></div>
+      </div>
+      <div class="two">
+        <div class="pad plate"><h3 class="sec-title"><span class="n">M3</span>Base metals, indexed</h3><p class="hint">LME 3-month prices, 100 at the start of the period.</p><div class="chart" id="mkBase"></div><div class="keys"><span><span class="swl" style="border-color:var(--c1)"></span>Copper</span><span><span class="swl" style="border-color:var(--c3)"></span>Aluminium</span><span><span class="swl" style="border-color:var(--c7)"></span>Zinc</span></div></div>
+        <div class="pad plate"><h3 class="sec-title"><span class="n">M4</span>LME cash minus 3-month</h3><p class="hint">USD per tonne. Above zero (backwardation): metal is wanted now, a sign of short supply.</p><div class="chart" id="mkSpread"></div></div>
+      </div>
+      <div class="pad plate">
         <h3 class="sec-title"><span class="n">M5</span>Company shares, indexed</h3>
         <p class="hint">100 at the start of the period. Pick up to 8 companies: smelter operators (with the smelters they run) and copper fabricators.</p>
         <div class="chips" id="mkPick" style="margin-bottom:10px"></div>
         <div class="chart" id="mkShares"></div>
         <div class="keys" id="mkSharesKeys"></div>
       </div>
+        </div>
+      </details>
     </div>
   </section>
 
@@ -369,15 +456,13 @@ footer strong { font-family: var(--font-display); font-weight: 600; letter-spaci
   <section id="tab-compare" role="tabpanel" hidden>
     <div style="display:flex;flex-direction:column;gap:14px">
       <div class="filters frame">
-        <span class="lbl">Compare up to 4 smelters</span>
+        <span class="lbl">Smelters</span>
         <div class="cmp-pick" id="cmpPick"></div>
         <span class="lbl">Period</span><div class="chips" id="cmpRange"></div>
       </div>
-      <div class="frame pad"><h3 class="sec-title"><span class="n">C1</span>Activity ratio</h3><p class="hint">VIIRS activity compared with the same weeks of the previous 3 years, 4-week average. 1 = usual level; below 0.6 (dashed) = stopped.</p><div class="chart" id="cmpAct"></div><div class="keys" id="cmpKeys"></div></div>
-      <div class="two">
-        <div class="frame pad"><h3 class="sec-title"><span class="n">C2</span>Hot images</h3><p class="hint">Share of clear Sentinel-2 / Landsat images with a confirmed hot spot, 3-month average.</p><div class="chart" id="cmpImg"></div></div>
-        <div class="frame pad"><h3 class="sec-title"><span class="n">C3</span>Key facts</h3><div class="scroll"><table class="t" id="cmpTable"></table></div></div>
-      </div>
+      <div class="frame pad"><h3 class="sec-title"><span class="n">C1</span>Running or stopped, week by week</h3><p class="hint">One row per smelter: green running, red stopped, grey unknown. The black line is the week chosen on the slider.</p><div id="cmpStrips"></div></div>
+      <div class="frame pad"><h3 class="sec-title"><span class="n">C2</span>Activity level</h3><p class="hint">Night heat compared with the same weeks of the 3 previous years (13-week average). 1 = usual level; below the red line (0.6) = stopped. Same scale for every smelter.</p><div class="mult" id="cmpMult"></div></div>
+      <div class="frame pad"><h3 class="sec-title"><span class="n">C3</span>Side by side</h3><div id="cmpBars"></div></div>
     </div>
   </section>
 
@@ -417,7 +502,7 @@ const stAt = (s, i) => s.status[i] || "u";
 const activeStop = (s, i) => s.events.find(e => e.event === "stop" && wIndex(e.start) <= i && wIndex(e.end) >= i);
 
 // ---------- state + shareable link ----------
-const state = { tab: "overview", w: NW - 1, sel: sites[0].id, sub: "activity", cmp: [], mk: "3y", cmpR: "all", shares: ["NDA.DE", "KGH.WA", "SCCO", "600362.SS", "FCX"],
+const state = { tab: "overview", w: NW - 1, sel: sites[0].id, sub: "activity", cmp: [], mk: "3y", cmpR: "all", shares: ["NDA.DE", "KGH.WA", "SCCO", "600362.SS", "FCX"], strat: "americas-japan",
   f: { q: "", country: "", operator: "", status: "", conf: "" }, alertTypes: ["stop", "restart", "fast", "surprise"], playing: null };
 function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
@@ -428,16 +513,17 @@ function readHash() {
   if (h.get("cmp")) state.cmp = h.get("cmp").split(",").filter(x => byId[x]).slice(0, 4);
   if (h.get("shares")) state.shares = h.get("shares").split(",").slice(0, 8);
   if (h.get("period")) state.mk = h.get("period");
+  if (h.get("strategy")) state.strat = h.get("strategy");
 }
 function writeHash() {
   const h = new URLSearchParams({ tab: state.tab, site: state.sel, week: W[state.w], sub: state.sub });
   if (state.cmp.length) h.set("cmp", state.cmp.join(","));
-  if (state.tab === "markets") { h.set("shares", state.shares.join(",")); h.set("period", state.mk); }
+  if (state.tab === "markets") { h.set("strategy", state.strat); h.set("shares", state.shares.join(",")); h.set("period", state.mk); }
   state.hash = h.toString();
   // a page opened from a preview frame (about:srcdoc, sandbox) cannot change its address: keep the view in memory only
   if (/^(https?|file):$/.test(location.protocol)) { try { history.replaceState(null, "", "#" + state.hash); } catch (e) { /* ignore */ } }
 }
-if (!state.cmp.length) state.cmp = sites.slice(0, 3).map(s => s.id);
+if (!state.cmp.length) state.cmp = ["CN-GUIXI", "KR-ONSAN", "DE-HAMBURG"].filter(id => byId[id]);
 readHash();
 function showLinkBox(link, msg) {
   const el = document.getElementById("toast"); clearTimeout(toast.h);
@@ -472,10 +558,10 @@ document.addEventListener("pointermove", e => {
 
 // ---------- generic line chart with crosshair ----------
 // series: [{name, color (css var), v: [..] aligned to x, dash?}], x: array of ISO dates
-function lineChart(el, { x, series, h = 220, yFmt = v => fr(v), yMin, yMax, refs = [], cursor = null, onPick = null, W0 = 900, area = false }) {
+function lineChart(el, { x, series, h = 220, yFmt = v => fr(v), yMin, yMax, refs = [], cursor = null, onPick = null, W0 = 900, area = false, band = null, tipExtra = null }) {
   const m = { l: 52, r: 10, t: 8, b: 22 }, iw = W0 - m.l - m.r, ih = h - m.t - m.b, n = x.length;
   if (!n || !series.length) { el.innerHTML = `<p class="empty">No data for this selection.</p>`; return; }
-  const vals = series.flatMap(s => s.v.filter(v => v != null && Number.isFinite(v)));
+  const vals = series.flatMap(s => s.v.filter(v => v != null && Number.isFinite(v))).concat(band ? [...band.lo, ...band.hi].filter(v => v != null) : []);
   if (!vals.length) { el.innerHTML = `<p class="empty">No data for this selection.</p>`; return; }
   let lo = yMin ?? d3.min(vals), hi = yMax ?? d3.max(vals); if (lo === hi) { lo -= 1; hi += 1; }
   const pad = (hi - lo) * 0.06; if (yMin == null) lo -= pad; if (yMax == null) hi += pad;
@@ -488,6 +574,8 @@ function lineChart(el, { x, series, h = 220, yFmt = v => fr(v), yMin, yMax, refs
   x.forEach((d, i) => { const yy = d.slice(0, 4); if (yy !== lastY) { yrs.push([i, yy]); lastY = yy; } });
   const step = Math.ceil(yrs.length / 8);
   yrs.forEach(([i, yy], k) => { if (i > 0 && k % step === 0) o += `<line x1="${X(i)}" x2="${X(i)}" y1="${m.t + ih}" y2="${m.t + ih + 4}" stroke="${css("--border")}"></line><text class="ax" x="${X(i) + 3}" y="${h - 6}">${yy}</text>`; });
+  if (band) { let top = "", bot = ""; band.lo.forEach((v, i) => { if (v == null) return; top += (top ? "L" : "M") + X(i).toFixed(1) + "," + Y(band.hi[i]).toFixed(1); bot = "L" + X(i).toFixed(1) + "," + Y(v).toFixed(1) + bot; });
+    o += `<path d="${top}${bot}Z" fill="${css(band.color)}" opacity="0.2"></path>`; }
   series.forEach(s => {
     let d = "", pen = false;
     s.v.forEach((v, i) => { if (v == null || !Number.isFinite(v)) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + "," + Y(Math.max(lo, Math.min(hi, v))).toFixed(1); pen = true; });
@@ -501,7 +589,7 @@ function lineChart(el, { x, series, h = 220, yFmt = v => fr(v), yMin, yMax, refs
   const idxAt = e => { const r = svgEl.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W0; return Math.max(0, Math.min(n - 1, Math.round((px - m.l) / iw * (n - 1)))); };
   hit.addEventListener("pointermove", e => {
     const i = idxAt(e); xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
-    showTip(`<b>${x[i].length > 7 ? fdate(x[i]) : fmonth(x[i])}</b>` + series.map(s => `<div class="r"><span class="sw" style="background:${css(s.color)}"></span>${esc(s.name)}: ${s.v[i] == null ? "–" : yFmt(s.v[i], true)}</div>`).join(""), e);
+    showTip(`<b>${x[i].length > 7 ? fdate(x[i]) : fmonth(x[i])}</b>` + series.map(s => `<div class="r"><span class="sw" style="background:${css(s.color)}"></span>${esc(s.name)}: ${s.v[i] == null ? "–" : yFmt(s.v[i], true)}</div>`).join("") + (tipExtra ? tipExtra(i) : ""), e);
   });
   hit.addEventListener("pointerleave", () => { xh.setAttribute("visibility", "hidden"); tip.hidden = true; });
   if (onPick) hit.addEventListener("click", e => onPick(idxAt(e)));
@@ -927,21 +1015,114 @@ function renderCompare() {
   const add = document.getElementById("cmpAdd"); if (add) add.addEventListener("click", () => { const nxt = sites.find(s => !state.cmp.includes(s.id)); state.cmp.push(nxt.id); renderCompare(); writeHash(); });
   document.getElementById("cmpRange").innerHTML = RANGES.map(([k, l]) => `<button class="chip" data-r="${k}" aria-pressed="${state.cmpR === k}">${l === "Since 2018" ? "Since 2019" : l}</button>`).join("");
   document.querySelectorAll("#cmpRange .chip").forEach(b => b.addEventListener("click", () => { state.cmpR = b.dataset.r; renderCompare(); }));
-  const ss = state.cmp.map(id => byId[id]);
-  const i0 = sliceRange(W, state.cmpR), x = W.slice(i0);
-  const smooth = a => a.map((v, i) => { const w = a.slice(Math.max(0, i - 3), i + 1).filter(z => z != null); return w.length ? d3.mean(w) : null; });
-  lineChart(document.getElementById("cmpAct"), { x, h: 260, yMin: 0, yMax: 2, refs: [{ v: 0.6, color: "--stop" }, { v: 1 }], cursor: state.w - i0 >= 0 ? state.w - i0 : null,
-    series: ss.map((s, j) => ({ name: s.name, color: PAL[j], v: smooth(s.r).slice(i0) })), yFmt: v => fr(v, 1), onPick: i => setWeek(i + i0) });
-  document.getElementById("cmpKeys").innerHTML = ss.map((s, j) => `<span><span class="swl" style="border-color:var(${PAL[j]})"></span>${esc(s.name)}</span>`).join("");
-  // images, monthly 3-month mean on a common month axis
-  const m0 = W[i0].slice(0, 7), mEnd = W[NW - 1].slice(0, 7), months = []; for (let t = ym(m0); t <= ym(mEnd); t++) months.push(`${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, "0")}`);
-  lineChart(document.getElementById("cmpImg"), { x: months, W0: 640, yMin: 0, yMax: 100, series: ss.map((s, j) => { const mp = Object.fromEntries(s.images.map(im => [im.m, im.share * 100]));
-    const raw = months.map(mm => mp[mm] ?? null); return { name: s.name, color: PAL[j], v: raw.map((v, i) => { const w = raw.slice(Math.max(0, i - 2), i + 1).filter(z => z != null); return w.length ? d3.mean(w) : null; }) }; }), yFmt: v => fr(v) + "%" });
-  const rowsT = [["Country", s => esc(s.country)], ["Operator", s => esc(s.operator)], ["Capacity", s => s.capacity_kt ? fr(s.capacity_kt) + " kt" : "–"],
-    ["Status now", s => `<span class="dot ${ST[stAt(s, state.w)].cls}"></span> ${ST[stAt(s, state.w)].label}`], ["Dated stops", s => s.events.filter(e => e.event === "stop").length],
-    ["Status known", s => fr(s.status.split("").filter(c => c !== "u").length / NW * 100) + " %"], ["Hot images", s => s.img_cov ? fr(s.images.reduce((a, im) => a + im.share, 0) / Math.max(1, s.images.length) * 100) + " %" : "–"],
-    ["Published figures", s => s.reported.length || "none"], ["Position confidence", s => CONF[s.confidence] || s.confidence]];
-  document.getElementById("cmpTable").innerHTML = `<thead><tr><th></th>${ss.map((s, j) => `<th><span class="sw" style="background:var(${PAL[j]});display:inline-block;width:9px;height:9px;border-radius:50%"></span> ${esc(s.name)}</th>`).join("")}</tr></thead><tbody>${rowsT.map(([l, f]) => `<tr><td class="lbl">${l}</td>${ss.map(s => `<td>${f(s)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  const ss = state.cmp.map(id => byId[id]), i0 = sliceRange(W, state.cmpR), i1 = NW - 1;
+  // C1 status strips
+  const yrTicks = (() => { const t = []; let ly = null; for (let i = i0; i <= i1; i++) { const y = W[i].slice(0, 4); if (y !== ly) { if (i > i0) t.push([i, y]); ly = y; } } return t; })();
+  const pos = i => (i - i0) / (i1 - i0 + 1) * 100;
+  document.getElementById("cmpStrips").innerHTML = ss.map((s, j) => { const seg = s.status.slice(i0, i1 + 1).split(""), k = seg.filter(c => c !== "u"), run = k.length ? k.filter(c => c === "r").length / k.length : null;
+    return `<div class="strow"><div class="stn"><span class="sw" style="background:var(${PAL[j]});border-radius:50%"></span><b>${esc(s.name)}</b><span class="code">${run == null ? "no status" : fr(run * 100) + " % running"}</span></div><div class="stb">${stripSvg(s, i0, i1, 16)}<span class="cur" style="left:${pos(state.w)}%"></span></div></div>`; }).join("")
+    + `<div class="strow"><div class="stn"></div><div class="stb axis">${yrTicks.map(([i, y]) => `<span style="left:${pos(i)}%">${y}</span>`).join("")}</div></div>`;
+  // C2 small multiples
+  const smooth = a => a.map((v, i) => { const w = a.slice(Math.max(0, i - 12), i + 1).filter(z => z != null); return w.length >= 4 ? d3.mean(w) : null; });
+  const x = W.slice(i0);
+  document.getElementById("cmpMult").innerHTML = ss.map((s, j) => `<div><div class="mt"><span class="sw" style="background:var(${PAL[j]});border-radius:50%"></span>${esc(s.name)}</div><div class="chart" id="cm${j}"></div></div>`).join("");
+  ss.forEach((s, j) => lineChart(document.getElementById("cm" + j), { x, W0: 560, h: 170, yMin: 0, yMax: 2, refs: [{ v: 0.6, color: "--stop" }, { v: 1 }], cursor: state.w - i0 >= 0 ? state.w - i0 : null,
+    series: [{ name: s.name, color: PAL[j], v: smooth(s.r).slice(i0), w: 2.2 }], yFmt: v => fr(v, 1), onPick: i => setWeek(i + i0) }));
+  // C3 bars
+  const hot = s => s.images.length ? d3.mean(s.images, im => im.share) * 100 : null;
+  const run52 = s => { const seg = s.status.slice(Math.max(0, state.w - 51), state.w + 1).split("").filter(c => c !== "u"); return seg.length ? seg.filter(c => c === "r").length / seg.length * 100 : null; };
+  const metrics = [["Capacity", s => s.capacity_kt, v => fr(v) + " kt/yr", null],
+    ["Running, last 52 weeks", run52, v => fr(v) + " %", 100], ["Status known (all weeks)", s => s.status.split("").filter(c => c !== "u").length / NW * 100, v => fr(v) + " %", 100],
+    ["Clear images with a hot spot", hot, v => fr(v) + " %", 100], ["Dated stops since 2019", s => s.events.filter(e => e.event === "stop").length, v => fr(v), null],
+    ["Published output figures", s => s.reported.length, v => v ? fr(v) : "none", null]];
+  document.getElementById("cmpBars").innerHTML = `<div class="statusrow">${ss.map((s, j) => { const c = stAt(s, state.w); return `<div class="sc"><span class="sw" style="background:var(${PAL[j]});border-radius:50%"></span><b>${esc(s.name)}</b><span class="code">${esc(s.country)} · ${esc(opBase(s.operator))}</span><span class="tag" style="color:var(${ST[c].v})">${ST[c].label}</span></div>`; }).join("")}</div>`
+    + metrics.map(([l, f, fmt, mx]) => { const vals = ss.map(f), top = mx ?? (d3.max(vals) || 1);
+      return `<div class="mrow"><div class="lbl">${l}</div><div class="mbars">${ss.map((s, j) => `<div class="mb"><span class="bar"><span style="width:${vals[j] == null ? 0 : (vals[j] ? Math.max(1, vals[j] / top * 100) : 0)}%;background:var(${PAL[j]})"></span></span><span class="m">${vals[j] == null ? "–" : fmt(vals[j])}</span></div>`).join("")}</div></div>`; }).join("");
+}
+
+// ---------- strategies (markets tab) ----------
+const SCOL = { candidate: "--run", rejected: "--stop", noedge: "--unk" };
+function renderStrategies() {
+  const S = DATA.strategies || [];
+  if (!S.length) return;
+  if (!S.some(x => x.id === state.strat)) state.strat = S[0].id;
+  const nTot = (DATA.nowcast?.searches || []).reduce((a, r) => a + r[2], 0);
+  document.getElementById("stratIntro").innerHTML = `${nTot ? `About ${fr(nTot)} strategies were tested in ${DATA.nowcast.searches.length} searches.` : ""} Only one survived the controls for luck. It is now frozen and tracked on live data. The other two below show what was tried and why it failed. Click a strategy to see its backtest and its economic logic.`;
+  document.getElementById("stratCards").innerHTML = S.map((x, k) => { const c = x.curve.v; const lo = d3.min(c), hi = d3.max(c);
+    const d = c.map((v, i) => `${i ? "L" : "M"}${(i / (c.length - 1) * 100).toFixed(2)},${(38 - (v - lo) / ((hi - lo) || 1) * 34).toFixed(2)}`).join("");
+    return `<button class="strat" data-s="${x.id}" aria-pressed="${state.strat === x.id}" style="--sc:var(${SCOL[x.status]})"><span class="rk">#${k + 1}</span><span class="tag" style="color:var(${SCOL[x.status]})">${esc(x.status_label)}</span><b>${esc(x.name)}</b>
+      <span class="sv"><span class="m big">${fr(x.stats.sharpe, 2)}</span><span class="code">Sharpe ${x.curve_label ? "· " + esc(x.curve_label) : "· backtest"}</span></span>
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${css(SCOL[x.status] === "--unk" ? "--muted" : SCOL[x.status])}" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg></button>`; }).join("");
+  document.querySelectorAll("#stratCards .strat").forEach(b => b.addEventListener("click", () => { state.strat = b.dataset.s; renderStrategies(); writeHash(); }));
+  const x = S.find(z => z.id === state.strat), st = x.stats, col = SCOL[x.status];
+  document.getElementById("stratDetail").innerHTML = `
+    <div class="pad sdh" style="--sc:var(${col})"><span class="tag" style="color:var(${col})">${esc(x.status_label)}</span><h2>${esc(x.name)}</h2><p>${esc(x.one_line)}</p></div>
+    <div class="pad" style="padding-top:0">
+      <div class="tiles">
+        <div class="tile"><div class="lbl">Sharpe ratio</div><div class="v" style="color:var(${col === "--unk" ? "--ink" : col})">${fr(st.sharpe, 2)}</div><div class="s">return per unit of risk; above 0.5 is good</div></div>
+        <div class="tile"><div class="lbl">Return per year</div><div class="v">${st.ret > 0 ? "+" : ""}${fr(st.ret, 1)}<small> %</small></div><div class="s">at ${fr(st.vol, 1)} % volatility</div></div>
+        <div class="tile"><div class="lbl">Worst fall</div><div class="v">${fr(st.maxdd, 1)}<small> %</small></div><div class="s">largest drop from a peak</div></div>
+        <div class="tile"><div class="lbl">By period</div><div class="chips">${x.halves.map(([l, v]) => `<span class="chip" style="cursor:default"><span class="code">${l}</span> <b style="color:var(${v > 0 ? "--run" : "--stop"})">${fr(v, 2)}</b></span>`).join("")}</div></div>
+      </div>
+      <h3 class="sec-title" style="margin-top:16px"><span class="n">B</span>Backtest: value of 100 invested${x.curve_label ? " · " + esc(x.curve_label) : ""}</h3>
+      <div class="chart" id="stratChart"></div>
+      <div class="keys" id="stratKeys"></div>
+      ${x.weight ? `<div class="lbl" style="margin-top:10px">Position (green long the cable makers, red short, empty = out of the market)</div><div class="chart" id="stratPos"></div>` : ""}
+      <div class="two" style="margin-top:16px">
+        <div><h3 class="sec-title"><span class="n">E</span>Economic logic</h3><ol class="logic">${x.logic.map(l => `<li>${esc(l)}</li>`).join("")}</ol></div>
+        <div><h3 class="sec-title"><span class="n">R</span>Exact rules</h3><dl class="kv">${x.rules.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
+      </div>
+      <h3 class="sec-title" style="margin-top:16px"><span class="n">L</span>Checks against luck</h3>
+      <div class="checks">${x.checks.map(([k, v]) => `<div><span class="lbl">${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}</div>
+      <div class="verdict" style="--sc:var(${col})"><b>Verdict.</b> ${esc(x.verdict)}</div>
+    </div>`;
+  const ser = [{ name: x.curve_label || "Strategy", color: col === "--unk" ? "--ink" : col, v: x.curve.v, w: 2.4 }];
+  const al = c => { const m = Object.fromEntries(c.w.map((d, i) => [d, c.v[i]])); return x.curve.w.map(d => m[d] ?? null); };
+  if (x.bench) ser.push({ name: x.bench_label, color: "--c1", v: al(x.bench) });
+  if (x.extra) ser.push({ name: x.extra_label, color: "--c2", v: al(x.extra), dash: true });
+  lineChart(document.getElementById("stratChart"), { x: x.curve.w, h: 260, refs: [{ v: 100 }], series: ser, yFmt: v => fr(v) });
+  document.getElementById("stratKeys").innerHTML = ser.map(s => `<span><span class="${s.dash ? "swd" : "swl"}" style="border-color:var(${s.color})"></span>${esc(s.name)}</span>`).join("") + (!x.bench && x.bench_label ? `<span>Benchmark: ${esc(x.bench_label)}</span>` : "");
+  if (x.weight) { const el = document.getElementById("stratPos"), n = x.weight.length, W0 = 900, h = 50, m = { l: 52, r: 10 }, bw = (W0 - m.l - m.r) / n, mx = d3.max(x.weight, Math.abs) || 1;
+    el.innerHTML = `<svg viewBox="0 0 ${W0} ${h}"><line x1="${m.l}" x2="${W0 - m.r}" y1="${h / 2}" y2="${h / 2}" stroke="${css("--rule")}"></line>${x.weight.map((v, i) => v ? `<rect x="${m.l + i * bw}" y="${v > 0 ? h / 2 - v / mx * (h / 2 - 2) : h / 2}" width="${bw + 0.2}" height="${Math.abs(v) / mx * (h / 2 - 2)}" fill="${css(v > 0 ? "--run" : "--stop")}"></rect>` : "").join("")}</svg>`; }
+  // searches
+  const sr = DATA.nowcast?.searches || [];
+  document.getElementById("searchTable").innerHTML = `<thead><tr><th>Search</th><th>Years</th><th class="num">Strategies</th><th class="num">Best Sharpe</th><th>Against placebos</th><th>Result</th></tr></thead><tbody>${sr.map(r => `<tr><td>${esc(r[0])}</td><td class="m">${r[1]}</td><td class="m num">${fr(r[2])}</td><td class="m num">${r[3]}</td><td>${esc(r[4])}</td><td><span class="tag" style="color:var(${/Candidate/.test(r[5]) ? "--run" : /Rejected/.test(r[5]) ? "--stop" : "--muted"})">${esc(r[5])}</span></td></tr>`).join("")}</tbody>`;
+}
+
+// ---------- nowcast ----------
+function renderNowcast() {
+  const N = DATA.nowcast; if (!N || !N.months) return;
+  const n = N.months.length, L = n - 1, err = (N.s1[L] / N.actual[L] - 1) * 100, sum = Object.fromEntries(N.summary.map(r => [r.model, r]));
+  const nextM = (() => { const [y, m] = N.months[L].split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; })();
+  const nextDay = (() => { const [y, m] = nextM.split("-").map(Number); return m === 12 ? `${y + 1}-01-05` : `${y}-${String(m + 1).padStart(2, "0")}-05`; })();
+  document.getElementById("ncTiles").innerHTML = `
+    <div class="kpi frame"><div class="k lbl">Latest nowcast · ${fmonth(N.months[L])}</div><div class="v">${fr(N.s1[L])}<span class="s"> kt</span></div><div class="s">made ${fdate(N.day[L])} · range ${fr(N.lo80[L])}–${fr(N.hi80[L])}</div></div>
+    <div class="kpi frame"><div class="k lbl">Official figure</div><div class="v">${fr(N.actual[L])}<span class="s"> kt</span></div><div class="s">NBS, ${fdate(N.release[L])} · nowcast ${err > 0 ? "+" : ""}${fr(err, 1)} %</div></div>
+    <div class="kpi frame"><div class="k lbl">Next nowcast · ${fmonth(nextM)}</div><div class="v" style="font-size:1.1rem">${fdate(nextDay)}</div><div class="s">official figure expected mid-month after</div></div>
+    <div class="kpi frame"><div class="k lbl">Mean error</div><div class="v">${fr(sum.S1.mape, 2)}<span class="s"> %</span></div><div class="s">vs ${fr(sum.B3.mape, 2)} % without satellites</div></div>
+    <div class="kpi frame"><div class="k lbl">Inside the 80 % range</div><div class="v">${fr(sum.S1.cover80 * 100)}<span class="s"> %</span></div><div class="s">of the 48 months tested</div></div>`;
+  lineChart(document.getElementById("ncChart"), { x: N.months, h: 280, band: { lo: N.lo80, hi: N.hi80, color: "--est" },
+    series: [{ name: "Official (NBS)", color: "--rep", v: N.actual, w: 2.4 }, { name: "Satellite nowcast", color: "--est", v: N.s1, w: 2.2 }, { name: "Without satellites", color: "--muted", v: N.b3, dash: true, w: 1.4 }],
+    yFmt: (v, t) => fr(v) + (t ? " kt" : ""), tipExtra: i => `<div>made ${fdate(N.day[i])}, published ${fdate(N.release[i])}</div>${N.share_dev[i] != null ? `<div>smelters running ${fr(N.share_dev[i], 1)} pts vs normal</div>` : ""}` });
+  // gain bars
+  const el = document.getElementById("ncGain"), W0 = 640, h = 220, m = { l: 44, r: 8, t: 8, b: 22 }, iw = W0 - m.l - m.r, ih = h - m.t - m.b;
+  const g = N.months.map((_, i) => Math.abs(N.b3[i] - N.actual[i]) - Math.abs(N.s1[i] - N.actual[i])), mx = d3.max(g, Math.abs) || 1, bw = iw / n, Y = v => m.t + ih / 2 - v / mx * (ih / 2);
+  let o = ""; [-mx, -mx / 2, 0, mx / 2, mx].forEach(v => o += `<line x1="${m.l}" x2="${m.l + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css(v ? "--grid" : "--border")}"></line><text class="ax" x="${m.l - 6}" y="${Y(v) + 3}" text-anchor="end">${v > 0 ? "+" : ""}${fr(v)}</text>`);
+  g.forEach((v, i) => o += `<rect x="${m.l + i * bw + 1}" y="${Math.min(Y(v), Y(0))}" width="${Math.max(1, bw - 2)}" height="${Math.abs(Y(v) - Y(0))}" fill="${css(v >= 0 ? "--run" : "--stop")}" data-tip="<b>${fmonth(N.months[i])}</b><br>satellite ${fr(N.s1[i])} · without ${fr(N.b3[i])} · official ${fr(N.actual[i])} kt<br>${v >= 0 ? "satellites closer by" : "satellites further by"} ${fr(Math.abs(v))} kt"></rect>`);
+  let ly = null; N.months.forEach((mm, i) => { const y = mm.slice(0, 4); if (y !== ly) { if (i) o += `<text class="ax" x="${m.l + i * bw}" y="${h - 6}">${y}</text>`; ly = y; } });
+  el.innerHTML = `<svg viewBox="0 0 ${W0} ${h}" role="img" aria-label="Monthly gain of the satellite nowcast">${o}</svg><div class="keys"><span><span class="sw" style="background:var(--run)"></span>Satellites closer · ${g.filter(v => v > 0).length} months</span><span><span class="sw" style="background:var(--stop)"></span>Further · ${g.filter(v => v < 0).length} months</span></div>`;
+  const label = { B1: "Last month's figure", B2: "Same month last year × recent growth", B3: "Best mix of the two (benchmark)", S1: "Benchmark + satellite signal", S2: "Satellite signal, variant", S3: "Satellite year-on-year change" };
+  document.getElementById("ncTable").innerHTML = `<thead><tr><th>Forecast</th><th class="num">Mean error</th><th class="num">Direction right</th><th class="num">In 80 % range</th></tr></thead><tbody>${N.summary.filter(r => r.model !== "S2").map(r => `<tr class="${r.model === "S1" ? "cur" : ""}"><td>${r.model === "S1" ? "<b>" : ""}${label[r.model] || r.model}${r.model === "S1" ? "</b>" : ""}</td><td class="m num">${fr(r.mape, 2)} % <span class="code">(${fr(r.mae)} kt)</span></td><td class="m num">${r.dir != null ? fr(r.dir * 100) + " %" : "–"}</td><td class="m num">${fr(r.cover80 * 100)} %</td></tr>`).join("")}</tbody>`;
+  // gauges
+  const wl = DATA.world, last = wl[wl.length - 1], yr = wl.slice(-52), P0 = DATA.production, q = P0.quarters, nq = q.length;
+  const tq = q.map((_, i) => P0.countries.reduce((a, c) => a + P0.values[c][i], 0));
+  const spark = (vals, col) => { const lo = d3.min(vals), hi = d3.max(vals); return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" style="height:34px"><path d="${vals.map((v, i) => `${i ? "L" : "M"}${(i / (vals.length - 1) * 100).toFixed(1)},${(28 - (v - lo) / ((hi - lo) || 1) * 26).toFixed(1)}`).join("")}" fill="none" stroke="${css(col)}" stroke-width="1.8" vector-effect="non-scaling-stroke"></path></svg>`; };
+  const cn = DATA.china, cl = cn[cn.length - 1];
+  document.getElementById("ncGauges").innerHTML = `
+    <div class="tile wide"><div class="lbl">Registry capacity running · week ending ${fdate(last.w)}</div><div class="v">${fr(last.run)}<small> of ${fr(last.total)} kt/yr</small></div><div class="gauge" style="height:12px"><span style="width:${last.run / last.total * 100}%;background:var(--run)"></span><span style="left:${last.run / last.total * 100}%;width:${(last.known - last.run) / last.total * 100}%;background:var(--stop)"></span></div><div class="s">${fr(last.share * 100)} % of known capacity running · status known for ${fr(last.cov * 100)} %</div></div>
+    <div class="tile"><div class="lbl">Running share, 52 weeks</div>${spark(yr.map(r => r.share), "--run")}<div class="s">${fr(d3.min(yr, r => r.share) * 100)}–${fr(d3.max(yr, r => r.share) * 100)} %</div></div>
+    <div class="tile"><div class="lbl">China, share running · ${fmonth(cl.m)}</div><div class="v">${fr(cl.sat)}<small> %</small></div><div class="s">official deviation ${cl.nbs > 0 ? "+" : ""}${fr(cl.nbs, 1)} %</div></div>
+    <div class="tile wide"><div class="lbl">Estimated output of the 29 smelters · ${q[nq - 1]}</div><div class="v">${fr(tq[nq - 1])}<small> kt</small></div>${spark(tq, "--est")}<div class="s">${fr((tq[nq - 1] / tq[nq - 5] - 1) * 100, 1)} % vs a year earlier</div></div>`;
 }
 
 // ---------- tabs, week ----------
@@ -970,14 +1151,16 @@ function render() {
   else if (state.tab === "site") renderSite();
   else if (state.tab === "production") renderProduction();
   else if (state.tab === "alerts") renderAlerts();
-  else if (state.tab === "markets") renderMarkets();
+  else if (state.tab === "markets") { renderStrategies(); if (document.getElementById("mkCtx").open) renderMarkets(); }
   else if (state.tab === "compare") renderCompare();
+  else if (state.tab === "nowcast") renderNowcast();
 }
 const ss0 = DATA.surprise_score;
 if (ss0) document.getElementById("surScore").textContent = `Track record: ${ss0.flags} alerts, ${ss0.hits} right, for ${ss0.surprises} surprises; median ${ss0.lead} days before publication.`;
 document.getElementById("gen").textContent = fdate(DATA.generated);
 slider.value = state.w;
-setTab(["overview", "site", "production", "alerts", "markets", "compare"].includes(state.tab) ? state.tab : "overview");
+document.getElementById("mkCtx").addEventListener("toggle", e => { if (e.target.open) renderMarkets(); });
+setTab(["overview", "site", "production", "nowcast", "alerts", "markets", "compare"].includes(state.tab) ? state.tab : "overview");
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
 new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 </script>
