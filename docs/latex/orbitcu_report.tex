@@ -762,6 +762,15 @@ Images vs VIIRS, monthly agreement & 0.71 & 0.74\\
 
 The Kutch ``hit'' among the surprise flags (Q3 2026) disappears: it came from the wrong installation. The conclusions stand: VIIRS for shutdowns, images as a back-up for surprises (9 right out of 14 flags, about 8 weeks before the official figure), no gain from intensity.
 
+\textbf{Second search, 29 November 2026 (\code{scripts/geoloc\_s2\_probe.py}).} For the 14 low-confidence smelters we looked for the furnace hall directly: the 30 clearest Sentinel-2 scenes of July 2024--November 2026 over a 10\,km box (20\,km for the five not found), the strict hot-pixel rule, and clusters of pixels hot on at least 3 scenes. On the two controls the method finds the known plants (Glogow 0.1\,km, Guixi 0.1--1.1\,km). Results:
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Confirmed (hot cluster within 0.15\,km), now medium confidence:} Dongying, Heding, Jinlong, Daye, Jinguan, Chifeng Jintong.
+  \item \textbf{Reverted:} Chifeng Yunjin (main cluster, hot on 77\,\% of scenes, 40\,m from the earlier position and 0.9\,km from the 27 November one) and Southeast (cluster 50\,m from the earlier position, 0.4\,km from the new one). Both now medium; their data are those of the earlier position.
+  \item \textbf{Kutch:} the position agrees with the environmental-clearance project centre (22.8155, 69.5756; 0.8\,km) and a published acid-plant location (0.4\,km), so it is kept (medium); the plant itself emits no detectable heat.
+  \item \textbf{Not found (still low):} Kamoa, Dahej, Gresik, Manyar, Onahama: no persistent hot pixel even in a 20\,km box; addresses are known only at estate level (Dahej GIDC Lakhigam; Jl.\ Raya Roomo, Gresik; Onahama aza Nagisa 1-1). Toyo: one pixel hot on 38--40\,\% of scenes 3.4\,km north-east of the position (33.9756, 133.2510), to be checked against a map. Enclosed modern furnaces with indoor slag handling are the likely reason.
+\end{itemize}
+The test results are unchanged by this second step (estimate 8.0 vs 11.1\,\%, surprise flags 9 right of 14, 55 stops and 57 restarts).
+
 \subsection{World activity index and dated events}\label{sec:index}
 
 \textbf{Why.} The copper estimate (Section~\ref{sec:production}) shows that heat tells reliably whether a smelter runs, stops or restarts, but not small changes in throughput. Copper prices react to supply \emph{surprises} (unplanned stops, restarts, faster or slower start-ups), not to a plant running 3\,\% lower. We therefore built two products that use only what heat measures well: a weekly capacity-weighted index and a list of dated events. Both are point-in-time and computed by \code{orbitcu.activity\_index}.
@@ -1200,7 +1209,7 @@ As a stand-alone product, no: a nowcast of Chinese refined copper with a 2.8\,\%
 \toprule
 \textbf{\#} & \textbf{Task} & \textbf{Owner}\\
 \midrule
-1 & Check Kutch (plant not seen at the new position, perhaps 2 km off), Toyo and the 8 unchanged low-confidence smelters; choose slot 30 and Manyar's capacity & Baptiste\\
+1 & Check the Toyo candidate pixel and place Kamoa, Dahej, Gresik, Manyar and Onahama from site maps (no heat seen); choose slot 30 and Manyar's capacity & Baptiste\\
 2 & \SOtwo: measure the December 2024 software step (and a Norilsk-specific step); add country statistics to test more sites; use \SOtwo{} with heat in the daily estimate & Ethan\\
 3 & Redo \SOtwo{} fits at the moved sites; re-test the image fine adjustment, intensity and surprise flags with more published figures; add the ``VIIRS, else hot images'' surprise flag to the weekly status & Radu\\
 4 & Add the daily image score to the dashboard data & Radu\\
