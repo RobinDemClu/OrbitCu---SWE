@@ -301,7 +301,7 @@ Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, tha
 \node[st] (fin) at (20.65,0) {\textbf{FINAL}\\[4pt]{\scriptsize weekly status,}\\{\scriptsize indices, events,}\\{\scriptsize estimates,}\\{\scriptsize test results,}\\{\scriptsize frozen rule}\\[4pt]{\scriptsize CSV, Parquet, JSON}};
 \foreach \k in {1,...,5} \draw[arr] (f\k.east)--(f\k.east-|fin.west);
 % use
-\node[w] (u1) at (24.0,3.3)  {Results map\\{\scriptsize six tabs, offline page}\\[-1pt]\texttt{\scriptsize sitemap}};
+\node[w] (u1) at (24.0,3.3)  {Results map\\{\scriptsize seven tabs, offline page}\\[-1pt]\texttt{\scriptsize sitemap}};
 \node[w] (u2) at (24.0,0.0)  {Trading candidate\\{\scriptsize Japanese cable makers}\\{\scriptsize frozen, followed from 30 Nov 2026}};
 \node[t] (u3) at (24.0,-3.3) {Live weekly signal\\{\scriptsize and alerts}};
 \foreach \k in {1,2,3} \draw[arr] (fin.east|-u\k)--(u\k);
