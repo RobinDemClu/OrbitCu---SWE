@@ -114,6 +114,10 @@ def build_data(data_dir: Path, sites_csv: Path = SITES_CSV) -> dict:
     sur = surprise_alerts(prod)
     im = _read(img / "image_scores_monthly.csv")
     cov = _read(img / "site_coverage.csv")
+    imall = pd.read_parquet(img / "image_scores_all.parquet") if (img / "image_scores_all.parquet").exists() else pd.DataFrame()
+    if not imall.empty:
+        imall = imall[imall["quality"].isin(["clear", "partial"])].copy()
+        imall["day"] = pd.to_datetime(imall["acquired_at"], utc=True, format="mixed").dt.tz_localize(None).dt.normalize()
     so2a = _read(so2 / "version_correction" / "so2_annual_corrected.csv")
     if so2a.empty:
         so2a = _read(so2 / "results_2022_2026" / "so2_emissions_annual.csv")
@@ -168,6 +172,7 @@ def build_data(data_dir: Path, sites_csv: Path = SITES_CSV) -> dict:
             so2_rows = [{"y": str(x.period), "e": _r(x.E_kt_yr, 1), "se": _r(x.E_se_kt_yr, 1)}
                         for x in so2a[so2a["site_id"] == sid].itertuples(index=False)]
         mv = moves.get(sid)
+        shots = _image_shots(imall, sid) if not imall.empty else None
         out.append({
             "id": sid, "name": s.smelter, "country": s.country, "operator": s.operator,
             "capacity_kt": None if pd.isna(s.capacity_kt_cu) else float(s.capacity_kt_cu),
@@ -179,7 +184,7 @@ def build_data(data_dir: Path, sites_csv: Path = SITES_CSV) -> dict:
             "images": images,
             "img_cov": None if c.empty else {"n": int(c.iloc[0]["n"]), "clear": _r(c.iloc[0]["clear"], 3),
                                               "per_month": _r(c.iloc[0]["usable_per_month"], 1)},
-            "so2": so2_rows,
+            "so2": so2_rows, "shots": shots,
         })
 
     wi = _read(ai / "weekly_index.csv")
@@ -202,7 +207,8 @@ def build_data(data_dir: Path, sites_csv: Path = SITES_CSV) -> dict:
     return {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "weeks": weeks,
             "sites": out, "world": world, "china": china, "surprise_score": sur_score,
             "production": _production_totals(prod, sites), "markets": _markets(data_dir),
-            "strategies": _strategies(data_dir), "nowcast": _nowcast(data_dir)}
+            "strategies": _strategies(data_dir), "nowcast": _nowcast(data_dir),
+            "regions": _regions(ws, sites, weeks)}
 
 
 # Listed companies linked to each smelter (operator or main shareholder), Yahoo tickers.
@@ -228,6 +234,47 @@ TICKER_CCY = {"600362.SS": "CNY", "006260.KS": "KRW", "IVN.TO": "CAD", "2899.HK"
 FABRICATORS = {"Prysmian": "Prysmian (cables)", "Nexans": "Nexans (cables)", "Mueller": "Mueller Industries (tubes)",
                "Furukawa": "Furukawa Electric", "SumitomoElec": "Sumitomo Electric", "Fujikura": "Fujikura",
                "Hailiang": "Hailiang (tubes)"}
+
+
+# Regions used by the trading tests (scripts/trading_fabricator_search.py), kept identical here.
+REGIONS = {"China": ["China"], "Asia excl. China": ["Japan", "South Korea", "India", "Indonesia", "Iran"],
+           "Europe & Russia": ["Poland", "Germany", "Bulgaria", "Russia"], "Americas & Africa": ["Chile", "Peru", "DR Congo"]}
+IMG_EPOCH = pd.Timestamp("2018-01-01")
+
+
+def _image_shots(imall: pd.DataFrame, sid: str) -> dict | None:
+    """Every usable Sentinel-2 / Landsat image of a site (one per day and sensor): day offset, sensor,
+    hot flag, SWIR excess (heat score), hot area. Compact arrays for the page."""
+    g = imall[imall["site_id"] == sid].sort_values("day")
+    if g.empty:
+        return None
+    g = g.groupby(["day", "sensor"], as_index=False).agg(hot=("hot_seen", "max"), x=("swir_excess", "max"),
+                                                          a=("hot_area_m2", "max"), q=("quality", "first"))
+    return {"d": [int((d - IMG_EPOCH).days) for d in g["day"]], "s": [1 if v == "landsat" else 0 for v in g["sensor"]],
+            "h": [int(bool(v)) for v in g["hot"]], "x": [_r(v, 1) for v in g["x"]],
+            "a": [_r((v or 0) / 1e4, 2) for v in g["a"].fillna(0)], "c": [1 if v == "clear" else 0 for v in g["q"]]}
+
+
+def _regions(ws: pd.DataFrame, sites: pd.DataFrame, weeks: list) -> dict:
+    """Weekly capacity-weighted running share per region (running capacity over capacity with a known status)."""
+    if ws.empty:
+        return {}
+    cap = sites.set_index("id")["capacity_kt_cu"].fillna(0)
+    ctry = sites.set_index("id")["country"]
+    d = ws[["site_id", "week_end", "status"]].copy()
+    d["cap"] = d["site_id"].map(cap).fillna(0)
+    d["region"] = d["site_id"].map(ctry).map({c: r for r, cs in REGIONS.items() for c in cs})
+    out = {}
+    for r in REGIONS:
+        g = d[d["region"] == r]
+        total = cap[ctry.isin(REGIONS[r])].sum()
+        run = g[g.status == "running"].groupby("week_end")["cap"].sum().reindex(weeks).fillna(0)
+        known = g[g.status != "unknown"].groupby("week_end")["cap"].sum().reindex(weeks).fillna(0)
+        share = (run / known).where(known >= 0.25 * total)  # below a quarter of the capacity the share means little
+        out[r] = {"sites": sorted(sites.loc[sites.country.isin(REGIONS[r]), "id"].tolist()), "total": _r(total, 0),
+                  "share": [_r(v, 3) for v in share], "cov": [_r(v, 3) for v in known / total],
+                  "run": [_r(v, 0) for v in run]}
+    return out
 
 
 def _thumb(path: Path) -> str | None:
