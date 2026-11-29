@@ -104,7 +104,7 @@
 
 \textbf{What we tried.} We built a list of the 29 largest active smelters, downloaded five free satellite sources for each of them (Sentinel-2 and Landsat images, VIIRS heat spots, Sentinel-5P \SOtwo, ERA5 wind and clouds) and tried about fifteen ways of turning them into a measure of activity, an output estimate, a forecast of official statistics and a trading signal (Section~\ref{sec:tried}).
 
-\textbf{What we kept.} A small, file-based Python system: one job per task, three storage areas (raw, processed, final), every record dated with the moment a trader could first have had it, one command-line tool, 55 automated tests and an offline results page (Section~\ref{sec:system}). The signal we kept is \emph{heat}: VIIRS night heat corrected for clouds, backed up by hot pixels on images. \SOtwo{} is kept only as a check at three old smelters.
+\textbf{What we kept.} A small, file-based Python system: one job per task, three storage areas (raw, processed, final), every record dated with the moment it was first available, one command-line tool, 55 automated tests and an offline results page (Section~\ref{sec:system}). The signal we kept is \emph{heat}: VIIRS night heat corrected for clouds, backed up by hot pixels on images. \SOtwo{} is kept only as a check at three old smelters.
 
 \textbf{Results and what is useful.} Table~\ref{tab:glance} gives the short answer; Sections~\ref{sec:results} and~\ref{sec:useful} give the evidence.
 
@@ -147,31 +147,12 @@ Smelters are visible from space. Furnaces emit intense heat, seen in infrared im
 
 \textbf{Copper life cycle in brief.} Sulfide ore (0.5--1\,\% Cu) is mined and concentrated to 25--35\,\% Cu. The smelter melts the concentrate into matte (50--70\,\% Cu), converts it to blister (98--99\,\%) and fire-refines it into anodes (99.5\,\%). Electrorefining then produces cathode (99.99\,\%), the traded commodity. Copper made by other routes (leaching of oxide ore, scrap recycling) is invisible to OrbitCu, which limits how much of refined output our indices can explain.
 
-\subsection{Who it is for}
-Our client is a commodity trading or research desk that needs a timely and verifiable view of refined copper supply.
-
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\textwidth}{@{}l X X@{}}
-\toprule
-\textbf{Need} & \textbf{What it means} & \textbf{How OrbitCu answers it}\\
-\midrule
-Timeliness & An estimate days or weeks before official data & Daily satellite observations, available hours to days after the pass\\
-Transparency & Every number traced back to raw observations & Open code; every record keeps its source image or detection\\
-Honest history & Know when each piece of information became available & Every record stores when it was observed and when it became available\\
-Actionability & Production estimates and an honest test on futures & Copper output estimate and trading test\\
-Affordability & Free data, open-source software & All sources free; cloud covered by Azure for Students\\
-\bottomrule
-\end{tabularx}
-\caption{What the client needs.}
-\end{table}
-
 \subsection{What exists already}
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l X X@{}}
 \toprule
-\textbf{Work} & \textbf{What it does} & \textbf{Limitation for our client}\\
+\textbf{Work} & \textbf{What it does} & \textbf{Limitation}\\
 \midrule
 SAVANT, Earth-i [1]--[3] & Satellite monitoring of copper smelters (about 70\,\% of world capacity) since 2019 & Closed and paid (\$10k--\$250k per year at launch)\\
 SMM [4] & Relays satellite estimates of idle capacity (11.8\,\% in Aug.\ 2025) & Headline figures only\\
@@ -190,7 +171,7 @@ No open-source system combines these building blocks into an end-to-end, reprodu
 \end{notebox}
 
 \subsection{The questions we set out to answer}
-The client's needs turn into four questions, each answered by one part of the project and one part of this report.
+The project answers four questions; each one is covered by one part of this report.
 \begin{enumerate}[leftmargin=1.5em]
   \item \textbf{Can satellites tell whether a smelter is running?} (Sections~\ref{sec:res-registry}--\ref{sec:res-so2})
   \item \textbf{Can they measure how much copper it makes?} (Section~\ref{sec:production})
@@ -392,17 +373,17 @@ Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, tha
 % registry band
 \node[d,minimum width=200mm,text width=196mm,minimum height=8mm] (reg) at (12.0,7.0) {\textbf{Smelter list} \ \ {\scriptsize 29 sites (slot 30 open) + 4 extra Chinese sites, furnace positions (7 moved by hand), capacity, operator evidence} \ \ \texttt{\scriptsize data/registry, sites, geolocate}};
 % orchestration band
-\node[t,minimum width=276mm,text width=272mm,minimum height=9mm] (orc) at (12.0,-6.55) {\textbf{Orchestration} \ \ {\scriptsize one container per job, run every day by Kubernetes + Argo (planned) \ · \ today: started by hand with the} \texttt{\scriptsize orbitcu} {\scriptsize command and} \texttt{\scriptsize scripts/}{\scriptsize , long runs on a team laptop} \ · \ {\scriptsize tests: 53 pytest tests, run by hand}};
+\node[t,minimum width=276mm,text width=272mm,minimum height=9mm] (orc) at (12.0,-6.55) {\textbf{Orchestration} \ \ {\scriptsize one container per job, run every day by Kubernetes + Argo (planned) \ · \ today: started by hand with the} \texttt{\scriptsize orbitcu} {\scriptsize command and} \texttt{\scriptsize scripts/}{\scriptsize , long runs on a team laptop} \ · \ {\scriptsize tests: 55 pytest tests, run by hand}};
 \end{tikzpicture}}
 \caption{Software architecture on 29 November 2026. \textcolor{done}{\textbf{Green}}: done; \textcolor{wip}{\textbf{amber}}: in progress; \textcolor{todo}{\textbf{grey}}: to do. Bold lines give the main result of a job. Module names are those of the Python package \code{orbitcu}; \code{scripts/} holds the one-off studies.}
 \label{fig:archi}
 \end{figure}
 
-\textbf{How to read it.} Data flow from left to right. \emph{Download} jobs cut out a small area around each smelter and store it, with the date it was observed and the date a trader could first have had it (so that no test uses information from the future); all five sources now work, market prices and official statistics are still loaded by hand. \emph{Measure} jobs give a heat score to every Sentinel-2 and Landsat image, count hot and clear days in VIIRS with ERA5 clouds, and turn each \SOtwo{} map, combined with the wind, into an emission rate. \emph{Combine} jobs estimate quarterly copper output from heat (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into an activity index with a list of dated stops (Section~\ref{sec:index}), check everything against known events and official statistics, including a monthly nowcast of Chinese output that is useful as an input but not on its own (Section~\ref{sec:nowcast}), and finally test trading strategies (Section~\ref{sec:trading}). The tests on copper futures found no robust gain; one strategy on Japanese cable makers survived the checks and is now frozen and followed forward. The planned daily status from a hidden Markov model was replaced, for now, by the simpler weekly rule. The results map, the frozen strategy and, later, a live signal read only the final results.
+\textbf{How to read it.} Data flow from left to right. \emph{Download} jobs cut out a small area around each smelter and store it, with the date it was observed and the date it was first available (so that no test uses information from the future); all five sources now work, market prices and official statistics are still loaded by hand. \emph{Measure} jobs give a heat score to every Sentinel-2 and Landsat image, count hot and clear days in VIIRS with ERA5 clouds, and turn each \SOtwo{} map, combined with the wind, into an emission rate. \emph{Combine} jobs estimate quarterly copper output from heat (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into an activity index with a list of dated stops (Section~\ref{sec:index}), check everything against known events and official statistics, including a monthly nowcast of Chinese output that is useful as an input but not on its own (Section~\ref{sec:nowcast}), and finally test trading strategies (Section~\ref{sec:trading}). The results map, the frozen strategy and, later, a live signal read only the final results.
 
 \subsection{Design rules}
 \begin{notebox}[Three rules followed everywhere]
-\textbf{No look-ahead:} every record stores when the satellite saw it and when a trader could first have had it (provider timestamp when available, otherwise a cautious delay: 3\,h for VIIRS, 1 day for Sentinel-2, 16 days for Landsat, 5 days for ERA5). \textbf{Quality travels with the data:} cloud and shadow fractions are kept with each image. \textbf{Free data only.}
+\textbf{No look-ahead:} every record stores when the satellite saw it and when it was first available (provider timestamp when available, otherwise a cautious delay: 3\,h for VIIRS, 1 day for Sentinel-2, 16 days for Landsat, 5 days for ERA5). \textbf{Quality travels with the data:} cloud and shadow fractions are kept with each image. \textbf{Free data only.}
 \end{notebox}
 Four more rules came from the difficulties of Section~\ref{sec:tried}:
 \begin{itemize}[leftmargin=1.2em]
@@ -487,7 +468,7 @@ The repository holds the package \code{src/orbitcu} (about 4\,300 lines in 21 mo
 \code{sites} & Areas around each smelter (3\,$\times$\,3\,km box, 50\,km disc)\\
 \code{ingest} (\code{optical}, \code{firms}, \code{s5p}, \code{era5}, \code{pit}) & One downloader per source, plus the ``when was it available'' rules\\
 \code{geolocate}, \code{activity\_check} & Furnace position from heat spots; monthly hot days and active/inactive verdict\\
-\code{statusmap} & Status map (Test 2 on the last 12 months)\\
+\code{statusmap} & Status map (VIIRS hot days of the last 12 months)\\
 \code{sitemap} & Results map built from the result files (status, events, output, alerts, images, \SOtwo{})\\
 \code{emissions}, \code{copper}, \code{so2\_copper} & \SOtwo{} emission per smelter and conversion to copper\\
 \code{production} & Cloud-corrected heat activity, copper output estimate and its point-in-time test\\
@@ -505,9 +486,9 @@ Every downloader, measure and estimate has unit tests (55 pytest tests, run with
 \textbf{Point-in-time audit of the code (27 November 2026).} A fresh review of the whole code base looked for any place where a test could see information that did not exist at the decision date. Fixed: (1) the fine adjustment trained on figures whose period had ended but that were not yet published; (2) the image ratio used every image, including ones made available after the decision date; (3) a period counted as fully observed when only one of the two satellites covered it; (4) a published zero gave an infinite value in the fit; (5) the copper-per-\SOtwo{} calibration of \code{copper.site\_estimates} used all published pairs, including later ones (a point-in-time version \code{k\_pit} is now added); (6) smaller issues: the Sentinel-2 offset in the hot-pixel persistence used for site placement, duplicate Sentinel-2 tiles, cloud files read only in part, months still being completed not re-downloaded, \SOtwo{} pixels without an orbit number. The shutdown-rule result (8.2\,\% vs 11.3\,\%) and the activity index are unchanged; the image fine adjustment lost its gain (Appendix~\ref{sec:finer}). Each fix has a test.
 
 \subsection{Using the results: status map and results page}
-The command \code{orbitcu statusmap --open} repeats Test 2 for the last 12 months and draws the result on a world map. For each smelter and month, it compares the number of hot days with the site's usual level and gives one of four statuses: \textbf{active} (at least half the usual level), \textbf{reduced}, \textbf{no heat detected}, or \textbf{signal too weak} when the satellite cannot decide. Downloads are kept month by month, so a second run only fetches the new month.
+The command \code{orbitcu statusmap --open} counts the VIIRS hot days of the last 12 months and draws the result on a world map. For each smelter and month, it compares the number of hot days with the site's usual level and gives one of four statuses: \textbf{active} (at least half the usual level), \textbf{reduced}, \textbf{no heat detected}, or \textbf{signal too weak} when the satellite cannot decide. Downloads are kept month by month, so a second run only fetches the new month.
 
-The second page, \code{orbitcu sitemap}, gathers all the results of this report without downloading or recomputing anything (it only reads result files, so it is rebuilt in seconds). It has seven tabs: \emph{Overview} (map coloured by weekly status with a week slider, capacity running, China index against NBS), \emph{Site} (identity card of each smelter with its evidence, position, satellite coverage, activity, output and alerts), \emph{Production}, \emph{Alerts}, \emph{Nowcast}, \emph{Markets} (the trading strategies with their checks and verdicts) and \emph{Compare}. It is one self-contained HTML file of about 3.8\,MB. Details are in Appendix~\ref{app:sitemap}.
+The second page, \code{orbitcu sitemap}, gathers all the results of this report without downloading or recomputing anything (it only reads result files, so it is rebuilt in seconds). It has seven tabs: \emph{Overview} (map coloured by weekly status with a week slider, capacity running, China index against NBS), \emph{Site} (identity card of each smelter with its evidence, position, satellite coverage, activity, output and alerts), \emph{Production}, \emph{Alerts}, \emph{Nowcast}, \emph{Markets} (the candidate strategy that survived the checks, with its backtest, rules and checks) and \emph{Compare}. It is one self-contained HTML file of about 3.8\,MB. Details are in Appendix~\ref{app:sitemap}.
 
 \subsection{Team and way of working}
 \begin{table}[H]
@@ -516,8 +497,8 @@ The second page, \code{orbitcu sitemap}, gathers all the results of this report 
 \toprule
 \textbf{Member} & \textbf{Course role} & \textbf{Responsibilities} & \textbf{Parts owned}\\
 \midrule
-Robin & User & Speaks for the analyst/trader; tests the dashboard and signals & Market data, copper estimate, trading test, dashboard\\
-Ethan & Customer & Speaks for the trading desk; sets priorities, accepts deliverables & \SOtwo{} emissions, daily estimate, indices\\
+Robin & User & Tests the results page and the signals & Market data, copper estimate, trading test, results page\\
+Ethan & Customer & Sets priorities, accepts deliverables & \SOtwo{} emissions, daily estimate, indices\\
 Radu & Software developer & Code standards, reviews, testing rules & Satellite data, heat score\\
 Baptiste & Development manager & Schedule, weekly meetings, integration, decision log & Smelter list, infrastructure, automated tests\\
 \bottomrule
@@ -534,7 +515,7 @@ Code is developed on the branch \code{developpement} and merged into \code{main}
 We keep only \textbf{primary smelters} (refineries emit neither heat nor \SOtwo) that are \textbf{active in 2026}, ranked by capacity, and we checked each one against its \textbf{operator's own documents} (annual reports, filings, results presentations).
 
 \begin{keybox}[What the search revealed]
-No free, up-to-date, plant-by-plant capacity table exists, and operator documents leave large holes. Of the 29 sites, \textbf{10 have no recent operator confirmation that they are running} and \textbf{20 have no capacity figure from their operator}. From public sources alone, a trading desk cannot know whether a third of the largest smelters are operating: this is exactly what satellites can fill.
+No free, up-to-date, plant-by-plant capacity table exists, and operator documents leave large holes. Of the 29 sites, \textbf{10 have no recent operator confirmation that they are running} and \textbf{20 have no capacity figure from their operator}. From public sources alone, nobody can know whether a third of the largest smelters are operating: this is exactly what satellites can fill.
 \end{keybox}
 
 \begin{figure}[H]
@@ -552,32 +533,13 @@ No free, up-to-date, plant-by-plant capacity table exists, and operator document
 \end{figure}
 \textbf{Share of world supply.} The 29 sites hold about 11.7 Mt/yr, around 47\,\% of the 24.7 Mt/yr of active capacity counted by SAVANT in 2024 [13]. With utilisation near 70\,\% [14], they make roughly 28\,\% of world refined copper (29.0 Mt in 2025 [15]).
 
-\textbf{Excluded sites.} Eight large smelters were left out because they are closed, suspended or unconfirmed (Altonorte, Ventanas, Paipote, Potrerillos, Guangxi Nanguo, Daye Yangxin Hongsheng, Sterlite Tuticorin, Mount Isa). Their shutdowns fall inside our history and will be used to check the results. Candidates for slot 30: Southwest Copper (Kunming) and Tongling Jinxin.
+\textbf{Excluded sites.} Eight large smelters were left out because they are closed, suspended or unconfirmed (Altonorte, Ventanas, Paipote, Potrerillos, Guangxi Nanguo, Daye Yangxin Hongsheng, Sterlite Tuticorin, Mount Isa). Two of them, Guangxi Nanguo and Hongsheng (Yangxin), turned out to be hot in 2025--2026 and were tested later as extra Chinese sites (Section~\ref{sec:nowcast}). Slot 30 is still open (candidates: Southwest Copper, Kunming, and Tongling Jinxin).
 
-\textbf{Finding the furnaces.} The coordinates were found from the satellite data themselves: start from the town, find the place within 25\,km where VIIRS sees heat most often, then confirm with Sentinel-2 pixels that are hot on many clear images [21]. The result is graded: \textbf{10 sites high} confidence (one clear hot spot), \textbf{5 medium} (another industrial source nearby), \textbf{14 low} (several candidate plants in the same city, or no hot spot at all). The 14 low-confidence sites must be placed by hand before the full download, because steel works, refineries and power plants are hot too.
+\textbf{Finding the furnaces.} The coordinates were found from the satellite data themselves: start from the town, find the place within 25\,km where VIIRS sees heat most often, then confirm with Sentinel-2 pixels that are hot on many clear images [21]. The result is graded: \textbf{10 sites high} confidence (one clear hot spot), \textbf{5 medium} (another industrial source nearby), \textbf{14 low} (several candidate plants in the same city, or no hot spot at all). Because steel works, refineries and power plants are hot too, the 14 low-confidence sites were then checked by hand and with a Sentinel-2 hot-cluster search (Appendix~\ref{sec:moved}): today 10 sites are high confidence, 14 medium and 5 low (Kamoa, Dahej, Gresik, Manyar, Onahama, where no heat is seen at all).
 The full list is in Appendix~\ref{app:registry}; the position search was redone in November 2026 (Appendix~\ref{sec:moved}).
 
 \subsection{Can satellites tell whether a smelter runs?}\label{sec:res-running}
-\subsubsection{Test 1: one year of images on three smelters}
-We first downloaded one year (November 2025 to October 2026) of all images for three smelters chosen as test cases: 576 images, no failure. A ``clear'' image has less than 10\,\% cloud; a ``hot'' image has at least 3 very hot pixels.
-
-\begin{table}[H]
-\centering\small
-\begin{tabular}{@{}l c c c c@{}}
-\toprule
-\textbf{Smelter} & \textbf{Position} & \textbf{Sentinel-2 images (clear)} & \textbf{Hot / clear} & \textbf{VIIRS hot days}\\
-\midrule
-Glogow (Poland) & high & 203 (62) & \textbf{59 / 62} & 276\\
-Hamburg (Germany) & medium & 100 (27) & \textbf{21 / 27} & 169\\
-Kamoa-Kakula (DR Congo) & low & 102 (53) & \textbf{8 / 53} & 19\\
-\bottomrule
-\end{tabular}
-\caption{Test 1 results.}
-\end{table}
-
-\textbf{What it says.} When the furnace position is right, the method works: Glogow is hot on 95\,\% of clear images. Clouds are the main limit: only 1 image in 3 is clear in Poland, and 1 in 4 in Hamburg. Kamoa-Kakula shows little heat because its smelter only started in late 2025 and our position is still approximate.
-
-\subsubsection{Test 2: heat seen at the 29 smelters over one year}
+\subsubsection{Heat seen at the 29 smelters over one year (VIIRS)}
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.86\textwidth]{figures/viirs_days.png}
@@ -588,18 +550,18 @@ Kamoa-Kakula (DR Congo) & low & 102 (53) & \textbf{8 / 53} & 19\\
 \textbf{What it says.}
 \begin{itemize}[leftmargin=1.2em]
   \item \textbf{20 smelters are seen hot on more than 100 days a year}, i.e.\ at least two days a week given cloud cover. For them, heat alone already tells whether they run.
-  \item \textbf{9 smelters give a weak or no heat signal}: the three Japanese plants, the two Indonesian plants, Kamoa-Kakula, Dahej, Huangshi and Onsan. Reasons: furnaces fully enclosed, positions still approximate, or plants that started recently. For these, the furnace positions must first be checked by hand. \SOtwo{} helps little here: these modern plants capture almost all their \SOtwo{} (Section~\ref{sec:so2}).
+  \item \textbf{9 smelters give a weak or no heat signal}: the three Japanese plants, the two Indonesian plants, Kamoa-Kakula, Dahej, Huangshi and Onsan. Reasons: furnaces fully enclosed, positions still approximate, or plants that started recently. After the position search of November 2026 (Appendix~\ref{sec:moved}), five of them (Kamoa, Dahej, Gresik, Manyar, Onahama) still show no heat anywhere near the plant; Toyo was confirmed by a visual check but its furnace emits no detectable heat. \SOtwo{} helps little here: these modern plants capture almost all their \SOtwo{} (Section~\ref{sec:so2}).
   \item The number of hot days is \textbf{not proportional to capacity}: Guixi, the largest smelter (900\,kt), shows fewer hot days than smaller plants in drier, less cloudy places (Chile, Iran). The heat signal must therefore be compared with each site's own usual level, not between sites.
 \end{itemize}
 
-\subsubsection{Test 3: month by month at the 10 smelters without operator confirmation}
+\subsubsection{Month by month at the 10 smelters without operator confirmation}
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/csite_months.png}
 \caption{Days per month with VIIRS heat at the 10 grade-C smelters (August 2025 to October 2026).}
 \end{figure}
 
-\textbf{What it says.} \textbf{8 of the 10 are clearly active} and \textbf{2 likely active} (Onsan and Toyo: no or few VIIRS days, but hot pixels in Sentinel-2 images). The monthly view also shows \textbf{drops in activity}: Chuquicamata falls from about 23 hot days to 3 in June and 6 in July 2026, then returns to normal; Norilsk drops to 3 days in May 2026; Chifeng Jintong is almost cold from December 2025 to February 2026. These are exactly the events a trading desk wants to know about. Their causes (maintenance, incident, weather) still have to be confirmed with news and company reports.
+\textbf{What it says.} \textbf{8 of the 10 are clearly active} and \textbf{2 likely active} (Onsan and Toyo: no or few VIIRS days, but hot pixels in Sentinel-2 images). The monthly view also shows \textbf{drops in activity}: Chuquicamata falls from about 23 hot days to 3 in June and 6 in July 2026, then returns to normal; Norilsk drops to 3 days in May 2026; Chifeng Jintong is almost cold from December 2025 to February 2026. These are the supply events the project is looking for. Their causes (maintenance, incident, weather) still have to be confirmed with news and company reports.
 
 \subsubsection{Heat score of every image, with a quality flag}\label{sec:images}
 \textbf{What is computed.} For every Sentinel-2 and Landsat 8/9 image of a smelter's 3\,$\times$\,3\,km box since 2018, the code returns a heat score and a quality flag (\code{hotspot}, \code{image\_scores}). The score counts the \emph{hot pixels}: pixels much brighter at 2.2\,$\mu$m than at 1.6\,$\mu$m, which only very hot surfaces (molten metal, slag, open furnaces) produce in daylight. It also gives the hot area, the summed excess brightness and, for Landsat, the excess surface temperature. The quality flag says whether a low score can be trusted: \emph{clear} (less than 10\,\% of the box under cloud or shadow), \emph{partial} (less than 50\,\%), \emph{cloudy}, or \emph{no data}. A hot pixel seen through thin cloud still counts; a ``cold'' image counts only when it is clear. Two technical points: Sentinel-2 images processed since January 2022 carry an offset of 1000 that must be removed, and duplicate copies of the same pass (overlapping tiles) are merged.
@@ -620,7 +582,7 @@ Kamoa-Kakula (DR Congo) & low & 102 (53) & \textbf{8 / 53} & 19\\
   \item \textbf{Shutdowns are seen directly.} Hamburg 2024: hot on 90\,\% of usable images in the year before, 33\,\% during the shutdown, 86\,\% after. Pirdop 2025: 100\,\%, then 42\,\%, then 92\,\%.
   \item \textbf{Images see what night heat misses.} Manyar was never seen by VIIRS. On images it is cold before start-up, hot in the month of the fire (October 2024), cold during the suspension, and hot again after the restart (from June 2025). Its cold spell from December 2025 to July 2026 and its return in August 2026 are new information to check against Freeport's reports.
   \item \textbf{Agreement with VIIRS.} Month by month, the image score and the VIIRS activity agree (rank correlation 0.71 over 2\,624 site-months). Months where images are cold while VIIRS is hot are rare (0--7\,\% at most sites; 26\,\% at Onsan).
-  \item \textbf{Boxes in the wrong place.} Toyo and Onahama are never hot (0--1\,\%), Dahej, Kamoa and Gresik almost never (7--12\,\%). At Kutch the box is hot until mid-2024 and cold since, while the plant has been running: the box is probably on another installation. These are exactly the sites on the list to place by hand.
+  \item \textbf{Boxes in the wrong place.} Toyo and Onahama are never hot (0--1\,\%), Dahej, Kamoa and Gresik almost never (7--12\,\%). At Kutch the box is hot until mid-2024 and cold since, while the plant has been running: the box is probably on another installation. These sites were re-checked in November 2026: Kutch was moved (the old box watched another installation), and five plants still show no heat (Appendix~\ref{sec:moved}).
 \end{itemize}
 
 \subsection{\SOtwo{} emissions}\label{sec:so2}\label{sec:res-so2}
@@ -698,7 +660,7 @@ Kutch (sales), quarter & 1 & 31.6\,\% & 31.6\,\% & $-31.6$\,\%\\
 \textbf{All} & \textbf{100} & \textbf{11.3\,\%} & \textbf{8.2\,\%} & \\
 \bottomrule
 \end{tabular}
-\caption{Mean absolute error on published figures not seen by the model (both VIIRS satellites, cloud-corrected), 9 reported units. The first test on 4 units (58 figures) gave 6.3\,\% against 11.7\,\%. Threshold 0.5: 8.2\,\%; 0.7: 9.1\,\%. Figures need 12 months of earlier heat and an earlier published figure, so some periods drop out.}
+\caption{Mean absolute error on published figures not seen by the model (both VIIRS satellites, cloud-corrected), 9 reported units. The first test on 4 units (58 figures) gave 6.3\,\% against 11.7\,\%. Threshold 0.5: 8.2\,\%; 0.7: 9.1\,\%. Figures need 12 months of earlier heat and an earlier published figure, so some periods drop out. Positions before 27 November 2026; with the corrected positions the totals are 8.0\,\% against 11.1\,\% on 99 figures (Appendix~\ref{sec:moved}).}
 \label{tab:production}
 \end{table}
 
@@ -724,7 +686,7 @@ Kutch (sales), quarter & 1 & 31.6\,\% & 31.6\,\% & $-31.6$\,\%\\
 \textbf{Effect of the new positions.} After seven smelters were moved by hand, every test was run again: the estimate is 8.0\,\% against 11.1\,\% naive on 99 figures; the conclusions do not change (Appendix~\ref{sec:moved}).
 
 \begin{notebox}[Limits of this test]
-Only 4 large drops exist in the test set, so the shutdown result rests on few cases. Aurubis figures are concentrate throughput, not copper; Nornickel and Yunnan Copper figures are refined copper, which lags smelting by a few weeks; Daye is a group figure and Kutch a sales figure. The \SOtwo{} test rests on 5 quarters at one site. The KGHM split between Glogow and Legnica uses an approximate Legnica capacity (160\,kt/yr). The trading signal is deliberately not built yet.
+Only 4 large drops exist in the test set, so the shutdown result rests on few cases. Aurubis figures are concentrate throughput, not copper; Nornickel and Yunnan Copper figures are refined copper, which lags smelting by a few weeks; Daye is a group figure and Kutch a sales figure. The \SOtwo{} test rests on 5 quarters at one site. The KGHM split between Glogow and Legnica uses an approximate Legnica capacity (160\,kt/yr).
 \end{notebox}
 
 \subsection{World activity index and dated events}\label{sec:index}
@@ -742,7 +704,7 @@ Only 4 large drops exist in the test set, so the shutdown result rests on few ca
 \label{fig:index}
 \end{figure}
 
-\textbf{Events.} A \emph{stop} is at least 3 stopped weeks after a running spell; it is dated on the day the third stopped week is known (plus 5 days for the cloud data). A \emph{restart} is the first running spell of at least 3 weeks after a stop. From May 2019 to October 2026 the list holds 57 stops and 59 restarts (about one stop every three years per visible smelter); the first year only sets the reference.
+\textbf{Events.} A \emph{stop} is at least 3 stopped weeks after a running spell; it is dated on the day the third stopped week is known (plus 5 days for the cloud data). A \emph{restart} is the first running spell of at least 3 weeks after a stop. From May 2019 to October 2026 the list held 57 stops and 59 restarts (about one stop every three years per visible smelter); the first year only sets the reference. After the position changes of November 2026 it holds 55 stops and 57 restarts, and the China correlation below becomes 0.43; the details in this section come from the earlier run and their conclusions do not change.
 
 \begin{itemize}[leftmargin=1.2em]
   \item \textbf{Known events.} Hamburg's 2024 shutdown is seen 37 days after it began and Pirdop's 2025 shutdown 80 days after the start of the quarter (the exact start date is not published). Manyar's 2024 fire and Kamoa's start-up are not seen (both sites too dim), nor Ilo's 15\,\% lower year (no stop).
@@ -825,7 +787,7 @@ S3 (B2 + satellite only) & 36.2 & 3.22 & 60\,\% & 69\,\% & 79\,\% & 124\\
 \textbf{More Chinese smelters (follow-up).} To test whether wider coverage helps, we added the four large Chinese smelters missing from our list: the three Chinese entries of the ICSG 2026 top-20 operating smelters that we did not watch [44] (Nanguo/Nanko Copper in Chongzuo, 675\,kt; Hongsheng Copper in Yangxin, 400\,kt; Baiyin, 400\,kt) and Yunnan Copper's relocated Southwest Copper plant near Kunming (550\,kt). Each was located on the densest persistent VIIRS cluster near its town, with a start date that matches the commissioning history (Nanguo from April 2019, Hongsheng from September 2020, the new Southwest plant from October 2024); a fourth ICSG entry (Tongling's new smelter) and Guangxi Xingyue could not be located with confidence and were left out. Nanguo and Hongsheng, both reported as suspended by a trader in December 2024, are hot through 2025--2026. Watched Chinese capacity rises from 5.1 to 7.1\,Mt/yr. The result is negative: with the same rules, S1 reaches 2.88\,\% (32.1\,kt) instead of 2.78\,\% (B3: 2.95\,\%), no longer significant against the naive blend (Diebold--Mariano $p=0.34$, placebo $p=0.02$). The reason is in the status rule: a plant needs one to three years of its own history before its reference is high enough to be judged, so new plants enter the index late (Southwest is still ``unknown'' at the end of 2026) and their start-up months add noise. Covering more of China therefore needs a separate start-up rule, not just more sites. Files: \code{data/registry/china\_extra\_sites.csv}, \code{scripts/china\_extra\_sites.py}, \code{data/activity\_index/china\_extra/}, \code{data/nowcast/*\_extra.*}.
 
 \begin{notebox}[Verdict: worth publishing?]
-As a stand-alone product, no: a nowcast of Chinese refined copper with a 2.8\,\% error is only slightly better than a careful naive forecast (2.95\,\%), and it misses the large surprises that would matter to a user. As an input, yes: the satellite term improves the nowcast significantly and out of sample, with reliable bands, 11 days before the official figure. It is worth keeping in the dashboard as ``NBS expected at X\,kt $\pm$60'', flagged as a modest improvement, and worth improving by a start-up rule for new plants: simply adding four more large smelters did not help (see above). Code: \code{scripts/nowcast\_china.py}; results in \code{data/nowcast/}.
+As a stand-alone product, no: a nowcast of Chinese refined copper with a 2.8\,\% error is only slightly better than a careful naive forecast (2.95\,\%), and it misses the large surprises that would matter to a user. As an input, yes: the satellite term improves the nowcast significantly and out of sample, with reliable bands, 11 days before the official figure. It is shown in the Nowcast tab of the results page as ``NBS expected at X\,kt $\pm$60'', flagged as a modest improvement, and is worth improving by a start-up rule for new plants: simply adding four more large smelters did not help (see above). Code: \code{scripts/nowcast\_china.py}; results in \code{data/nowcast/}.
 \end{notebox}
 
 \subsection{Trading tests}\label{sec:trading}
@@ -953,7 +915,7 @@ One exception appeared when the test was widened to 2013--2026 (18\,432 strategi
 \centering\small
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{2.1cm} X@{}}
 \toprule
-\textbf{Result} & \textbf{Verdict} & \textbf{Why, and for whom}\\
+\textbf{Result} & \textbf{Verdict} & \textbf{Why}\\
 \midrule
 Smelter list with evidence grades & \textcolor{done}{\textbf{Useful}} & No free equivalent; shows that a third of the largest smelters have no recent operator confirmation, which is what satellites fill\\
 Weekly status, stops and restarts & \textcolor{done}{\textbf{Useful}} & Objective monitoring of the largest smelters, months before company reports; but only one stop in three is followed by a visible loss of output (KGHM refines from anode stocks)\\
@@ -984,9 +946,9 @@ Image intensity, fine adjustment, \SOtwo{} fusion, more Chinese sites, nickel & 
 3 & give a heat score and an \SOtwo{} emission per smelter & Heat score and quality flag for all 29\,315 Sentinel-2/Landsat images 2018--2026 (Section~\ref{sec:images}); cloud-corrected VIIRS activity per smelter and month 2018--2026; \SOtwo{} emission per smelter and month 2022--2026, corrected for software versions (clear signal at 3 sites) & \done\\
 4 & estimate daily ``running or not'' and publish activity indices & Weekly status per smelter, capacity-weighted world index and dated stop/restart list 2019--2026 (Section~\ref{sec:index}) & \wip\\
 5 & check results against known events and official figures & 197 published output figures (KGHM, Aurubis, Ilo, Nornickel, Yunnan Copper, China Daye, Adani, Kamoa); point-in-time test of the output estimate on 9 units, heat + \SOtwo{} test at Norilsk (Section~\ref{sec:production}) & \wip\\
-6 & use market data and estimate monthly copper output & Quarterly copper estimate per smelter and country 2022--2026, tested on hidden figures (error 8.2\,\% vs 11.3\,\% naive; the image fine adjustment and image intensity give no significant gain; VIIRS + images flag 10 of 36 large surprises about 7 weeks early); official monthly statistics loaded (China NBS, Japan METI); weekly COMEX and LME copper prices 2018--2026 loaded & \wip\\
-7 & test futures strategies on past data & Weekly long/short test on COMEX HG (LME as a check), 2019--2026, costs, training/test split, placebo; NBS-window, stop/restart and LME stocks/spread tests; no robust gain (Section~\ref{sec:trading}) & \done\\
-8 & show everything on a web dashboard & Interactive status map available & \wip\\
+6 & use market data and estimate monthly copper output & Quarterly copper estimate per smelter and country 2022--2026, tested on hidden figures (error 8.0\,\% vs 11.1\,\% naive; VIIRS + images flag surprises, 9 right of 14, about 8 weeks early); monthly nowcast of Chinese output (2.78\,\% vs 2.95\,\% naive); official monthly statistics loaded (China NBS, Japan METI); weekly COMEX and LME copper prices 2018--2026 loaded & \wip\\
+7 & test futures strategies on past data & About 29\,000 strategies on futures, spreads and shares with costs, training/test splits, placebo searches and a 2013--2018 holdout; no robust gain on copper prices; one candidate frozen for a forward test (Section~\ref{sec:trading}) & \done\\
+8 & show everything on a web dashboard & Offline results page with seven tabs (map, site card, production, alerts, nowcast, markets, compare); not yet refreshed automatically & \wip\\
 \bottomrule
 \end{tabularx}
 \caption{The eight requirements of the project.}\label{tab:req}
@@ -1002,19 +964,20 @@ Image intensity, fine adjustment, \SOtwo{} fusion, more Chinese sites, nickel & 
 1 & Place Kamoa, Dahej, Gresik, Manyar and Onahama from site maps (no heat seen); choose slot 30 and Manyar's capacity & Baptiste\\
 2 & \SOtwo: measure the December 2024 software step (and a Norilsk-specific step); add country statistics to test more sites; use \SOtwo{} with heat in the daily estimate & Ethan\\
 3 & Redo \SOtwo{} fits at the moved sites; re-test the image fine adjustment, intensity and surprise flags with more published figures; add the ``VIIRS, else hot images'' surprise flag to the weekly status & Radu\\
-4 & Add the daily image score to the dashboard data & Radu\\
-5 & Daily ``running or not'' estimate per smelter; world and regional activity indices & Ethan\\
-6 & Exchange stocks; remaining official statistics (ICSG world, Cochilco, India) with their publication dates; more published output figures (NICICO monthly via an Iranian source, LS MnM, JX/PPC) to test more shutdowns and \SOtwo{} at Sarcheshmeh; a start-up rule for rising heat; review of the estimates before any trading signal & Robin\\
+4 & Add the daily image score to the results page data & Radu\\
+5 & Regional activity indices on the results page; a daily status only if the weekly one proves too slow & Ethan\\
+6 & Exchange stocks; remaining official statistics (ICSG world, Cochilco, India) with their publication dates; more published output figures (NICICO monthly via an Iranian source, LS MnM, JX/PPC) to test more shutdowns and \SOtwo{} at Sarcheshmeh; a start-up rule for new and rising plants & Robin\\
 7 & Trading: re-test the restart effect on new events; treatment charges and properly rolled futures prices from a paid source (LSEG, Fastmarkets, SMM) & Robin\\
-8 & Web dashboard (map, site charts, indices, estimates, test results) & Robin\\
+8 & Weekly automatic refresh of the results page & Robin\\
 9 & Automated runs in containers, tests on GitHub at every change & Baptiste\\
+10 & Follow the frozen cable-maker rule forward (verdict after 104 weeks, about December 2028) & Robin\\
 \bottomrule
 \end{tabularx}
 \caption{Remaining work, in order.}\label{tab:next}
 \end{table}
 
 \begin{notebox}[Decisions still open]
-target delay and availability of the results · tools for scheduling, storage and the dashboard · source of the known-event list · task split after mid-term · project calendar.
+scheduling tool for the daily runs (Kubernetes and Argo, or a simple scheduled job) · whether the results page is published every week · which smelter takes slot 30.
 \end{notebox}
 
 % =====================================================================
