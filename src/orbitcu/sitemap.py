@@ -201,7 +201,8 @@ def build_data(data_dir: Path, sites_csv: Path = SITES_CSV) -> dict:
     _add_profile(out, data_dir)
     return {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "weeks": weeks,
             "sites": out, "world": world, "china": china, "surprise_score": sur_score,
-            "production": _production_totals(prod, sites), "markets": _markets(data_dir)}
+            "production": _production_totals(prod, sites), "markets": _markets(data_dir),
+            "strategies": _strategies(data_dir), "nowcast": _nowcast(data_dir)}
 
 
 # Listed companies linked to each smelter (operator or main shareholder), Yahoo tickers.
@@ -306,6 +307,139 @@ def _markets(data_dir: Path) -> dict:
                               "series": [{"t": k, "name": n, "v": [_r(100 * np.exp(v), 2) for v in fb[f"{k}_stock"]]}
                                          for k, n in FABRICATORS.items() if f"{k}_stock" in fb]}
     return out
+
+
+def _pnl_stats(p: pd.Series, w: pd.Series | None = None, hold: int = 8) -> dict:
+    """Weekly P&L series -> headline numbers (no costs added here: the series already include them)."""
+    p = p.fillna(0.0)
+    act = p[p.ne(0).cummax()]  # from the first traded week
+    mu, sd = act.mean() * 52, act.std() * np.sqrt(52)
+    eq = (1 + act).cumprod()
+    out = {"start": str(act.index[0].date()) if len(act) else None, "sharpe": _r(mu / sd if sd else np.nan, 2),
+           "ret": _r(mu * 100, 1), "vol": _r(sd * 100, 1), "maxdd": _r(((eq / eq.cummax()) - 1).min() * 100, 1),
+           "weeks": int(len(act))}
+    if w is not None:
+        on = w.fillna(0).ne(0)
+        out["in_market"] = _r(on[act.index].mean() * 100, 0)
+    return out
+
+
+def _curve(p: pd.Series) -> dict:
+    p = p.fillna(0.0)
+    act = p[p.ne(0).cummax()]
+    eq = (1 + act).cumprod() * 100
+    return {"w": [str(d.date()) for d in eq.index], "v": [_r(v, 2) for v in eq]}
+
+
+def _strategies(data_dir: Path) -> list[dict]:
+    """The trading strategies of the report, best first, with their P&L curves and plain-language logic."""
+    t = data_dir / "trading"
+    out = []
+    c = _read(t / "search_candidate_pnl.csv")
+    if not c.empty:
+        c = c.rename(columns={c.columns[0]: "w"}); c["w"] = pd.to_datetime(c["w"]); c = c.set_index("w")
+        out.append({
+            "id": "americas-japan", "status": "candidate", "status_label": "Candidate · forward test running",
+            "name": "Chile & Peru smelters → Japanese cable makers",
+            "one_line": "When the Chilean and Peruvian smelters run more than eight weeks earlier, buy the three Japanese cable makers against the Nikkei 225 for eight weeks; sell them when those smelters run less.",
+            "logic": ["Codelco's smelters (Chuquicamata, Caletones) and Southern Copper's Ilo smelt concentrate from their own mines, so a stop there usually marks a mine shortfall.",
+                      "Chile and Peru supply about 43 % of Japan's copper concentrate imports, and Japanese copper groups own stakes in Chilean mines.",
+                      "A Chilean shortfall therefore tightens the Japanese copper chain a few months later (lower treatment charges, tighter local metal), while the world copper price, set mainly by China, barely moves.",
+                      "Consistent with this slow physical channel, the gain comes 9 to 17 weeks after the change, not in the first weeks (event study, +4.4 %, t = 2.0). The channel itself is a hypothesis, not tested."],
+            "rules": [["Signal", "Share of Chile/Peru smelter capacity running (Chuquicamata, Caletones, Ilo; Kamoa added from Dec 2025), S-NPP VIIRS weekly status"],
+                      ["Trigger", "8-week change of that share, scaled by its past variability, 4-week average; only its sign is used"],
+                      ["Position", "Long (share up) or short (share down) for 8 weeks, entered the Monday 8 days after the satellite week"],
+                      ["Instrument", "Equal basket of Furukawa Electric, Sumitomo Electric, Fujikura, each minus the Nikkei 225 (market-neutral)"],
+                      ["Sizing and costs", "10 % annual volatility target, weight at most 1; 4 bp per unit of turnover"]],
+            "checks": [["Placebo (1,000 time shifts)", "0 of 1,000 as good"], ["Search placebo (18,432 strategies)", "beats 99 %"],
+                       ["Walk-forward 2016-2026", "Sharpe 0.60 (placebo p 0.02)"], ["Positions gaining", "24 of 27"],
+                       ["Never-searched Japanese copper stocks", "all 5 positive (SWCC +0.64)"], ["Without Chuquicamata", "Sharpe 0.47"],
+                       ["Copper price itself", "no effect (COMEX -0.11, LME -0.05)"], ["Deflated Sharpe probability", "0.38 (needs > 0.95)"]],
+            "verdict": "The only family that survived every multiple-testing control. Still in-sample: the rule was frozen on 27 Nov 2026 and is judged on live weeks only. Success after 104 weeks = Sharpe above 0.5 and more than half of the new positions gaining.",
+            "stats": _pnl_stats(c["pnl"], c["weight"]), "halves": [["2013-2019", 1.57], ["2020-2026", 1.36]],
+            "curve": _curve(c["pnl"]), "weight": [_r(v, 3) for v in c["weight"].reindex(pd.to_datetime(_curve(c["pnl"])["w"])).fillna(0)],
+            "bench_label": "Always long the basket vs Nikkei: Sharpe 0.55 over the same years",
+        })
+    h = _read(t / "holdout_2013_2018_pnl.csv")
+    if not h.empty:
+        h = h.rename(columns={h.columns[0]: "w"}); h["w"] = pd.to_datetime(h["w"]); h = h.set_index("w")
+        out.append({
+            "id": "china-calendar", "status": "rejected", "status_label": "Rejected · failed its out-of-sample test",
+            "name": "Chinese smelter surprise → Shanghai calendar spread",
+            "one_line": "When Chinese smelters run below their normal level, buy the next-month Shanghai copper contract against the third month (bet on near-term scarcity) for 16 weeks.",
+            "logic": ["Fewer running Chinese smelters means less refined copper in China in the coming weeks.",
+                      "Near-term scarcity should lift the nearest Shanghai contract relative to later ones (backwardation), a market priced mainly by Chinese supply and demand.",
+                      "In practice the 2019-2026 effect was small and fragile, and on 2014-2018 data rebuilt from archives it did not appear at all."],
+            "rules": [["Signal", "World (and China) smelter running share minus its 52-week normal, VIIRS weekly status"],
+                      ["Position", "Long next-month minus third-month SHFE copper when the share falls, short when it rises; held 16 weeks"],
+                      ["Instrument", "Tradable SHFE contracts (96 contracts), Monday-to-Monday"],
+                      ["Sizing and costs", "10 % volatility target; 4 bp per turnover"]],
+            "checks": [["2019-2026 (selection period)", "Sharpe 0.41 on the constant-maturity spread, 0.10 on tradable contracts"],
+                       ["Grid of 1,440 variants", "34 % positive, median -0.23"], ["Holdout 2014-2018 (rule frozen first)", "Sharpe -0.38"],
+                       ["Holdout placebo", "73 % of time shifts do as well"]],
+            "verdict": "The criterion fixed in advance (holdout Sharpe above 0) was not met, so the 2023-2026 result is treated as overfitting.",
+            "stats": _pnl_stats(h["pnl"], h["weight"]), "halves": [["2019-2022", 0.31], ["2023-2026", 0.50], ["Holdout 2014-2018", -0.38]],
+            "curve": _curve(h["pnl"]), "curve_label": "Holdout 2014-2018 (out of sample)",
+            "bench_label": "Always long the spread over the holdout: Sharpe -0.16",
+        })
+    r = _read(t / "weekly_returns.csv")
+    if not r.empty:
+        r["week_monday"] = pd.to_datetime(r["week_monday"]); r = r.set_index("week_monday")
+        out.append({
+            "id": "world-comex", "status": "noedge", "status_label": "No edge · worse than buy-and-hold",
+            "name": "World smelter surprise → COMEX copper",
+            "one_line": "When the world's smelters run below their 26-week normal, buy COMEX copper; when they run above it, sell.",
+            "logic": ["Smelter stops cut refined copper supply, which should push the copper price up.",
+                      "But smelter output is a small, slow part of the price story: mine supply, Chinese demand and macro flows dominate, and smelter stops are often already known from company news.",
+                      "The satellite signal also partly measures demand (it moves with Chinese output), which blurs the supply effect."],
+            "rules": [["Signal", "Capacity-weighted running share of the 29 smelters (or China only) minus its 26-week normal"],
+                      ["Position", "Long copper when the share is below normal, short when above; traded one week after the satellite week (ERA5 delay)"],
+                      ["Instrument", "COMEX front-month copper (LME 3-month as a check)"],
+                      ["Sizing and costs", "10 % volatility target; 2 bp per turnover"]],
+            "checks": [["Train 2019-2022", "all four settings negative"], ["Test 2023-2026, world", "Sharpe -0.02"],
+                       ["Test 2023-2026, China only", "0.82, but -0.81 in training"], ["Placebo", "p = 0.48"],
+                       ["1,152 related strategies", "train-test rank correlation -0.10"]],
+            "verdict": "No edge on copper prices: the strategy does worse than simply holding copper at the same risk.",
+            "stats": _pnl_stats(r["world_HG"], r.get("weight_world_HG")), "halves": [["2019-2022", -0.58], ["2023-2026", -0.02]],
+            "curve": _curve(r["world_HG"]), "curve_label": "Strategy (world share, COMEX)",
+            "bench": _curve(r["bh_vt_HG"].where(r["world_HG"].ne(0).cummax(), 0)),
+            "bench_label": "Buy-and-hold COMEX at 10 % volatility",
+            "extra": _curve(r["china_HG"]), "extra_label": "China-only signal",
+        })
+    return out
+
+
+SEARCHES = [
+    ["Weekly supply surprise, COMEX/LME", "2019-2026", 4, "-0.24", "train all negative", "No edge"],
+    ["Satellite and market signals on copper", "2019-2026", 1152, "1.07", "23 % of placebos beat it", "No edge"],
+    ["Copper fabricator shares vs home index", "2019-2026", 4608, "1.26", "15 % of placebos beat it", "No edge"],
+    ["Copper vs aluminium / zinc", "2019-2026", 1440, "0.92", "77 % of placebos beat it", "No edge"],
+    ["SHFE vs LME import ratio", "2018-2026", 1344, "0.70", "73 % of placebos beat it", "No edge"],
+    ["Shanghai calendar spread", "2019-2026", 672, "0.94", "best not significant", "Rejected on holdout"],
+    ["All signals, 16 instruments", "2013-2026", 18432, "1.19", "1 % of placebos beat it", "Candidate (frozen)"],
+]
+
+
+def _nowcast(data_dir: Path) -> dict:
+    n = data_dir / "nowcast"
+    bt, sm = _read(n / "china_nowcast_backtest.csv"), _read(n / "china_nowcast_summary.csv")
+    if bt.empty:
+        return {}
+    piv = {m: g.set_index("month") for m, g in bt.groupby("model")}
+    s1, b3 = piv["S1"], piv["B3"]
+    months = s1.index.tolist()
+    inp = _read(n / "china_nowcast_inputs.csv").set_index("month") if (n / "china_nowcast_inputs.csv").exists() else pd.DataFrame()
+    return {
+        "months": months, "actual": [_r(v, 0) for v in s1["actual_kt"]], "s1": [_r(v, 0) for v in s1["nowcast_kt"]],
+        "lo80": [_r(v, 0) for v in s1["lo80"]], "hi80": [_r(v, 0) for v in s1["hi80"]],
+        "b3": [_r(v, 0) for v in b3["nowcast_kt"].reindex(months)], "b1": [_r(v, 0) for v in piv["B1"]["nowcast_kt"].reindex(months)],
+        "day": s1["nowcast_day"].tolist(), "release": s1["release"].tolist(),
+        "share": [_r(v, 1) for v in inp["share"].reindex(months)] if not inp.empty else [],
+        "share_dev": [_r(v, 1) for v in inp["share_dev"].reindex(months)] if not inp.empty else [],
+        "summary": [{"model": x.model, "mae": _r(x.mae_kt, 1), "mape": _r(x.mape_pct, 2), "dir": _r(x.dir_hit, 2),
+                     "cover80": _r(x.cover80, 2), "dm_p": _r(x.dm_p_vs_B3, 3)} for x in sm.itertuples(index=False)],
+        "searches": SEARCHES,
+    }
 
 
 def render(data: dict, out: Path, template: Path = TEMPLATES / "site_map.html") -> Path:
