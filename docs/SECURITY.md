@@ -82,9 +82,9 @@ encrypted at rest. That is acceptable for a laptop cluster. On AKS, prefer
 Azure Key Vault with the Secrets Store CSI driver and workload identity,
 which also removes the SAS altogether.
 
-## 4. Planned `.gitignore` additions
+## 4. `.gitignore` and `.env.example` (implemented in Phase 3)
 
-The current `.gitignore` already has `.env`, `/output/` and `/cache/`. Add:
+`.gitignore` had `.env`, `/output/` and `/cache/`. Phase 3 added:
 
 ```
 # local secrets (keep .env.example)
@@ -101,14 +101,24 @@ secret.yaml
 /work/
 ```
 
-Planned `.env.example` (placeholders only):
+`git check-ignore` confirmed that `.env`, `.env.local`, `rclone.conf`,
+`work/`, `logs/` and `*.tmp` are ignored and `.env.example` is not.
+(`secret.yaml` and `kubeconfig` from the earlier proposal: `kubeconfig` and
+`*.kubeconfig` were added; a `secret.yaml` rule was not, because no such file
+is planned. Real Secrets are created from `.env.k8s`, already covered by
+`.env.*`.)
+
+[`.env.example`](../.env.example) (placeholders only) contains:
 
 ```
-# Copy to .env (never commit .env)
 FIRMS_MAP_KEY=replace-with-your-firms-map-key
 CDSAPI_KEY=replace-with-your-cds-token
 # CDSAPI_URL=https://cds.climate.copernicus.eu/api
 ```
+
+The `.dockerignore` also excludes `.env`, `.env.*` and `rclone.conf`, so a key
+file cannot reach the image even if someone runs `docker build` next to it.
+This was tested ([DOCKER.md](DOCKER.md) §6).
 
 ## 5. Code-level observations (not changed: outside the infrastructure scope)
 
@@ -123,7 +133,7 @@ CDSAPI_KEY=replace-with-your-cds-token
 
 ## 6. Container and cluster hardening (planned, see the manifests)
 
-* Image: non-root UID 10001, no compilers, no secrets, tini as PID 1.
+* Image (**implemented**, Phase 3): non-root UID 10001, no compilers, no secrets, tini as PID 1, pinned dependencies.
 * Pods: `runAsNonRoot`, `allowPrivilegeEscalation: false`, all capabilities
   dropped, read-only root filesystem, `seccompProfile: RuntimeDefault`,
   `automountServiceAccountToken: false`.
