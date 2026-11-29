@@ -39,10 +39,10 @@
  │                                                                                      │
  │  CronJob orbitcu-daily  (06:30 UTC, concurrencyPolicy: Forbid)                       │
  │   └─ Job ─ Pod                                                                       │
- │        initContainer  restore  : rclone copy  blob → /work   (only missing files)    │
+ │        initContainer  restore  : storage_sync.sh restore  blob → /work (missing only)│
  │        container      pipeline : infra/scripts/daily.sh → orbitcu statusmap,        │
  │                                  s5p-batch, image-scores ...  (sequential)           │
- │        container      (step)   : rclone copy  /work → blob   (never deletes)         │
+ │   CronJob orbitcu-upload: check_files.py, then storage_sync.sh upload (copy-only)   │
  │                                                                                      │
  │  PVC orbitcu-work (/work)  ← working copy of output/ and cache/                      │
  │  Secret orbitcu-credentials (FIRMS_MAP_KEY, CDSAPI_KEY)                              │
@@ -151,8 +151,9 @@ execution therefore needs an always-on host (a VM). Provisioning one is a
 
 ## 4. Daily data flow (planned)
 
-1. **Restore:** `rclone copy blob:orbitcu/<prefix> /work/...` copies down only
-   the files missing from the PVC, which is a no-op when the PVC is intact.
+1. **Restore:** `infra/storage/storage_sync.sh restore` copies down only the
+   files missing from the PVC (from `orbitcu/work/current/`), which is a no-op
+   when the PVC is intact.
 2. **Pipeline** (`infra/scripts/daily.sh`, sequential, `set -euo pipefail`),
    run from `/work`:
    1. `orbitcu statusmap --start <M-11> --end <current month> --firms-dir cache/firms_hist --out output/status_map.html`:
@@ -168,8 +169,11 @@ execution therefore needs an always-on host (a VM). Provisioning one is a
       the current year (see the cost note, audit R9; it may be weekly).
    4. Log scan: fail the job if the output contains `SKIPPED`,
       `RETRY LATER` or `could not be downloaded` (audit R3).
-3. **Upload:** `rclone copy /work → blob:` copies new and changed files only
-   and never deletes.
+3. **Upload** (CronJob `orbitcu-upload`): `infra/storage/check_files.py`
+   excludes damaged files and writes the inventory, then
+   `storage_sync.sh upload` copies new and changed files only. It never
+   deletes, and it keeps replaced files ([STORAGE.md](STORAGE.md), implemented
+   and tested in Phase 6).
 
 `so2-copper` is **not** in the daily run until the `era5_ts` gap is closed
 (audit R7). `optical` (clips), `firms` and `s5p` overwrite their per-window

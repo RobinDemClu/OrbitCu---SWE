@@ -46,6 +46,9 @@ COPY data/reference/ data/reference/
 RUN pip install -e ".[era5,s5p,emissions]" \
  && pip check
 
+# Storage tools (docs/STORAGE.md): pre-upload check and inventory of /work
+COPY infra/storage/ infra/storage/
+
 # Working directory for output/ and cache/ (mount a volume here)
 RUN mkdir -p /work && chown orbitcu:orbitcu /work
 USER 10001:10001

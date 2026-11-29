@@ -346,3 +346,22 @@ unpinned).
   The open question in §6 ("tests have never run on Python 3.10") is answered.
 * R11 (no CI) is addressed by `.github/workflows/ci.yml`. It still has to
   pass its first run on GitHub.
+
+## Addendum, 29 November 2026 (Phase 6)
+
+* R4 (non-atomic Parquet writes) is mitigated **for durable storage**:
+  `infra/storage/check_files.py` detects truncated Parquet, GeoTIFF and
+  NetCDF files, and the upload skips them, so a damaged local file cannot
+  replace a good stored copy. The application itself still writes
+  non-atomically (gap G3).
+* R12 (data only on laptops) is addressed by the storage adapter. It remains
+  open until the Azure account (or another remote) exists and the existing
+  data has been uploaded.
+* New finding: the analysis scripts also hold data outside `output/` and
+  `cache/`: the shared `ORBITCU_DATA` folder, and hard-coded raw archive paths
+  under `/home/user/data_run/` (`HOLDOUT_RAW`) in
+  `scripts/holdout_*.py`. The adapter can protect them as separate data sets
+  (`DATASET=project-data`).
+* Finding while testing: with a container SAS without delete permission,
+  keeping old versions by moving them fails. `KEEP_VERSIONS=0` was added for
+  that case ([STORAGE.md](STORAGE.md) §9).

@@ -93,3 +93,9 @@ jobs:
 
       - name: Smoke tests
         run: bash .github/scripts/docker_smoke_test.sh orbitcu:ci
+
+      # Durable-storage adapter against Azurite (local Azure Blob emulator): upload, loss of
+      # the local copy and restore, re-run without duplicates, versions kept, nothing deleted,
+      # damaged files never overwrite good copies. No cloud account, no secret.
+      - name: Storage round-trip test (Azurite)
+        run: bash infra/storage/test_storage_roundtrip.sh orbitcu:ci

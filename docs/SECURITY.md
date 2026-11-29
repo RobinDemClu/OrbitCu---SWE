@@ -12,7 +12,7 @@
 | `CDSAPI_KEY` | `src/orbitcu/ingest/era5.py` | Copernicus CDS account | Kubernetes Secret `orbitcu-credentials` |
 | `CDSAPI_URL` | `src/orbitcu/ingest/era5.py` | Not secret (endpoint) | Optional, ConfigMap |
 | `PC_SDK_SUBSCRIPTION_KEY` | `planetary-computer` library | Optional; OrbitCu works anonymously | Not used |
-| Storage credential (Azure SAS URL, or S3 key pair) | rclone (planned) | Blob container `orbitcu` | Kubernetes Secret `orbitcu-storage` (`rclone.conf`) |
+| Storage credential (Azure SAS URL, or S3 key pair) | rclone, through `infra/storage/storage_sync.sh` | Blob container `orbitcu` | Kubernetes Secret `orbitcu-storage` (`rclone.conf`) |
 | `GITHUB_TOKEN` | GitHub Actions: `ci.yml` read-only (`contents: read`); `docker-publish.yml` job `publish` adds `packages: write` to push to GHCR | Built-in, per run, expires with the job | Provided by GitHub; nothing to store |
 | GHCR pull token | Kubernetes (only if the package is private) | `read:packages` | Secret `ghcr-pull` |
 
@@ -71,10 +71,15 @@ kubectl -n orbitcu describe secret orbitcu-credentials
 To update a Secret, delete it and create it again (or use
 `kubectl create ... --dry-run=client -o yaml | kubectl apply -f -`).
 
-**Azure SAS for rclone (planned).** Make it a container-level SAS for
-`orbitcu` with permissions **read, add, create, write, list** (no
-**delete**), HTTPS only, and an expiry date (for example the end of the
-semester). Create it in the portal (Storage account → Containers → orbitcu →
+**Azure SAS for rclone.** A container-level SAS for `orbitcu` only, HTTPS
+only, with an expiry date (for example the end of the semester). Recommended
+permissions: **read, add, create, write, list (`racwl`, no delete)**, with
+uploads in `KEEP_VERSIONS=0` mode and Azure blob versioning turned on. The
+job credential can then never delete anything. Tested in Phase 6 against
+Azurite: with `racwl`, a direct delete is refused, and the default
+`KEEP_VERSIONS=1` mode fails on changed files, because moving the old
+version needs delete. See [STORAGE.md](STORAGE.md) §9 for the two possible
+set-ups. Create it in the portal (Storage account → Containers → orbitcu →
 Shared access tokens) or with `az storage container generate-sas`. Record
 the expiry date in the team's decision log, because the jobs stop working
 when it expires.
@@ -139,7 +144,7 @@ This was tested ([DOCKER.md](DOCKER.md) §6).
 * Pods: `runAsNonRoot`, `allowPrivilegeEscalation: false`, all capabilities
   dropped, read-only root filesystem, `seccompProfile: RuntimeDefault`,
   `automountServiceAccountToken: false`.
-* Third-party images pinned to versions (`rclone/rclone:1.68.2`); pin them by
+* Third-party images pinned to versions (`rclone/rclone:1.76.0`, Azurite `3.38.0` in tests); pin them by
   digest for stronger guarantees.
 * CI: no `pull_request_target`, no secrets in PR runs, actions pinned (SHA
   pinning recommended), image provenance attestations (`provenance: true`).

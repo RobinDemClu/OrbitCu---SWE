@@ -11,7 +11,7 @@
 | Time (UTC) | Object | What |
 |---|---|---|
 | 06:30 | CronJob `orbitcu-daily` | Restore missing files from Blob, then run `infra/scripts/daily.sh` (4 h limit, up to 3 attempts) |
-| 12:00 | CronJob `orbitcu-upload` | `rclone copy /work → Blob` (never deletes) |
+| 12:00 | CronJob `orbitcu-upload` | `check_files.py`, then `storage_sync.sh upload` from `/work` to Blob (copy-only, keeps replaced files) |
 | On demand | Job from `backfill-job.yaml` | Historical backfill (never scheduled) |
 
 All times are UTC (`timeZone: Etc/UTC`), the same time base as every
@@ -137,7 +137,7 @@ echo "[daily] $(date -u +%H:%M:%S) done"
 | Run the pipeline now | `kubectl -n orbitcu create job --from=cronjob/orbitcu-daily manual-$(date +%s)` |
 | Upload now | `kubectl -n orbitcu create job --from=cronjob/orbitcu-upload upload-$(date +%s)` |
 | Pause the schedule | `kubectl -n orbitcu patch cronjob orbitcu-daily -p '{"spec":{"suspend":true}}'` |
-| Old logs (after the Job TTL) | `rclone ls orbitcu-blob:orbitcu/logs/` (logs are uploaded with the data) |
+| Old logs (after the Job TTL) | `rclone ls orbitcu-blob:orbitcu/work/current/logs/` (logs are uploaded with the data) |
 | Disk use on the PVC | Debug pod (below) |
 | Deploy a new image | [CI_CD.md](CI_CD.md), §6 |
 
@@ -181,7 +181,7 @@ None of these steps has been run yet. Record the results in
 | # | Test | How | Expected |
 |---|---|---|---|
 | 1 | Small download | Backfill Job with args `["statusmap","--start","2026-10","--end","2026-10","--out","output/status_map.html"]` | `cache/firms_hist/<site>/2026-10.parquet` for 29 sites |
-| 2 | Present in durable storage | Run the upload Job, then `rclone ls orbitcu-blob:orbitcu/cache/firms_hist/ \| wc -l` | 29 files |
+| 2 | Present in durable storage | Run the upload Job, then `rclone ls orbitcu-blob:orbitcu/work/current/cache/firms_hist/ \| wc -l` | 29 files |
 | 3 | Survives pod deletion | `kubectl -n orbitcu delete pod -l app.kubernetes.io/component=backfill`, then list the PVC (debug pod, §3) and Blob | Files still there |
 | 4 | Survives PVC loss | `kubectl -n orbitcu delete pvc orbitcu-work`, `kubectl apply -k infra/kubernetes`, run the daily Job | The restore log shows files copied; 29 files back on the PVC |
 | 5 | No duplicate download | Repeat test 1 | Log: `VIIRS history: everything already cached` |
@@ -189,7 +189,7 @@ None of these steps has been run yet. Record the results in
 | 7 | Recovery | Fix the Secret and rerun | Job `Complete`; gaps filled |
 | 8 | Logs accessible | `kubectl logs` during the TTL; `logs/` in Blob afterwards | Both readable |
 | 9 | No overlap | Start two manual Jobs from the CronJob at once | Note: `concurrencyPolicy` applies only to **scheduled** runs; manual `create job` is not blocked, so operators must not start two by hand |
-| 10 | No data deleted | `rclone size orbitcu-blob:orbitcu` before and after tests 3–7 | Object count never decreases |
+| 10 | No data deleted | `storage_sync.sh size` before and after tests 3–7 | Object count never decreases |
 | 11 | Schedule | `kubectl -n orbitcu get cronjob orbitcu-daily -o jsonpath='{.spec.schedule} {.spec.timeZone}'` | `30 6 * * * Etc/UTC` |
 
 ## 6. Recovery runbooks

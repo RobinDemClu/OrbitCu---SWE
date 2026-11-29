@@ -1,14 +1,14 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **29 November 2026** (branch `feature/phase5-ghcr`, stacked on
-> PR #15 (Phase 4), #14 (Phase 3) and #13 (Phase 2)).
+> Last updated: **29 November 2026** (branch `feature/phase6-storage`, stacked on
+> PR #16 (Phase 5), #15 (Phase 4), #14 (Phase 3) and #13 (Phase 2)).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
 
 ## 1. Summary
 
-The **application** works and is run by hand. Three infrastructure parts are
+The **application** works and is run by hand. Four infrastructure parts are
 implemented:
 
 * **Phase 3 (Docker):** `Dockerfile`, `.dockerignore`, a dependency lock
@@ -21,10 +21,15 @@ implemented:
   publishes `ghcr.io/robindemclu/orbitcu:<commit-sha>` from `main` and
   release tags, only after the full CI passes. **No image is published yet:**
   the first push happens when the workflow reaches `main`.
+* **Phase 6 (durable storage adapter):** `infra/storage/` checks the data
+  before upload, then uploads copy-only with kept versions, restores and
+  verifies, against Azure Blob, S3 or a local disk. It is tested end to end
+  against the Azure Blob emulator, in CI too ([STORAGE.md](STORAGE.md) §10).
+  **The real Azure account is not created** (team approval needed).
 
-The rest (Kubernetes, cloud storage, daily automation) is **designed and
-documented but not implemented**: there is no `infra/` and no cloud
-resource. Nothing has been deployed to any cluster or cloud.
+The rest (Kubernetes manifests, the cloud storage account, daily
+automation) is **designed and documented but not implemented**: there is no
+`infra/kubernetes/`, no `infra/scripts/` and no cloud resource. Nothing has been deployed to any cluster or cloud.
 
 ## 2. Existing functionality (verified)
 
@@ -56,8 +61,8 @@ resource. Nothing has been deployed to any cluster or cloud.
 | Kubernetes manifests | `infra/kubernetes/*.yaml` | 🧪 | Structural checks passed; `kubectl kustomize`, kubeconform and `apply --dry-run=server` **not run** |
 | Daily pipeline script | `infra/scripts/daily.sh` | 🧪 | Dry run, missing-key and SIGTERM tests passed in the local image; no real API run |
 | Durable object storage (Azure Blob) | Azure resources | ⛔ | Needs team approval (uses Azure for Students credit) and an account owner |
-| Upload/restore adapter (rclone) | In the manifests | 📝 | Not tested (no storage account) |
-| Backup / second copy | – | ❌ | Not configured. Only soft delete and versioning are planned |
+| Storage adapter | `infra/storage/` (`check_files.py`, `storage_sync.sh`, `rclone.conf.example`, `azure-lifecycle-policy.json`) | ✅ | Phase 6. End-to-end test against Azurite (Azure Blob emulator): **25/25 checks**, including loss and restore, no duplicates, versions kept, nothing deleted, damaged files never overwrite good copies, and a no-delete SAS. Two mutation tests prove the test catches regressions. 17 unit tests. Runs in CI. |
+| Backup / second copy | – | ❌ | Not configured. Supported by the adapter (a second `RCLONE_REMOTE`, for example an external drive, [STORAGE.md](STORAGE.md) §11) |
 | Always-on cluster for unattended runs | VM / k3s or AKS | ⛔ | Needs approval; Kind runs only while a laptop is on |
 | Monitoring / alerting | – | ❌ | Manual `kubectl get jobs` check for now |
 | Validation on Kind (Phase 10 plan) | – | ❌ | [OPERATIONS.md](OPERATIONS.md) §5 |
@@ -98,9 +103,11 @@ The infrastructure work did not change any application code.
    make the package public, and optionally tag `v0.1.0` as the first release
    ([CI_CD.md](CI_CD.md) §4).
 6. Team decision: create the Azure Storage account (settings in
-   [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) §4). Measure the current data
-   volume (`du -sh output cache`) and upload the existing laptop data once
-   with `rclone copy`.
+   [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) §4 and the credential choice
+   in [STORAGE.md](STORAGE.md) §9). Measure the current data volume
+   (`check_files.py` prints it), then upload the existing laptop data once with
+   `storage_sync.sh upload`. Check Azure blob versioning on one test file if
+   set-up 1 (`KEEP_VERSIONS=0`) is chosen.
 7. Run the Phase 10 validation on Kind ([OPERATIONS.md](OPERATIONS.md) §5)
    and record the results here.
 8. Team decision: an always-on host for unattended daily runs.

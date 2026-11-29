@@ -82,6 +82,14 @@ whether a failure depends on the Python version.
 | 8 | No `*.tif`, `*.nc`, `*.parquet`, `.env*` or `rclone.conf` in the image | Data or secrets in the image |
 | 9 | The full pytest suite inside the image (pytest is installed in a throwaway container) | Breakage with the pinned versions of `docker/requirements.lock` |
 
+3. Run [`test_storage_roundtrip.sh`](../infra/storage/test_storage_roundtrip.sh)
+   (Phase 6). It starts Azurite, the local Azure Blob emulator, and checks the
+   durable-storage adapter end to end: upload, loss of the local copy and
+   restore, no duplicates, kept versions, nothing deleted, damaged files
+   excluded, and a no-delete SAS. 25 checks, no cloud account, no secret
+   ([STORAGE.md](STORAGE.md) §10). Because `docker-publish.yml` calls
+   `ci.yml`, an image is never published if the storage test fails.
+
 This job also checks, on a normal network, the `apt-get install libexpat1
 tini` line that could not run in the authoring sandbox
 ([DOCKER.md](DOCKER.md) §6).
