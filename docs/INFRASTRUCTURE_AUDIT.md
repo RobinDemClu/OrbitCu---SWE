@@ -307,3 +307,33 @@ Modified: `README.md` (infrastructure section, test count) and `.gitignore`
 
 Not modified: everything under `src/`, `tests/`, `scripts/`, `data/` and
 `docs/latex/`.
+
+---
+
+## Addendum, 29 November 2026 (Phase 3)
+
+`developpement` moved to `0f33648` after this audit. Changes that matter for
+the infrastructure:
+
+* New command **`orbitcu sitemap --data DIR [--out] [--json] [--open]`**. It
+  builds an HTML map from **existing result folders** (`activity_index/`,
+  `production/`, `image_scores/`, `so2/`, `trading/`). It needs no network and
+  no key, and reads `data/registry/position_changes.csv`,
+  `smelter_registry.csv` and `thumbnails/`. Default `--out`:
+  `output/carte_statut_fonderies.html`. `--open` starts a browser and must not
+  be used in containers.
+* Package data now includes `templates/vendor/*` and
+  `templates/vendor/fonts/*` (d3, topojson-client, fonts embedded in the HTML
+  pages).
+* New committed result folders `data/activity_index/`, `data/nowcast/`,
+  `data/nickel/` (small CSVs, not satellite data).
+* `data/registry/` now holds 58 small JPEG thumbnails (1.7 MB in total).
+  They are reference material committed by the team, not downloaded imagery.
+* **55 tests** (was 53); all pass locally and in the Docker image.
+* The registry still has 29 sites in `smelter_sites.csv`.
+  `china_extra_sites.csv` lists 4 additional Chinese sites outside the
+  main registry, read only by `scripts/nowcast_china.py` (not by the CLI).
+
+Phase 3 resolved R1 (editable install in the image) and part of R2 (the
+image is pinned by `docker/requirements.lock`; local installs are still
+unpinned).

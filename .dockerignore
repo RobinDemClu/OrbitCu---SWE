@@ -1,0 +1,43 @@
+# Keep the build context small and free of data and secrets.
+# Only pyproject.toml, README.md, src/, data/registry/, data/reference/ and
+# docker/ are needed by the Dockerfile.
+
+# VCS and CI
+.git
+.github
+.gitattributes
+
+# Python / test leftovers
+**/__pycache__
+**/*.pyc
+*.egg-info
+.pytest_cache
+.venv
+venv
+
+# Downloaded satellite data, caches, results, logs (never in the image)
+output/
+cache/
+logs/
+work/
+figures/
+*.tif
+*.tiff
+*.nc
+*.parquet
+*.h5
+*.tmp
+
+# Secrets and local configuration
+.env
+.env.*
+rclone.conf
+*.kubeconfig
+kubeconfig
+
+# Not needed at runtime
+docs/
+scripts/
+tests/
+data/trading/
+infra/

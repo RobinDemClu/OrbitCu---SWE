@@ -40,7 +40,7 @@ docs/*.md           infrastructure documentation (Docker, Kubernetes, storage, C
 pip install -e ".[dev,era5,s5p,emissions]"
 export FIRMS_MAP_KEY=...      # Windows PowerShell: $env:FIRMS_MAP_KEY = "..."
 export CDSAPI_KEY=...         # Windows PowerShell: $env:CDSAPI_KEY = "..."
-pytest                        # 53 unit tests, no network (needs the extras above)
+pytest                        # 55 unit tests, no network (needs the extras above)
 orbitcu statusmap --open      # interactive smelter status map
 orbitcu sitemap --data <data folder>   # results map (status, events, output, alerts, images, SO2)
 ```
@@ -49,17 +49,18 @@ All commands and options are described in the report, section "Using the code".
 
 ## Infrastructure
 
-> **Status (27 November 2026): designed and documented, not implemented.**
-> Runs are still started by hand with the `orbitcu` CLI. The repository has
-> no `Dockerfile`, no GitHub Actions workflow and no Kubernetes manifest yet.
-> See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for
-> what exists, what was tested and what remains.
+> **Status (29 November 2026): Docker image implemented and tested; the rest
+> is designed and documented, not implemented.** Runs are still started by
+> hand. The repository has no GitHub Actions workflow and no Kubernetes
+> manifest yet, and the image is not published. See
+> [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for what
+> exists, what was tested and what remains.
 
 | Topic | Planned design | Document |
 |---|---|---|
 | Audit of the current code | Commands, data layout, idempotency, risks | [`docs/INFRASTRUCTURE_AUDIT.md`](docs/INFRASTRUCTURE_AUDIT.md) |
 | Architecture | GitHub → GHCR → Kubernetes CronJob → Azure Blob | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| Docker | `python:3.12-slim`, non-root, editable install, `/work` volume | [`docs/DOCKER.md`](docs/DOCKER.md) |
+| Docker (**implemented**) | [`Dockerfile`](Dockerfile): `python:3.12-slim`, pinned dependencies, non-root, tini, `/work` volume | [`docs/DOCKER.md`](docs/DOCKER.md) |
 | CI/CD | `ci.yml` (pytest 3.10/3.12, Docker build, manifest checks), `docker-publish.yml` (GHCR) | [`docs/CI_CD.md`](docs/CI_CD.md) |
 | Container image | `ghcr.io/robindemclu/orbitcu:<commit-sha>` (not published yet) | [`docs/CI_CD.md`](docs/CI_CD.md) |
 | Kubernetes and daily schedule | CronJob `orbitcu-daily` 06:30 UTC (`concurrencyPolicy: Forbid`), upload 12:00 UTC, manual backfill Job | [`docs/KUBERNETES.md`](docs/KUBERNETES.md) |
@@ -68,11 +69,22 @@ All commands and options are described in the report, section "Using the code".
 | Local set-up | Python, Docker, Kind | [`docs/ENVIRONMENT_SETUP.md`](docs/ENVIRONMENT_SETUP.md) |
 | Operations | Daily script, runbooks, validation plan, troubleshooting | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
 
-Planned usage once the files are added (not available yet):
+### Docker (available now)
 
 ```bash
+cp .env.example .env          # then put your own keys in .env (never commit it)
 docker build -t orbitcu:dev .
-docker run --rm --init --env-file .env -v "$PWD/work:/work" orbitcu:dev statusmap --months 3
+docker run --rm orbitcu:dev --help
+docker run --rm --env-file .env -v "$PWD/work:/work" orbitcu:dev statusmap --months 3
+```
+
+Results land in `work/output/` and downloads in `work/cache/` (git-ignored).
+Windows PowerShell: use `"${PWD}/work:/work"`. More examples, exit codes and
+troubleshooting: [`docs/DOCKER.md`](docs/DOCKER.md).
+
+### Kubernetes (planned, not available yet)
+
+```bash
 kubectl apply -k infra/kubernetes
 kubectl -n orbitcu create job --from=cronjob/orbitcu-daily orbitcu-daily-manual-1
 ```

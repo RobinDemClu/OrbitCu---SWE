@@ -25,7 +25,7 @@
   Workflows triggered by `pull_request` from forks get a read-only
   `GITHUB_TOKEN` and no repository secrets. No workflow uses
   `pull_request_target`.
-* The tests need **no data-provider keys**: the 53 tests are offline. So
+* The tests need **no data-provider keys**: the 55 tests are offline. So
   no GitHub Secret has to be created for CI.
 
 ## 2. `ci.yml` (proposed)
@@ -93,7 +93,7 @@ jobs:
       - name: Smoke test the CLI in the image
         run: |
           docker run --rm orbitcu:ci --help
-          for c in firms optical s5p s5p-batch era5 image-scores so2-copper statusmap; do
+          for c in firms optical s5p s5p-batch era5 image-scores so2-copper statusmap sitemap; do
             docker run --rm orbitcu:ci "$c" --help > /dev/null
           done
           docker run --rm --entrypoint python orbitcu:ci -c "from orbitcu.sites import load_sites; assert len(load_sites()) == 29"
@@ -130,9 +130,9 @@ Notes:
 * `pytest -ra` lists every failure and skip at the end of the log, so
   failures are reported clearly. A failing test fails the job and blocks the
   PR once branch protection requires the check (§5).
-* The `k8s-manifests` and `docker-build` jobs need `infra/` and a
-  `Dockerfile`. Add them to `ci.yml` in the same PR that adds those files.
-  The `tests` job can be merged first, on its own.
+* The `Dockerfile` exists since Phase 3, so the `docker-build` job can be
+  added now. The `k8s-manifests` job needs `infra/`: add it with the Phase 7
+  manifests.
 * `kubectl` is preinstalled on GitHub's `ubuntu-latest` runners. For a
   stricter supply chain, check the kubeconform tarball against the release's
   `CHECKSUMS` file.

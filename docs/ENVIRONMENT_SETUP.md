@@ -3,10 +3,10 @@
 This guide covers three set-ups:
 
 1. **Local Python**, which works today.
-2. **Docker**, which needs the planned `Dockerfile`.
+2. **Docker**, which works today (Phase 3).
 3. **Local Kubernetes with Kind**, which needs the planned `infra/`.
 
-Sections 2 and 3 describe planned infrastructure; see
+Section 3 describes planned infrastructure; see
 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## 1. Local Python (existing, works today)
@@ -43,7 +43,7 @@ pip install -e ".[dev,era5,s5p,emissions]"
 ```
 
 Run the tests (offline). On 27 November 2026 the result was
-`53 passed, 6 warnings`:
+`55 passed, 6 warnings` (29 November 2026):
 
 ```bash
 pytest
@@ -93,19 +93,16 @@ Both are git-ignored. Always run from the repository root, or pass
 `--out` / `--firms-dir` explicitly. See [STORAGE.md](STORAGE.md) for the full
 layout.
 
-## 2. Docker (planned)
+## 2. Docker
 
 Requirements: Docker Desktop (Windows/macOS) or Docker Engine (Linux).
 
-Create a local env file for the container (git-ignored, never committed).
-`.env.example` is a planned template that will hold placeholders only:
+Create your local env file from the template. `.env.example` holds
+placeholders only; `.env` is git-ignored. Write the values without quotes.
 
 ```bash
 cp .env.example .env
 ```
-
-Until `.env.example` exists, create `.env` by hand with two lines:
-`FIRMS_MAP_KEY=...` and `CDSAPI_KEY=...`.
 
 Build and run:
 
@@ -114,7 +111,7 @@ docker build -t orbitcu:dev .
 ```
 
 ```bash
-docker run --rm --init --env-file .env -v "$PWD/work:/work" orbitcu:dev statusmap --months 3
+docker run --rm --env-file .env -v "$PWD/work:/work" orbitcu:dev statusmap --months 3
 ```
 
 Details, the Linux permission note and the verification results are in
@@ -152,9 +149,9 @@ Secrets, `kubectl apply -k`).
 | `.env.k8s` | Same keys | `kubectl create secret generic orbitcu-credentials --from-env-file` |
 | `rclone.conf` | Storage remote `orbitcu-blob` ([STORAGE.md](STORAGE.md), §5) | `kubectl create secret generic orbitcu-storage --from-file` |
 
-The planned `.gitignore` additions cover `.env.*` (except `.env.example`),
-`rclone.conf` and `*.kubeconfig` ([SECURITY.md](SECURITY.md), §4). Until they
-are added, **check `git status` before every commit**.
+`.gitignore` covers `.env`, `.env.*` (except `.env.example`), `rclone.conf`,
+`*.kubeconfig`, `/work/` and `/logs/` ([SECURITY.md](SECURITY.md), §4). Still
+**check `git status` before every commit**.
 
 ## 4. Cloud resources (not created; need team approval)
 

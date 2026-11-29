@@ -4,3 +4,15 @@ __pycache__/
 /output/
 /cache/
 .env
+
+# Local secrets (only .env.example, with placeholders, is committed)
+.env.*
+!.env.example
+rclone.conf
+*.kubeconfig
+kubeconfig
+
+# Docker working volume, pipeline logs, unfinished writes
+/work/
+/logs/
+*.tmp
