@@ -114,7 +114,7 @@
 \toprule
 \textbf{Result} & \textbf{Key number} & \textbf{Verdict}\\
 \midrule
-Smelter list with operator evidence & 29 sites, 11.7\,Mt/yr ($\approx$47\,\% of world capacity); 10 sites have no operator confirmation of activity & \textcolor{done}{\textbf{Useful product}}\\
+Smelter list with operator evidence & 29 sites, 11.7\,Mt/yr ($\approx$47\,\% of world capacity); satellites confirm 9 of the 10 sites that no operator document confirmed & \textcolor{done}{\textbf{Useful product}}\\
 Weekly running/stopped status and dated events & 55 stops and 57 restarts 2019--2026; Hamburg 2024 shutdown seen after 37 days & \textcolor{done}{\textbf{Useful product}}\\
 Copper output from heat & error 8.0\,\% vs 11.1\,\% naive on 99 hidden published figures; shutdowns caught, no false alarm & \textcolor{done}{\textbf{Useful product}}\\
 Early warning of company output surprises & 9 of 14 flags right, about 8 weeks before publication & \textcolor{wip}{\textbf{Useful input}}\\
@@ -510,85 +510,71 @@ Code is developed on the branch \code{developpement} and merged into \code{main}
 % =====================================================================
 \clearpage
 \section{Our results}\label{sec:results}
+This section follows the chain of Section~\ref{sec:system}. It starts with the list of smelters (\ref{sec:registry}) and with what the satellites can see at each of them (\ref{sec:res-running}, \ref{sec:so2}). It then turns this into copper output (\ref{sec:production}), into a weekly index with dated events (\ref{sec:index}) and into a forecast of the Chinese statistics (\ref{sec:nowcast}), and ends with the trading tests (\ref{sec:trading}). Each part opens with its main result; method details are in the appendices.
 
 \subsection{Which smelters we watch}\label{sec:registry}\label{sec:res-registry}
-We keep only \textbf{primary smelters} (refineries emit neither heat nor \SOtwo) that are \textbf{active in 2026}, ranked by capacity, and we checked each one against its \textbf{operator's own documents} (annual reports, filings, results presentations).
+We watch the 29 largest primary smelters active in 2026, which together hold about 11.7\,Mt of copper a year, around 47\,\% of the world's smelting capacity counted by SAVANT in 2024 [13] (roughly 28\,\% of world refined output at the usual 70\,\% utilisation [14, 15]). Refineries are left out because they emit neither heat nor \SOtwo.
 
-\begin{keybox}[What the search revealed]
-No free, up-to-date, plant-by-plant capacity table exists, and operator documents leave large holes. Of the 29 sites, \textbf{10 have no recent operator confirmation that they are running} and \textbf{20 have no capacity figure from their operator}. From public sources alone, nobody can know whether a third of the largest smelters are operating: this is exactly what satellites can fill.
-\end{keybox}
+\textbf{Starting point: what the operators publish.} No free, up-to-date, plant-by-plant capacity table exists, so we checked each smelter against its operator's own documents (annual reports, stock-exchange filings, results presentations) when the list was built in early November 2026. Each site received a grade that records what these documents said at that time, before any satellite data was used: \textbf{A} (8 sites) when a 2025--26 document confirms that the plant runs and gives its capacity, \textbf{B} (11) when it confirms that the plant runs but the capacity comes from another source, and \textbf{C} (10) when no recent operator document confirms that the plant runs at all. From public documents alone, one large smelter in three could not be confirmed as running.
 
-\begin{figure}[H]
-\centering
-\begin{minipage}{0.47\textwidth}
-\centering
-\includegraphics[width=\textwidth]{figures/status_quad.png}
-\end{minipage}\hfill
-\begin{minipage}{0.49\textwidth}\small
-\textbf{Grade A} (8 sites): a 2025--26 operator document confirms activity \emph{and} gives the capacity.\\[3pt]
-\textbf{Grade B} (11): activity confirmed by the operator; capacity from another source.\\[3pt]
-\textbf{Grade C} (10): no recent operator confirmation. These were checked by satellite first (Section~\ref{sec:results}).
-\end{minipage}
-\caption{Evidence grades.}
-\end{figure}
-\textbf{Share of world supply.} The 29 sites hold about 11.7 Mt/yr, around 47\,\% of the 24.7 Mt/yr of active capacity counted by SAVANT in 2024 [13]. With utilisation near 70\,\% [14], they make roughly 28\,\% of world refined copper (29.0 Mt in 2025 [15]).
+\textbf{What the satellites added.} Table~\ref{tab:confirm} crosses these starting grades with what the satellites saw over the last twelve months (details in Section~\ref{sec:res-running}). Nine of the ten grade-C smelters are seen hot on most days, so their activity is now confirmed by an independent source. The five plants that the satellites cannot see (Kutch, Dahej, Gresik, Onahama, Toyo) are modern plants with enclosed furnaces; for four of them the operator documents do confirm activity. Documents and satellites therefore complete each other: only Toyo is confirmed by neither.
 
-\textbf{Excluded sites.} Eight large smelters were left out because they are closed, suspended or unconfirmed (Altonorte, Ventanas, Paipote, Potrerillos, Guangxi Nanguo, Daye Yangxin Hongsheng, Sterlite Tuticorin, Mount Isa). Two of them, Guangxi Nanguo and Hongsheng (Yangxin), turned out to be hot in 2025--2026 and were tested later as extra Chinese sites (Section~\ref{sec:nowcast}). Slot 30 is still open (candidates: Southwest Copper, Kunming, and Tongling Jinxin).
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+\textbf{Starting grade (operator documents)} & \textbf{Sites} & \textbf{Seen running} & \textbf{Weak signal} & \textbf{Not visible}\\
+\midrule
+A: activity and capacity confirmed & 8 & 3 & 2 (Kamoa, Manyar) & 3 (Kutch, Dahej, Gresik)\\
+B: activity confirmed & 11 & 10 & 0 & 1 (Onahama)\\
+C: no recent confirmation & 10 & \textbf{9} & 0 & 1 (Toyo)\\
+\midrule
+All & 29 & 22 & 2 & 5\\
+\bottomrule
+\end{tabular}
+\caption{Starting evidence grade against the satellite verdict, November 2025 to October 2026. ``Seen running'': heat seen by VIIRS on at least 50 days, or hot pixels on at least 30\,\% of the usable images. ``Weak signal'': at least 10 days or 10\,\% of images.}
+\label{tab:confirm}
+\end{table}
 
-\textbf{Finding the furnaces.} The coordinates were found from the satellite data themselves: start from the town, find the place within 25\,km where VIIRS sees heat most often, then confirm with Sentinel-2 pixels that are hot on many clear images [21]. The result is graded: \textbf{10 sites high} confidence (one clear hot spot), \textbf{5 medium} (another industrial source nearby), \textbf{14 low} (several candidate plants in the same city, or no hot spot at all). Because steel works, refineries and power plants are hot too, the 14 low-confidence sites were then checked by hand and with a Sentinel-2 hot-cluster search (Appendix~\ref{sec:moved}): today 10 sites are high confidence and 19 medium; none is left low. The last five (Kamoa, Dahej, Gresik, Manyar, Onahama) show no heat at all and were placed by a visual check of the plant on 10\,m Sentinel-2 images (and, for Onahama, Landsat surface temperature).
-The full list is in Appendix~\ref{app:registry}; the position search was redone in November 2026 (Appendix~\ref{sec:moved}).
+\textbf{Excluded sites.} Eight large smelters were left out because they were reported closed, suspended or unconfirmed (Altonorte, Ventanas, Paipote, Potrerillos, Guangxi Nanguo, Daye Yangxin Hongsheng, Sterlite Tuticorin, Mount Isa). Two of them, Nanguo and Hongsheng, turned out to be hot in 2025--2026 and were tested later as extra Chinese sites (Section~\ref{sec:nowcast}). The thirtieth place is still open (candidates: Southwest Copper in Kunming and Tongling Jinxin).
+
+\textbf{Finding the furnaces.} Satellite measures are only useful if the box is on the furnace. The first positions came from the data themselves: within 25\,km of the town, the place where VIIRS sees heat most often, confirmed by Sentinel-2 pixels that are hot on many clear images [21]. This gave 10 sites with high confidence, 5 medium and 14 low, because steel works, refineries and power plants are hot too. In November 2026 the 14 doubtful sites were checked again, first with a search for persistent hot pixels on Sentinel-2, then by eye on 10\,m true-colour images (Appendix~\ref{sec:moved}). Today 10 sites are high confidence and 19 medium; none is left low. The full list is in Appendix~\ref{app:registry}.
 
 \subsection{Can satellites tell whether a smelter runs?}\label{sec:res-running}
-\subsubsection{Heat seen at the 29 smelters over one year (VIIRS)}
+Yes, for 22 of the 29 smelters. Figure~\ref{fig:viirs} counts, for each smelter, the days of the last twelve months on which VIIRS saw heat within 1.5\,km of the furnace, grouped by the starting grade of Section~\ref{sec:registry}. With clouds, a furnace that runs all year is typically seen on 150 to 300 days; we call a site \emph{seen running} above 50 days (about one day a week) or when more than 30\,\% of its clear images show hot pixels.
+
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.86\textwidth]{figures/viirs_days.png}
-\caption{Number of days in a year on which VIIRS (Suomi-NPP satellite) saw heat at each smelter.}
+\includegraphics[width=0.9\textwidth]{figures/smelter_confirmation.png}
+\caption{Days with VIIRS heat at each smelter, November 2025 to October 2026 (both satellites), grouped by starting evidence grade. Next to each bar: hot images out of usable Sentinel-2 and Landsat images over the same months. Colour: satellite verdict.}
 \label{fig:viirs}
 \end{figure}
 
-\textbf{What it says.}
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{20 smelters are seen hot on more than 100 days a year}, i.e.\ at least two days a week given cloud cover. For them, heat alone already tells whether they run.
-  \item \textbf{9 smelters give a weak or no heat signal}: the three Japanese plants, the two Indonesian plants, Kamoa-Kakula, Dahej, Huangshi and Onsan. Reasons: furnaces fully enclosed, positions still approximate, or plants that started recently. After the position search of November 2026 (Appendix~\ref{sec:moved}) the six of them that had uncertain positions (Kamoa, Dahej, Gresik, Manyar, Onahama, Toyo) are placed on the plant by a visual check, yet still show no heat anywhere near it: the cause is the plant, not the position. \SOtwo{} helps little here: these modern plants capture almost all their \SOtwo{} (Section~\ref{sec:so2}).
-  \item The number of hot days is \textbf{not proportional to capacity}: Guixi, the largest smelter (900\,kt), shows fewer hot days than smaller plants in drier, less cloudy places (Chile, Iran). The heat signal must therefore be compared with each site's own usual level, not between sites.
-\end{itemize}
+Three things stand out. First, nine grade-C smelters, which no operator document confirmed, are among the hottest sites of the list (Sarcheshmeh, Chuquicamata, Xiangguang, Norilsk and five others). Second, the number of hot days is not proportional to capacity: Guixi, the largest smelter (900\,kt), shows fewer hot days than smaller plants in dry places such as Chile or Iran, because clouds hide it more often. The heat signal must therefore be compared with each site's own usual level, never between sites. Third, seven sites give little or no signal even after their positions were checked by eye: the cause is the plant (enclosed furnaces, slag handled indoors, recent start-up), not the position. For them, \SOtwo{} does not help either, because these modern plants capture almost all their sulfur (Section~\ref{sec:so2}).
 
-\subsubsection{Month by month at the 10 smelters without operator confirmation}
+\textbf{Month by month.} Figure~\ref{fig:monthly} shows the same heat month by month. A plant that stops shows as a pale cell in a dark row: Chuquicamata falls from about 25 hot days to 5 in June and 13 in July 2026, Norilsk to 5 in May 2026, Chifeng Jintong is almost cold from December 2025 to February 2026, and Manyar comes back in September 2026 after months without heat. These raw counts are not corrected for clouds (Ilo's low months of June to October are the coastal fog of the austral winter); the weekly status of Section~\ref{sec:index} makes that correction before calling a stop.
+
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/csite_months.png}
-\caption{Days per month with VIIRS heat at the 10 grade-C smelters (August 2025 to October 2026).}
+\includegraphics[width=0.86\textwidth]{figures/monthly_heat_all.png}
+\caption{Days with VIIRS heat per month at each smelter, November 2025 to October 2026, both satellites. The letter is the starting evidence grade.}
+\label{fig:monthly}
 \end{figure}
 
-\textbf{What it says.} \textbf{8 of the 10 are clearly active} and \textbf{2 likely active} (Onsan and Toyo: no or few VIIRS days, but hot pixels in Sentinel-2 images). The monthly view also shows \textbf{drops in activity}: Chuquicamata falls from about 23 hot days to 3 in June and 6 in July 2026, then returns to normal; Norilsk drops to 3 days in May 2026; Chifeng Jintong is almost cold from December 2025 to February 2026. These are the supply events the project is looking for. Their causes (maintenance, incident, weather) still have to be confirmed with news and company reports.
+\subsubsection{A second view: hot pixels on daytime images}\label{sec:images}
+VIIRS sees heat at night at 375\,m resolution. Sentinel-2 and Landsat 8/9 take daytime images at 20--30\,m, a few times a month. For every image of a smelter's 3\,$\times$\,3\,km box since 2018 (29\,315 images), the code counts the \emph{hot pixels}: pixels much brighter at 2.2\,$\mu$m than at 1.6\,$\mu$m, which only very hot surfaces such as molten metal or slag produce in daylight. Each image also gets a quality flag (\emph{clear}, \emph{partial}, \emph{cloudy}, \emph{no data}), because a cold image means something only if the box was not under cloud. The usual hot-pixel rule [21] fired on 95\,\% of clear images over central Paris (metal roofs), so we made it stricter after testing it on four boxes with no hot industry: false alarms fell to 0--11\,\% of clear images, while 78--100\,\% of clear images at Glogow and Hamburg stay hot. About 45\,\% of images are usable, which gives 3 to 15 images per smelter and month.
 
-\subsubsection{Heat score of every image, with a quality flag}\label{sec:images}
-\textbf{What is computed.} For every Sentinel-2 and Landsat 8/9 image of a smelter's 3\,$\times$\,3\,km box since 2018, the code returns a heat score and a quality flag (\code{hotspot}, \code{image\_scores}). The score counts the \emph{hot pixels}: pixels much brighter at 2.2\,$\mu$m than at 1.6\,$\mu$m, which only very hot surfaces (molten metal, slag, open furnaces) produce in daylight. It also gives the hot area, the summed excess brightness and, for Landsat, the excess surface temperature. The quality flag says whether a low score can be trusted: \emph{clear} (less than 10\,\% of the box under cloud or shadow), \emph{partial} (less than 50\,\%), \emph{cloudy}, or \emph{no data}. A hot pixel seen through thin cloud still counts; a ``cold'' image counts only when it is clear. Two technical points: Sentinel-2 images processed since January 2022 carry an offset of 1000 that must be removed, and duplicate copies of the same pass (overlapping tiles) are merged.
-
-\textbf{A stricter hot-pixel rule.} The usual rule (Thermal Anomaly Index above 0.45 [21]) fired on 95\,\% of clear Sentinel-2 images over central Paris (metal roofs) and on 71\,\% over the Hamburg container port. We tested it on four boxes with no hot industry (central Paris, Hamburg port, Atacama desert, Katanga bush), against the ratio rule of Murphy et al.\ [39] and stricter versions. We kept: index above 3 \emph{and} a 2.2\,$\mu$m excess above 0.40. False alarms fall to 0--11\,\% of clear images, while 78--100\,\% of clear images at Glogow and Hamburg stay hot.
-
-\textbf{History.} 29\,315 images over 29 smelters, January 2018 to November 2026 (one smelter-year of Landsat at Chifeng Yunjin is missing, 4 images). The run took about 1\,h\,15 on a laptop (about 390 images per minute, one failed image): only the box is downloaded and only the score is kept. 47\,\% of Sentinel-2 images and 41\,\% of Landsat images are clear; a smelter gets 3 to 15 usable images a month.
+Images confirm what VIIRS sees: month by month the two measures agree (rank correlation 0.73 over all site-months). They are most useful where night heat is weak. Figure~\ref{fig:imgevents} shows the image score at three smelters whose operator published a stop. Each dot is one month: the share of that month's usable images that show hot pixels. At Hamburg the share falls from 90\,\% in the year before the 2024 shutdown to 33\,\% during it; at Pirdop from 100\,\% to 42\,\% during the 2025 shutdown, and both come back afterwards. Manyar, which VIIRS barely sees, is cold before its start-up, hot in the month of the October 2024 fire, cold during the suspension and hot again after the restart; its cold spell from December 2025 to July 2026 and its return in August 2026 match the VIIRS cells of Figure~\ref{fig:monthly}.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/image_scores_events.png}
-\caption{Monthly share of usable images with hot pixels at three smelters with a published shutdown.}
+\caption{Share of usable images with hot pixels, month by month, at three smelters with a stop published by the operator (shaded). Months without a usable image (clouds) are skipped.}
 \label{fig:imgevents}
 \end{figure}
 
-\textbf{What it shows.}
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Shutdowns are seen directly.} Hamburg 2024: hot on 90\,\% of usable images in the year before, 33\,\% during the shutdown, 86\,\% after. Pirdop 2025: 100\,\%, then 42\,\%, then 92\,\%.
-  \item \textbf{Images see what night heat misses.} Manyar was never seen by VIIRS. On images it is cold before start-up, hot in the month of the fire (October 2024), cold during the suspension, and hot again after the restart (from June 2025). Its cold spell from December 2025 to July 2026 and its return in August 2026 are new information to check against Freeport's reports.
-  \item \textbf{Agreement with VIIRS.} Month by month, the image score and the VIIRS activity agree (rank correlation 0.71 over 2\,624 site-months). Months where images are cold while VIIRS is hot are rare (0--7\,\% at most sites; 26\,\% at Onsan).
-  \item \textbf{Boxes in the wrong place.} Toyo and Onahama are never hot (0--1\,\%), Dahej, Kamoa and Gresik almost never (7--12\,\%). At Kutch the box is hot until mid-2024 and cold since, while the plant has been running: the box is probably on another installation. These sites were re-checked in November 2026: Kutch was moved (the old box watched another installation), and the five plants without heat were placed by a visual check; they stay cold (Appendix~\ref{sec:moved}).
-\end{itemize}
-
 \subsection{\SOtwo{} emissions}\label{sec:so2}\label{sec:res-so2}
-\textbf{Method.} For each smelter and month, the \SOtwo{} pixels within 40\,km are turned to face the wind measured at the smelter, and a plume shape (spread across the wind, fading along it) is fitted to them, following Fioletov et al.\ [7], [22]. The fit gives an emission rate in tonnes of \SOtwo{} per day, with its uncertainty. When another source is nearby, its position is estimated and it is fitted at the same time: at Kutch (India), most of the \SOtwo{} comes from coal power plants about 20\,km away, and the method now separates them from the smelter. Emissions are then converted to copper with one factor per site, set from output the operator published earlier.
-
-\textbf{Data.} 58 months (January 2022 to October 2026) of Sentinel-5P \SOtwo{} over the 29 smelters, 7.9 million pixels, with the ERA5 wind at each smelter every hour. One Sentinel-5P orbit file is read once for all the smelters it covers, and missing orbits in the main archive are filled from the reprocessed and near-real-time copies.
+\SOtwo{} is seen clearly at only 3 of the 29 smelters, so it is kept as a check, not as a measure of copper. For each smelter and month, the \SOtwo{} pixels within 40\,km are rotated to face the wind measured at the smelter, and a plume shape (spread across the wind, fading along it) is fitted to them, following Fioletov et al.\ [7], [22]. The fit gives an emission rate in tonnes of \SOtwo{} per day with its uncertainty; when another source is nearby (coal power plants at Kutch and Dahej) it is fitted at the same time. The data cover 58 months (January 2022 to October 2026), 7.9 million Sentinel-5P pixels, with the ERA5 wind at each smelter every hour.
 
 \begin{figure}[H]
 \centering
@@ -615,52 +601,43 @@ Dahej, Kutch (India) & 12, 20 & yes & Mostly coal power plants 20--25\,km away\\
 \caption{Mean emission 2022--2025 and how often it is clearly above zero (more than 3 standard errors).}
 \end{table}
 
-\textbf{What it says.}
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Only 3 smelters are seen clearly every year} (Norilsk, Sarcheshmeh, Jinchang). They are old plants that let a large part of their sulfur escape. Modern smelters capture more than 99\,\% of it in acid plants, so the satellite sees almost nothing: Glogow, Hamburg, Pirdop, Ilo, Guixi, the Japanese plants. For them, \SOtwo{} cannot give copper output; heat must be used instead.
-  \item \textbf{Checks against published output.} Sarcheshmeh: \SOtwo{} $+7\,\%$ from 2022 to 2023, Iran's primary copper $+11\,\%$ [15]. Norilsk: with the factor set on 2022 only, 2024 copper is predicted 15\,\% too low against the Nornickel figure. A full test against Aurubis (Hamburg, Pirdop) and Southern Copper (Ilo) quarterly figures is not possible, because these plants are not seen.
-  \item \textbf{Known events.} The Manyar fire (October 2024 to May 2025) and the Pirdop shutdown (spring 2025) both show a significant fall. The Hamburg shutdown (mid-2024) goes the right way but is within the noise. The Kamoa start-up (end of 2025) and the 15\,\% fall at Ilo in 2025 are not seen.
-  \item \textbf{Main limit: the satellite product changes every year.} Each year was processed with a different version of the Sentinel-5P software (v2.2 in early 2022 to v2.8 in 2026), and the archive is not reprocessed. The background level halves from 2025, and in 2026 Norilsk ($+62\,\%$), Sarcheshmeh ($+46\,\%$) and Saganoseki rise together. The correction is summarised below.
-  \item \textbf{Precision.} Even at the best sites, yearly values move by 20--40\,\% from one year to the next, more than copper output does. \SOtwo{} is therefore an \emph{activity check} for a few large, leaky smelters, not a precise copper counter.
-\end{itemize}
-\textbf{Software-version correction.} At each upgrade of the Sentinel-5P software, the same orbits exist in both versions for a few days, which measures the step caused by the software alone. The November 2025 upgrade alone raised the columns by about 19\,\%, about 40\,\% of the 2026 jumps at Norilsk and Sarcheshmeh; after correction Sarcheshmeh stays within $\pm12\,\%$ of its mean, Norilsk still rises by 37\,\%, and the December 2024 step cannot be measured (Appendix~\ref{sec:so2-versions}).
+The three smelters seen every year (Norilsk, Sarcheshmeh, Jinchang) are old plants that let a large part of their sulfur escape. Modern smelters capture more than 99\,\% of it in acid plants, so the satellite sees almost nothing at Glogow, Hamburg, Pirdop, Ilo, Guixi or the Japanese plants. Where a plume is seen it moves with activity: Sarcheshmeh's \SOtwo{} rose 7\,\% from 2022 to 2023 while Iran's primary copper rose 11\,\% [15], and the Manyar fire and the Pirdop shutdown both show a significant fall. But yearly values move by 20--40\,\% at the best sites, more than copper output does, and the Sentinel-5P software changed every year without reprocessing the archive. The November 2025 upgrade alone raised the measured columns by about 19\,\%; we measured that step on orbits processed by both versions and corrected it (Appendix~\ref{sec:so2-versions}). Combining \SOtwo{} with heat at Norilsk did not improve the copper estimate (Appendix~\ref{sec:fusion}).
 
 \subsection{Copper output from heat}\label{sec:production}
+From heat alone, the copper output of a smelter can be estimated with an average error of 8.0\,\%, against 11.1\,\% for the usual forecast that output continues at its recent rate. The whole gain comes from shutdowns, which the satellite catches; in normal months the two forecasts are the same.
 
-\textbf{Goal.} Turn the heat seen at each smelter into an estimate of its copper output, and measure how good this estimate is on published figures that the model has not seen.
-
-\textbf{Data.} The full VIIRS heat-spot history of both satellites (S-NPP from January 2018, NOAA-20 from April 2018, to October 2026) was downloaded from NASA FIRMS [17] for the 29 smelters plus Legnica, the second KGHM smelter, which we located from the heat data itself (densest persistent cluster at 51.180\,N, 16.115\,E, 577 hot days). The area API returns at most 5 days per request, so the 12 regional boxes needed about 17\,000 requests. Cloud cover at the two VIIRS overpasses (about 01:30 and 13:30 local solar time) comes from ERA5 hourly total cloud cover at each site [18]. Ground truth (197 published figures): KGHM monthly electrolytic copper 2018--2026 [28] (Glogow and Legnica reported together, used as quarterly sums), Aurubis quarterly concentrate throughput at Hamburg and Pirdop [29], Southern Copper yearly anode output at Ilo [30], Nornickel quarterly copper 2021--2026 [31] (group metal minus Trans-Baikal concentrate, which is the Norilsk smelting output plus small Kola volumes), Yunnan Copper half-year cathode output of Chifeng Yunjin and Southeast Copper 2019--2026 [32], China Daye half-year cathode output 2024--2026 [33], Adani Kutch Copper quarterly sales [34] and Kamoa smelter anode output [35]. Codelco and Cochilco do not publish output per smelter, and the Iranian, Japanese and Korean operators' monthly figures could not be obtained (the Iranian exchange site is blocked from outside Iran). Each figure keeps its publication date, so the model only uses figures that were public at the time.
-
-\textbf{Activity measure.} For each site and month, a day counts as \emph{clear} if the cloud cover at one of the overpass hours is below 50\,\%, and as \emph{hot} if either satellite saw a heat spot within 1.5\,km of the furnace. The activity is the share of clear days that are hot. Without this correction a cloudy month looks like a shutdown.
-
-\textbf{Estimate.} For a period $P$ (a quarter or a year),
+\textbf{The idea in one sentence.} A smelter is assumed to keep producing at its recent published rate, unless its heat falls well below its own usual level, in which case its output is cut in the same proportion. The estimate is built in three steps.
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item \emph{Activity of a month.} A day counts if it is clear (cloud cover below 50\,\% at one of the two VIIRS passes, from ERA5). The activity of the month is the share of clear days on which either VIIRS satellite saw heat within 1.5\,km of the furnace. Without this cloud correction a cloudy month would look like a stop.
+  \item \emph{Comparison with the usual level.} For a period $P$ (a quarter or a year), the ratio $r_P$ divides the activity in $P$ by the median monthly activity of the 12 months before. A plant running as usual has $r_P$ near 1.
+  \item \emph{Estimate.} If $r_P$ is above 0.6 the plant is taken as running normally; below 0.6 it is taken as partly stopped and the output is cut by $r_P$:
+\end{enumerate}
 \[
 \widehat{Cu}_P = R_{\text{norm}}\times s(r_P),\qquad r_P=\frac{\text{activity in }P}{\text{median monthly activity over the 12 months before }P},\qquad s(r)=\begin{cases} r & r<0.6\\ 1 & \text{otherwise.}\end{cases}
 \]
-$R_{\text{norm}}$ is the median published monthly rate over the previous 12 months (only figures already published), or capacity\,$\times$\,0.8 where nothing is published. Medians keep a past shutdown from lowering the ``normal'' level. The 0.6 threshold is a fixed rule (a furnace at less than 60\,\% of its usual heat is largely stopped), not a fitted value. We first tried a linear model whose slope was fitted only on past figures: the slope stayed small (0.1--0.3) because month-to-month changes in heat are mostly noise while output is steady, and it did not beat the naive forecast.
+$R_{\text{norm}}$ is the normal output: the median published monthly rate of the previous 12 months, using only figures already published at the time (or capacity\,$\times$\,0.8 where nothing is published). The 0.6 threshold was fixed in advance, not fitted. For example, at Hamburg in the second quarter of 2024 the heat ratio was 0.42 and the normal output 299\,kt, so the estimate was $299\times0.42=125$\,kt; Aurubis later published 111\,kt. A linear model fitted on past figures was tried first and did no better than the naive forecast, because month-to-month changes in heat are mostly noise.
 
-\textbf{Test.} Each published figure is estimated as soon as the period ends, then compared with the figure and with the \emph{naive} forecast $R_{\text{norm}}$ (output continues at its recent rate).
+\textbf{How it was tested.} We collected 197 output figures published by the operators (KGHM, Aurubis, Southern Copper, Nornickel, Yunnan Copper, China Daye, Adani, Ivanhoe) with their publication dates [28--35]. Each figure is estimated on the day its period ends, using only data available that day, and compared with the published value and with the \emph{naive} forecast $R_{\text{norm}}$ (output continues at its recent rate). Figures need a year of earlier heat and an earlier published figure, which leaves 99 test figures at 8 reporting units (Table~\ref{tab:production}).
 
 \begin{table}[H]
 \centering\small
-\begin{tabular}{@{}l r r r r@{}}
+\begin{tabular}{@{}l r r r@{}}
 \toprule
-\textbf{Reported unit} & \textbf{Figures} & \textbf{Naive error} & \textbf{Satellite error} & \textbf{Satellite bias}\\
+\textbf{Reporting unit} & \textbf{Figures} & \textbf{Naive error} & \textbf{Satellite error}\\
 \midrule
-KGHM (Glogow + Legnica), quarters & 32 & 3.2\,\% & 3.2\,\% & $-0.9$\,\%\\
-Norilsk, quarters & 19 & 9.4\,\% & 9.4\,\% & $+1.1$\,\%\\
-Chifeng Yunjin, half-years & 11 & 9.5\,\% & 9.5\,\% & $-6.0$\,\%\\
-Southeast Copper, half-years & 7 & 9.7\,\% & 9.7\,\% & $-5.0$\,\%\\
-Hamburg, quarters & 10 & 32.4\,\% & 16.7\,\% & $-0.1$\,\%\\
-Pirdop, quarters & 10 & 19.5\,\% & 4.2\,\% & $-3.1$\,\%\\
-Ilo, years & 6 & 9.0\,\% & 9.0\,\% & $+4.0$\,\%\\
-Daye (group proxy), half-years & 4 & 18.1\,\% & 18.1\,\% & $+9.7$\,\%\\
-Kutch (sales), quarter & 1 & 31.6\,\% & 31.6\,\% & $-31.6$\,\%\\
+Hamburg, quarters & 10 & 32.4\,\% & \textbf{16.7\,\%}\\
+Pirdop, quarters & 10 & 19.5\,\% & \textbf{4.2\,\%}\\
+KGHM (Glogow + Legnica), quarters & 32 & 3.2\,\% & 3.2\,\%\\
+Norilsk, quarters & 19 & 9.4\,\% & 9.4\,\%\\
+Chifeng Yunjin, half-years & 11 & 9.5\,\% & 9.5\,\%\\
+Southeast Copper, half-years & 7 & 9.7\,\% & 9.7\,\%\\
+Ilo, years & 6 & 9.0\,\% & 9.0\,\%\\
+Daye (group figure), half-years & 4 & 18.1\,\% & 18.1\,\%\\
 \midrule
-\textbf{All} & \textbf{100} & \textbf{11.3\,\%} & \textbf{8.2\,\%} & \\
+\textbf{All} & \textbf{99} & \textbf{11.1\,\%} & \textbf{8.0\,\%}\\
 \bottomrule
 \end{tabular}
-\caption{Mean absolute error on published figures not seen by the model (both VIIRS satellites, cloud-corrected), 9 reported units. The first test on 4 units (58 figures) gave 6.3\,\% against 11.7\,\%. Threshold 0.5: 8.2\,\%; 0.7: 9.1\,\%. Figures need 12 months of earlier heat and an earlier published figure, so some periods drop out. Positions before 27 November 2026; with the corrected positions the totals are 8.0\,\% against 11.1\,\% on 99 figures (Appendix~\ref{sec:moved}).}
+\caption{Mean absolute error on published figures that the model had not seen, at the current smelter positions. With a threshold of 0.5 or 0.7 instead of 0.6 the total error is 8.2\,\% and 9.1\,\%.}
 \label{tab:production}
 \end{table}
 
@@ -671,31 +648,16 @@ Kutch (sales), quarter & 1 & 31.6\,\% & 31.6\,\% & $-31.6$\,\%\\
 \label{fig:production}
 \end{figure}
 
-\textbf{Findings.}
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Shutdowns are caught.} Of the 4 periods where output fell by more than 30\,\% below the naive forecast, 2 were flagged (Hamburg Q2 2024: 111\,kt published, 299 naive, 125 satellite; Pirdop Q2 2025: 131, 341, 123). No false alarm in 100 figures. With one satellite only, Hamburg Q4 2023 was a false alarm; the second satellite removed it. The two misses are the Hamburg restart (Q3 2024) and Daye H2 2024, a figure derived from a year-on-year change and probably not a real stop.
-  \item \textbf{Normal periods are not improved.} At the 5 new units (Norilsk, Chifeng Yunjin, Southeast, Daye, Kutch) no shutdown happened, so the estimate equals the naive one. Changes of 10--20\,\% (Norilsk Q2 2021 mine flooding, Q2 2023) move the heat ratio a little (0.73--0.77) but a similar ratio also occurs in a normal quarter (Q2 2024), so heat alone cannot size them.
-  \item \textbf{Start-ups are seen but not used.} In the 4 periods where heat rose by more than 30\,\% above its usual level (Ilo 2022, Hamburg Q2 2026, Chifeng Yunjin H1 2020 ramp-up, Kutch Q3 2026 ramp-up) output also rose (by 10--51\,\%). The rule ignores rises; a rule for start-ups is a next step, to be fixed in advance and checked on new figures.
-  \item \textbf{Per-site estimates for all 29 sites} (quarterly, 2022 to Q3 2026, with totals by country) are produced by \code{production.estimate\_sites}. Where no output is published, the level is capacity\,$\times$\,0.8 and only shutdowns are detected, so the error cannot be measured; 5 sites are too dim for VIIRS (Toyo, Onahama, Dahej, Gresik, Manyar) and Kamoa's new smelter (first anode 29 December 2025) is not seen yet.
-\end{itemize}
+\textbf{What the test shows.} The two large shutdowns in the test set are caught: Hamburg in the second quarter of 2024 (published 111\,kt, naive 299, satellite 125) and Pirdop in the second quarter of 2025 (131, 341, 123). There is no false alarm in 99 figures; with one satellite only, Hamburg at the end of 2023 was a false alarm, which the second satellite removed. Changes of 10--20\,\% in a running plant (Norilsk's mine flooding in 2021, for example) move the heat ratio a little, but a similar ratio also occurs in normal quarters, so heat alone cannot size them. Start-ups are visible (in the 4 periods where heat rose by more than 30\,\%, output rose by 10--51\,\%) but the rule ignores rises; a start-up rule is part of the remaining work. Estimates are produced for all 29 sites every quarter (\code{production.estimate\_sites}), but where nothing is published their error cannot be measured, and five sites are too dim for VIIRS. Three attempts to improve the estimate (adding \SOtwo, a finer adjustment from the images, heat intensity instead of ``hot or not'') brought no gain in honest tests (Appendix~\ref{app:methods}).
 
-\textbf{Things tried that did not improve the estimate} (details in Appendix~\ref{app:methods}): heat combined with \SOtwo{} at Norilsk (16.4\,\% against 9.5\,\% for heat alone), a fine adjustment from the share of hot images (no gain after the audit of Section~\ref{sec:quality}), and heat \emph{intensity} on images (8.9\,\%).
+\textbf{Early warning of company surprises.} A \emph{surprise} is a published figure more than 10\,\% away from the naive forecast. Flagging a period when the VIIRS ratio is below 0.6 or above 1.3, and using the share of hot images when VIIRS gives no flag, gives 14 flags, of which 9 are right, a median of 58 days before the official figure; by chance one flag in three would be right (Table~\ref{tab:surprise}).
 
-\textbf{Early warning of surprises.} A \emph{surprise} is a published figure more than 10\,\% away from the naive forecast. VIIRS alone is never wrong but sees only the clear stops. Adding the share of hot images when VIIRS is silent gives the best detector: after the position changes of November 2026, 9 of its 14 flags are right (5 false alarms), a median of 58 days before the official figure, against one right in three by chance (Table~\ref{tab:surprise}).
-
-\textbf{Effect of the new positions.} After seven smelters were moved by hand, every test was run again: the estimate is 8.0\,\% against 11.1\,\% naive on 99 figures; the conclusions do not change (Appendix~\ref{sec:moved}).
-
-\begin{notebox}[Limits of this test]
-Only 4 large drops exist in the test set, so the shutdown result rests on few cases. Aurubis figures are concentrate throughput, not copper; Nornickel and Yunnan Copper figures are refined copper, which lags smelting by a few weeks; Daye is a group figure and Kutch a sales figure. The \SOtwo{} test rests on 5 quarters at one site. The KGHM split between Glogow and Legnica uses an approximate Legnica capacity (160\,kt/yr).
-\end{notebox}
+The test has limits: only two large shutdowns, Aurubis figures that measure concentrate throughput rather than copper, refined-copper figures (Nornickel, Yunnan Copper) that lag smelting by a few weeks, and a KGHM split between Glogow and Legnica that uses an approximate Legnica capacity.
 
 \subsection{World activity index and dated events}\label{sec:index}
+Every week the system gives each smelter a status (running, stopped or unknown), a world index of the capacity that is running, and a list of dated stops and restarts: 55 stops and 57 restarts between May 2019 and October 2026. The Chinese part of the index follows the official Chinese output (correlation 0.43) and is ready about 11 days before it. These products use only what heat measures well, whether a plant runs, because the copper estimate showed that heat cannot size small changes.
 
-\textbf{Why.} The copper estimate (Section~\ref{sec:production}) shows that heat tells reliably whether a smelter runs, stops or restarts, but not small changes in throughput. Copper prices react to supply \emph{surprises} (unplanned stops, restarts, faster or slower start-ups), not to a plant running 3\,\% lower. We therefore built two products that use only what heat measures well: a weekly capacity-weighted index and a list of dated events. Both are point-in-time and computed by \code{orbitcu.activity\_index}.
-
-\textbf{Weekly status per smelter.} For each week, activity is the share of clear days that are hot over the last 8 weeks (cloud test as in Section~\ref{sec:production}). It is compared with the \emph{same calendar weeks} ($\pm$2) of the three previous years; a smelter is \emph{stopped} if the ratio is below 0.6 (the threshold of the copper estimate), \emph{running} otherwise, and \emph{unknown} if there are fewer than 5 clear days or the site is too dim (usual activity below 0.3: Toyo, Onahama, Dahej, Gresik, Manyar, Kamoa, Saganoseki, Daye). An unknown week keeps the last known status for up to 4 weeks. The seasonal comparison was chosen after a first version with a trailing 12-month reference flagged a ``stop'' every year at the same season (Ilo every austral winter, when coastal fog hides the furnace, and Polish sites in mid-winter); it also ignores yearly planned maintenance, which the market already knows.
-
-\textbf{Index.} Share of the watched capacity with a known status that is running, every week (Figure~\ref{fig:index}). Between 2020 and 2025 it averages 81--86\,\%, with 75--83\,\% of capacity having a known status. The low of mid-2020 matches the pandemic period.
+\textbf{Weekly status.} For each week, the activity of the last 8 weeks (share of clear days that are hot, as in Section~\ref{sec:production}) is compared with the same calendar weeks of the three previous years. A smelter is \emph{stopped} if the ratio is below 0.6, \emph{running} otherwise, and \emph{unknown} when there are fewer than 5 clear days or the site is too dim. Comparing with the same season avoids false stops every winter at sites hidden by seasonal clouds (Ilo's coastal fog, Polish winters), which a first version with a trailing 12-month reference produced. A \emph{stop} is at least 3 stopped weeks after a running spell, dated on the day the third week is known (plus 5 days of delay for the cloud data); a \emph{restart} is the first 3 running weeks after a stop. The index is the share of the watched capacity with a known status that is running: between 2020 and 2025 it stays between 81 and 86\,\%, with a low in mid-2020 during the pandemic (Figure~\ref{fig:index}).
 
 \begin{figure}[H]
 \centering
@@ -704,127 +666,85 @@ Only 4 large drops exist in the test set, so the shutdown result rests on few ca
 \label{fig:index}
 \end{figure}
 
-\textbf{Events.} A \emph{stop} is at least 3 stopped weeks after a running spell; it is dated on the day the third stopped week is known (plus 5 days for the cloud data). A \emph{restart} is the first running spell of at least 3 weeks after a stop. From May 2019 to October 2026 the list held 57 stops and 59 restarts (about one stop every three years per visible smelter); the first year only sets the reference. After the position changes of November 2026 it holds 55 stops and 57 restarts, and the China correlation below becomes 0.43; the details in this section come from the earlier run and their conclusions do not change.
+\textbf{What a stop means.} Hamburg's 2024 shutdown is seen 37 days after it began, and Pirdop's 2025 shutdown within its first quarter. Stops seen from space are real furnace stops, but not always a loss of copper: of the 15 stops that fall in a period with a published figure, 5 come with output at least 10\,\% below the naive forecast (Hamburg $-63$\,\%, Pirdop $-62$\,\%, Chifeng Yunjin $-12$\,\%, Ilo twice $-11$\,\%). Eight of the others are at KGHM, where the furnaces stopped for 3 to 16 weeks while the reported copper did not move, because the refinery keeps working on stored anodes and scrap. These event counts come from the run before the November position corrections, which changed the totals by two stops.
 
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Known events.} Hamburg's 2024 shutdown is seen 37 days after it began and Pirdop's 2025 shutdown 80 days after the start of the quarter (the exact start date is not published). Manyar's 2024 fire and Kamoa's start-up are not seen (both sites too dim), nor Ilo's 15\,\% lower year (no stop).
-  \item \textbf{Stops against published figures.} 15 stops fall in a period with a published figure. 5 come with output at least 10\,\% below the naive forecast (Hamburg $-63$\,\%, Pirdop $-62$\,\%, Chifeng Yunjin $-12$\,\%, Ilo twice $-11$\,\%). The other 10 show no drop: 8 are at KGHM (Glogow 2020 and 2024, Legnica five times), where heat stopped for 3 to 16 weeks while the reported cathode output did not move, probably because the refinery runs on anode stocks and scrap during furnace repairs. A stop seen from space is therefore a real furnace stop in most cases, but not always a loss of copper on the market.
-\end{itemize}
-
-\textbf{Comparison with official statistics.} Monthly official figures with their release dates were collected for China (NBS refined copper, 2018--2026) and Japan (METI blister and electrolytic copper, 2021--2025) [36, 37]. ICSG, Cochilco and Indian monthly reports are only available as file downloads and were not used yet.
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{China.} The monthly share of Chinese capacity running correlates with NBS output relative to its trailing 12-month median: $\rho=0.45$ over 68 months (95\,\% block-bootstrap interval 0.23--0.65); for month-to-month changes $\rho=0.25$ (Figure~\ref{fig:china}). The plain heat activity, without the stop rule, does not follow the NBS year-on-year growth ($\rho=0.17$): Chinese growth comes mostly from new and expanded plants, which a fixed list of sites and a ``share of hot days'' cannot measure. The satellite month is ready about 5 days after month end, the NBS figure about 16 days after: a lead of roughly 11 days.
-  \item \textbf{Japan.} Only Saganoseki is (dimly) seen. Of the 5 months with Japanese blister output 20\,\% below normal (refinery maintenance), the satellite shows one (November 2023, activity 0).
-\end{itemize}
+\textbf{Comparison with official statistics.} For China, the monthly share of Chinese capacity running follows the National Bureau of Statistics (NBS) refined copper output measured against its usual level (correlation 0.43 over 68 months, Figure~\ref{fig:china}). The satellite month is ready about 5 days after month end and the NBS figure about 16 days after, a lead of roughly 11 days. The index does not follow the yearly growth of Chinese output, which comes mostly from new and expanded plants that a fixed list cannot measure. For Japan, only Saganoseki is (dimly) seen, and only one of five months of low official output appears in the satellite data.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/china_index_vs_nbs.png}
-\caption{China: satellite share of smelter capacity running (top) and NBS refined copper output relative to its trailing 12-month median (bottom), monthly.}
+\caption{China: satellite share of smelter capacity running (top) and NBS refined copper output relative to its usual level (trailing 12-month median, bottom), monthly.}
 \label{fig:china}
 \end{figure}
 
-\begin{notebox}[What this means for a trading strategy]
-The index and events carry a real but moderate signal: they follow Chinese official output with a correlation of about 0.45 and are available 1--2 weeks earlier in China and 1--3 months earlier than company reports. About one stop in three is followed by a visible loss of output. This supports a strategy built on \emph{events and index changes}, tested on past prices with costs, rather than on exact tonnes per smelter. Section~\ref{sec:trading} runs that test.
-\end{notebox}
-
 \subsection{Nowcast of Chinese refined copper output}\label{sec:nowcast}
+Had we published every month, 5 days after month end, a figure for Chinese refined copper output, it would have been 2.78\,\% away from the official figure on average over 48 months, against 2.95\,\% for the best forecast that uses no satellite. The gain is small but statistically significant, and it comes 11 days before the official release. This follows the real-time nowcasting approach of Giannone et al.\ [26].
 
-\textbf{Question.} The China index follows the NBS figure ($\rho\approx0.45$, Section~\ref{sec:index}) and the satellite surprise anticipates the NBS deviation ($\rho=0.33$, Section~\ref{sec:trading}). A correlation is not yet a forecast. Here we ask the practical question: if every month we had published a figure in kt for Chinese refined copper output, 5 days after month end, how far from the official number would it have been, and would it have beaten simple forecasts that need no satellite? This follows the real-time nowcasting set-up of Giannone et al.\ [26].
-
-\textbf{Set-up, no look-ahead.} Target: NBS monthly refined copper output as first published [36] (in kt; January and February are skipped because NBS releases them combined). Nowcast day: month end $+5$ days, when the last satellite week is complete (cloud data latency). On that day the model only uses (i) NBS figures whose release date (NBS calendar) is earlier, so the previous month is known but not the target month, released about 11 days later (median); (ii) the weekly status of the 12 watched Chinese smelters (5.1\,Mt/yr of capacity, about 90\,\% with a known status on average), computed at the seven corrected positions of Section~\ref{sec:moved}; the status is itself point-in-time (trailing 8-week window, reference from the three previous years). All models are refitted every month on an expanding window of past months (at least 20); the first nowcast is March 2022 and the last October 2026: 48 months.
-
-\textbf{Models.}
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{B1, last value:} the last released month (for March, the January--February average).
-  \item \textbf{B2, seasonal + trend:} the same month last year times the growth of the last three released months over the same months a year earlier.
-  \item \textbf{B3, naive blend:} the best mix of B1 and B2 learnt on past months (regression of $\log(y/\mathrm{B2})$ on $\log(\mathrm{B1}/\mathrm{B2})$). This is the fair benchmark: everything a careful analyst can do without satellites.
-  \item \textbf{S1 = B3 + satellite:} adds the running-share deviation, the share of watched Chinese capacity running in the month minus its median over the previous 12 months (in points). \textbf{S2} adds the change of the share versus the same month last year; \textbf{S3} uses B2 and the deviation only.
-\end{itemize}
-Interval: 80\,\% and 90\,\% bands from the quantiles of the model's own past out-of-sample errors (at least 12; before that, from the in-sample residuals).
+\textbf{How the test was run.} The target is the NBS monthly refined copper output as first published [36] (January and February are skipped, because NBS releases them together). On the nowcast day the model may use only the NBS figures already released (so the previous month is known, not the target month) and the weekly status of the 12 watched Chinese smelters, which hold 5.1\,Mt/yr of capacity. Each model is refitted every month on all earlier months, so every nowcast from March 2022 to October 2026 is out of sample. Three benchmarks need no satellite: the last released month (B1), the same month last year adjusted by recent growth (B2), and the best mix of the two learnt on past months (B3), which is what a careful analyst could do without satellites. The satellite model S1 adds to B3 one number: how far the share of Chinese capacity running is above or below its usual level that month.
 
 \begin{table}[H]
 \centering\small
-\begin{tabular}{@{}lrrrrrr@{}}
+\begin{tabular}{@{}lrrrr@{}}
 \toprule
-\textbf{Model} & \textbf{MAE (kt)} & \textbf{MAE (\%)} & \textbf{Direction} & \textbf{Above/below B2} & \textbf{80\,\% band} & \textbf{Band width (kt)}\\
+\textbf{Model} & \textbf{Mean error (kt)} & \textbf{Mean error (\%)} & \textbf{Direction right} & \textbf{In 80\,\% band}\\
 \midrule
-B1 last value & 37.7 & 3.33 & -- & 73\,\% & 79\,\% & 136\\
-B2 seasonal + trend & 38.1 & 3.38 & 60\,\% & -- & 77\,\% & 125\\
-B3 naive blend & 33.1 & 2.95 & 68\,\% & 71\,\% & 81\,\% & 125\\
-\textbf{S1 blend + satellite} & \textbf{31.0} & \textbf{2.78} & \textbf{70\,\%} & \textbf{73\,\%} & \textbf{81\,\%} & \textbf{119}\\
-S2 (+ year-on-year share) & 30.9 & 2.77 & 70\,\% & 71\,\% & 81\,\% & 119\\
-S3 (B2 + satellite only) & 36.2 & 3.22 & 60\,\% & 69\,\% & 79\,\% & 124\\
+B1 last value & 37.7 & 3.33 & -- & 79\,\%\\
+B2 seasonal + trend & 38.1 & 3.38 & 60\,\% & 77\,\%\\
+B3 mix of B1 and B2 & 33.1 & 2.95 & 68\,\% & 81\,\%\\
+\textbf{S1 = B3 + satellite} & \textbf{31.0} & \textbf{2.78} & \textbf{70\,\%} & \textbf{81\,\%}\\
 \bottomrule
 \end{tabular}
-\caption{Out-of-sample nowcast of Chinese refined copper output, March 2022 -- October 2026 (48 months, average output about 1\,150\,kt per month). Direction: sign of the change versus the previous month right. Above/below B2: sign of the deviation from the seasonal forecast right. 80\,\% band: share of months where the NBS figure fell inside.}
+\caption{Out-of-sample nowcast of Chinese refined copper output, March 2022 -- October 2026 (48 months, about 1\,150\,kt per month). ``Direction right'': sign of the change versus the previous month. ``In 80\,\% band'': share of months where the official figure fell inside the stated 80\,\% range.}
 \label{tab:nowcast}
 \end{table}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/china_nowcast_backtest.png}
-\caption{Top: NBS refined copper output (black), satellite nowcast S1 made 5 days after month end (blue) with its 80\,\% band, and the naive blend B3 (dashed). Bottom: 12-month rolling mean absolute error of each model.}
+\caption{Top: NBS refined copper output (black), satellite nowcast S1 made 5 days after month end (blue) with its 80\,\% band, and the benchmark B3 (dashed). Bottom: 12-month rolling mean absolute error of each model.}
 \label{fig:nowcast}
 \end{figure}
 
-\textbf{Results.}
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{The satellite term helps, but a little.} S1 cuts the mean error from 2.95\,\% (33.1\,kt) to 2.78\,\% (31.0\,kt), about 6\,\% less error, and beats B3 in 33 of 48 months. A Diebold--Mariano test on absolute errors [43] gives $t=-2.15$, $p=0.04$. A placebo that shifts the satellite series in time (56 circular shifts, keeping its autocorrelation) never does as well as the real timing (median placebo error 33.7\,kt; $p<0.02$). Adding the year-on-year share (S2) adds nothing.
-  \item \textbf{Most of the work is done by the naive blend.} Combining the last value and the seasonal trend already brings the error from 3.3--3.4\,\% to 2.95\,\%. The satellite's fitted effect is small: one point of capacity running above normal adds about 0.16\,\% to the nowcast. Used alone with the seasonal forecast (S3) it is worse than the blend.
-  \item \textbf{The gain is recent.} In March 2022 -- June 2024 S1 and B3 are equal (3.12 vs 3.15\,\%); in July 2024 -- October 2026 S1 is clearly better (2.43 vs 2.75\,\%). More history to learn from, and better positions, may both play a role; two halves of 24 months cannot separate them.
-  \item \textbf{Large misses are not caught.} The 12 months where the naive blend misses most (4 to 9\,\%: July 2022 $-$8.9\,\%, December 2024 $+$7.7\,\%, May 2024 $-$6.9\,\%, \dots) are not anticipated: the satellite term moves the nowcast the right way in 8 of them, but by only 4\,kt on average, against misses of 70\,kt. These swings come from plants outside our list, new capacity and scrap-fed refineries, or from the NBS reporting itself, not from stops at the 12 large smelters we watch.
-  \item \textbf{The bands are honest.} 81\,\% of NBS figures fell inside the 80\,\% band and 92\,\% inside the 90\,\% band; the 80\,\% band is about $\pm$60\,kt ($\pm$5\,\%).
-\end{itemize}
+S1 beats B3 in 33 of the 48 months. A Diebold--Mariano test on the errors [43] gives $p=0.04$, and when the satellite series is shifted in time (which keeps its shape but breaks its timing) it never does as well as the real one. Most of the work is still done by the benchmark: mixing the last value and the seasonal trend brings the error from 3.3\,\% to 2.95\,\%, and the satellite then removes a further 6\,\% of the error. The gain is recent (equal before mid-2024, 2.43 against 2.75\,\% since), and the large misses of 4 to 9\,\% are not anticipated: they come from plants outside our list, new capacity and scrap-fed refineries, not from stops at the 12 large smelters we watch. The stated ranges are honest: 81\,\% of the official figures fell inside the 80\,\% band, which is about $\pm$60\,kt.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/china_nowcast_models.png}
-\caption{Left: satellite running-share deviation against the miss of the naive blend (NBS vs B3, out-of-sample months). Right: mean absolute error of each model.}
+\caption{Left: satellite deviation of the Chinese running share against the miss of the benchmark B3, month by month. Right: mean absolute error of each model.}
 \label{fig:nowcastmodels}
 \end{figure}
 
-\textbf{More Chinese smelters (follow-up).} To test whether wider coverage helps, we added the four large Chinese smelters missing from our list: the three Chinese entries of the ICSG 2026 top-20 operating smelters that we did not watch [44] (Nanguo/Nanko Copper in Chongzuo, 675\,kt; Hongsheng Copper in Yangxin, 400\,kt; Baiyin, 400\,kt) and Yunnan Copper's relocated Southwest Copper plant near Kunming (550\,kt). Each was located on the densest persistent VIIRS cluster near its town, with a start date that matches the commissioning history (Nanguo from April 2019, Hongsheng from September 2020, the new Southwest plant from October 2024); a fourth ICSG entry (Tongling's new smelter) and Guangxi Xingyue could not be located with confidence and were left out. Nanguo and Hongsheng, both reported as suspended by a trader in December 2024, are hot through 2025--2026. Watched Chinese capacity rises from 5.1 to 7.1\,Mt/yr. The result is negative: with the same rules, S1 reaches 2.88\,\% (32.1\,kt) instead of 2.78\,\% (B3: 2.95\,\%), no longer significant against the naive blend (Diebold--Mariano $p=0.34$, placebo $p=0.02$). The reason is in the status rule: a plant needs one to three years of its own history before its reference is high enough to be judged, so new plants enter the index late (Southwest is still ``unknown'' at the end of 2026) and their start-up months add noise. Covering more of China therefore needs a separate start-up rule, not just more sites. Files: \code{data/registry/china\_extra\_sites.csv}, \code{scripts/china\_extra\_sites.py}, \code{data/activity\_index/china\_extra/}, \code{data/nowcast/*\_extra.*}.
-
-\begin{notebox}[Verdict: worth publishing?]
-As a stand-alone product, no: a nowcast of Chinese refined copper with a 2.8\,\% error is only slightly better than a careful naive forecast (2.95\,\%), and it misses the large surprises that would matter to a user. As an input, yes: the satellite term improves the nowcast significantly and out of sample, with reliable bands, 11 days before the official figure. It is shown in the Nowcast tab of the results page as ``NBS expected at X\,kt $\pm$60'', flagged as a modest improvement, and is worth improving by a start-up rule for new plants: simply adding four more large smelters did not help (see above). Code: \code{scripts/nowcast\_china.py}; results in \code{data/nowcast/}.
-\end{notebox}
+Watching more of China did not help. Adding the four large Chinese smelters missing from our list (Nanguo, Hongsheng, Baiyin and the new Southwest Copper plant, 2\,Mt/yr more) made the nowcast slightly worse (2.88\,\%), because a new plant needs one to three years of its own history before its status can be judged, so its start-up months add noise. Covering more of China needs a start-up rule, not more sites. As a product on its own the nowcast is too close to the benchmark to matter; as an input it is a real improvement and is shown in the Nowcast tab of the results page as ``NBS expected at X\,kt $\pm$60''.
 
 \subsection{Trading tests}\label{sec:trading}
+No strategy driven by satellite smelter activity made money on copper prices once tested honestly: about 29\,000 strategies were tried on copper futures, Shanghai prices, other metals and company shares, and none did better than chance. One strategy on the shares of Japanese cable makers passed every check and is now frozen for a two-year forward test.
 
-\textbf{Question.} Does the satellite activity index earn money on copper futures, after costs and without using information from the future? The design choices were fixed with the team before the test: COMEX HG as the main contract and LME as a check, weekly rebalancing, a \emph{supply surprise} signal, long/short positions, buy-and-hold as the benchmark, 2019--2026, 2 basis points of cost per trade, and usual risk settings for a single-commodity trend or macro strategy. The code is \code{orbitcu.trading}.
+\begin{keybox}[How a trading strategy is judged in this report]
+\textbf{Backtest.} A rule is applied week by week to past prices, using only data that was available at the time (satellite data are traded one week late), with transaction costs of 2 basis points (0.02\,\%) per trade.\\[3pt]
+\textbf{Sharpe ratio.} The average yearly return divided by its yearly volatility: the return earned per unit of risk. Zero means no gain; holding copper futures over 2019--2026 gave about 0.6; a ratio above 1 sustained over many years is rare.\\[3pt]
+\textbf{Training and test years.} Choices are made on 2019--2022 only and judged on 2023--2026, which the choice did not see. A real signal keeps working in the test years.\\[3pt]
+\textbf{Placebo.} The same test or search is repeated many times on the satellite signal shifted in time by a random number of years. This keeps the signal's shape but breaks any link with prices, so whatever a placebo finds is luck. The \emph{placebo $p$} is the share of placebos that do at least as well as the real signal: if 20\,\% of them do, the real result is not distinguishable from luck.\\[3pt]
+\textbf{Deflated Sharpe.} When thousands of strategies are tried, the best one looks good by chance. The deflated Sharpe ratio of Bailey and López de Prado [42] corrects the best Sharpe for the number of strategies tried and gives the probability that its true Sharpe is above zero; 0.95 is the usual bar. It needs a known number of trials, so it is given only for the large searches.\\[3pt]
+\textbf{Holdout and forward test.} The last two checks: a rule frozen in the repository is run on years never used before (2013--2018), or followed on weeks that come after it was frozen.
+\end{keybox}
 
-\textbf{Exchanges.} The LME (London Metal Exchange) sets the world reference price of physical copper (USD per tonne, 3-month contract). COMEX (CME group, New York) trades the HG future (USD per pound), the most liquid copper contract with free daily history. The SHFE (Shanghai) trades copper in yuan and reflects Chinese demand; it was not used.
-
-\textbf{Price data.} COMEX HG front-month daily closes from the Yahoo Finance chart service (ticker \texttt{HG=F}) [40] and LME copper 3-month official prices from Westmetall, which republishes the LME daily settlement [41], January 2018 to November 2026. Both hosts are blocked in our cloud environment, so the series were read in a browser on a team computer and copied with a checksum. One price per week is kept: the first trading day of each week (normally the Monday). The Yahoo series is a continuous front-month chain that is not back-adjusted at rolls; for copper the roll gaps are small, except during the 2025 US tariff episode, when the COMEX premium over LME jumped and fell (HG $-22$\,\% on 31 July 2025). Both the strategy and the benchmark carry this effect.
-
-\textbf{Rules (fixed in advance).}
-\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
-  \item \emph{Supply surprise}: running share of watched capacity this week minus its median over the previous $L$ weeks. Negative means less supply than usual. Weeks with less than half the capacity known (2018--mid 2019) are ignored.
-  \item \emph{Score}: surprise divided by its standard deviation over the same past window ($z$).
-  \item \emph{Direction}: position $=\mathrm{clip}(-z/2,\,-1,\,1)$: long when supply is short, short when it is abundant, full size at $|z|=2$.
-  \item \emph{Risk}: volatility targeting at 10\,\% a year using the past 26 weeks of returns, maximum weight 1 (no leverage).
-  \item \emph{Timing}: the signal for the week ending Sunday $t$ is traded at the close of Monday $t+8$ days (ERA5 cloud data arrive about 5 days late) and held one week.
-  \item \emph{Costs}: 2\,bp times the change in weight.
-\end{enumerate}
-Two versions of the index were tested: the world index of Section~\ref{sec:index} and the Chinese capacity only, where the index follows official output. The window $L$ (26 or 52 weeks) and a 4-week smoothing (on or off) were chosen on the training years 2019--2022 only; all four choices lost money there, and the least bad ($L=26$, no smoothing) was kept. The test years are 2023 to November 2026.
+\textbf{The first test.} The rule fixed with the team before any data was looked at: when the share of watched capacity running is below its recent level (less supply than usual), buy COMEX copper; when it is above, sell; size the position for 10\,\% yearly volatility. It lost money in the training years and made nothing in the test years (Table~\ref{tab:trading}, Figure~\ref{fig:trading}); 48\,\% of placebos did at least as well. A Chinese-only version made money in the test years but lost as much in training. LME prices give the same result.
 
 \begin{table}[H]
 \centering\small
-\begin{tabular}{@{}l l r r r r@{}}
+\begin{tabular}{@{}l l r r r@{}}
 \toprule
-\textbf{Strategy (COMEX HG)} & \textbf{Period} & \textbf{Return/yr} & \textbf{Vol/yr} & \textbf{Sharpe (95\,\% interval)} & \textbf{Max loss}\\
+\textbf{Strategy (COMEX copper)} & \textbf{Years} & \textbf{Return/yr} & \textbf{Volatility/yr} & \textbf{Sharpe}\\
 \midrule
-Supply surprise, world  & 2019--22 & $-2.7$\,\% & 4.6\,\% & $-0.58$ ($-1.83$; $0.57$) & $-12.8$\,\%\\
-                        & 2023--26 & $-0.3$\,\% & 6.7\,\% & $-0.02$ ($-0.82$; $0.73$) & $-14.6$\,\%\\
-Supply surprise, China  & 2019--22 & $-5.5$\,\% & 6.7\,\% & $-0.81$ ($-1.61$; $0.16$) & $-23.2$\,\%\\
-                        & 2023--26 & $3.9$\,\%  & 4.8\,\% & $0.82$ ($-0.26$; $1.57$)  & $-6.3$\,\%\\
-Buy-and-hold, 10\,\% vol & 2019--22 & $5.3$\,\% & 11.3\,\% & $0.52$ ($-0.56$; $1.61$) & $-17.7$\,\%\\
-                        & 2023--26 & $6.1$\,\% & 10.9\,\% & $0.60$ ($-0.22$; $1.59$) & $-10.9$\,\%\\
-Buy-and-hold, 1 contract & 2023--26 & $12.7$\,\% & 26.1\,\% & $0.59$ ($-0.22$; $1.57$) & $-21.7$\,\%\\
+Supply surprise, world  & 2019--22 (training) & $-2.7$\,\% & 4.6\,\% & $-0.58$\\
+                        & 2023--26 (test) & $-0.3$\,\% & 6.7\,\% & $-0.02$\\
+Supply surprise, China  & 2019--22 (training) & $-5.5$\,\% & 6.7\,\% & $-0.81$\\
+                        & 2023--26 (test) & $3.9$\,\%  & 4.8\,\% & $0.82$\\
+Buy and hold copper     & 2019--22 & $5.3$\,\% & 11.3\,\% & $0.52$\\
+                        & 2023--26 & $6.1$\,\% & 10.9\,\% & $0.60$\\
 \bottomrule
 \end{tabular}
-\caption{Weekly backtest after 2\,bp costs. Sharpe intervals from an 8-week block bootstrap. With LME prices the results are the same (world test $-0.00$, China test $0.95$, buy-and-hold $0.69$).}
+\caption{The first test, weekly, after costs. Rules and robustness checks in Appendix~\ref{app:trading-first}.}
 \label{tab:trading}
 \end{table}
 
@@ -835,76 +755,46 @@ Buy-and-hold, 1 contract & 2023--26 & $12.7$\,\% & 26.1\,\% & $0.59$ ($-0.22$; $
 \label{fig:trading}
 \end{figure}
 
-\textbf{Checks.}
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Placebo.} The world index was shifted in time by a random number of weeks 500 times, which keeps its shape but breaks any link with prices. 48\,\% of these fake signals do as well as or better than the real one in the test years: the real signal is indistinguishable from noise.
-  \item \textbf{Predictive power.} Rank correlation between the score and the next tradable week's return: $-0.10$ in training ($p=0.21$) and $-0.05$ in test ($p=0.51$), both with the wrong sign for the supply story.
-  \item \textbf{Timing and costs.} Trading on the same Monday (no delay, not achievable) is worse (test Sharpe $-0.52$); 2 or 4 weeks of delay give 0.14 and 0.13. Costs are not the problem: at 0\,bp the test Sharpe is $-0.00$, at 20\,bp $-0.17$. Turnover is only 4--6 times the capital per year.
-  \item \textbf{China.} The Chinese version earns money in the test years but lost as much in the training years, and its interval includes zero. It was not selected in advance and should not be read as a result.
-\end{itemize}
-
-\textbf{Why the signal does not trade.} (1) The index moves when smelters stop, but most stops are planned maintenance or are buffered by anode and concentrate stocks (Section~\ref{sec:index}); the market learns about them from company notices. (2) Smelters are the middle of the chain: a stopped smelter leaves concentrate unprocessed but refined copper on the market comes from stocks, other smelters and scrap, so the price effect is small and slow. (3) Copper prices in 2019--2026 were driven by demand, the dollar, Chinese stimulus and US tariffs, which are far larger than the supply changes we see. (4) The signal is often near zero, so the strategy runs at only 5--7\,\% volatility instead of 10\,\%.
-
-\textbf{Everything else we tried in trading.} The weekly test was followed by many others, each described in Appendix~\ref{app:trading}: trading only in the 11 days before the Chinese statistics, event studies of stops and restarts, the LME physical market, per-plant surprise flags, operator shares, a faster VIIRS detector, seven large strategy searches with placebos (about 29\,000 strategies), copper against other metals, Shanghai against London, Chinese sulphuric acid, the Shanghai calendar spread with a holdout on 2013--2018, a check on nickel, and a wide search on 2013--2026. Table~\ref{tab:trading-summary} gathers them.
-
-\subsubsection*{Summary of the trading tests}\label{sec:trading-summary}
-Table~\ref{tab:trading-summary} gathers every test of this section. In total about 29\,000 rule-based strategies were backtested in seven large searches (18\,432 in the 2013--2026 search, and on 2019--2026 (copper futures 1\,152, fabricator shares 4\,608, copper against aluminium and zinc 1\,440, Shanghai against London 1\,344, Shanghai calendar spread 672 on the constant-maturity series, and 1\,440 on tradable calendar-spread contracts)), plus 18 versions of a combined model, the fixed-rule strategy, the NBS window, two event studies (weekly events and fast VIIRS alerts, 214 events in all), 265 monthly trades on operator shares and a risk-timing test. Each search was repeated 30 to 200 times on time-shifted satellite signals (placebos) to see what chance alone finds.
+\textbf{Everything else we tried.} After this first result we looked for any market where smelter information could matter, from the most obvious to the most local. Table~\ref{tab:trading-summary} lists every test with the same columns; the details are in Appendix~\ref{app:trading}. For the four large searches where the number of trials is known, the deflated Sharpe probability stays between 0.28 and 0.73, below the 0.95 bar.
 
 \begin{table}[H]
 \centering\footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.6cm} r >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{2.6cm} r@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} X r >{\raggedright\arraybackslash}p{3.0cm}@{}}
 \toprule
-\textbf{Family} & \textbf{Market} & \textbf{Tests} & \textbf{Training $\rightarrow$ test} & \textbf{Chance (placebo)} & \textbf{Defl. SR}\\
+\textbf{Test} & \textbf{Main result} & \textbf{Tried} & \textbf{Verdict}\\
 \midrule
-Fixed-rule supply surprise & COMEX, LME & 4 & world $-0.58 \rightarrow -0.02$; China $-0.81 \rightarrow 0.82$; buy-and-hold $0.60$ & placebo $p=0.48$ & --\\
-Trade before the NBS release & COMEX, LME & 68 trades & Sharpe $-0.10$ & permutation $p=0.62$ & --\\
-Weekly stop / restart events & COMEX, LME & 113 events & stops: none; restarts $-1.1$\,\% in 2 weeks ($p=0.03$) & not robust to 32 tests & --\\
-LME spread and stocks & COMEX, LME & 8 & spread $0.85 \rightarrow 0.05$ & $\rho$ n.s. & --\\
-Surprise flags (company output) & COMEX, LME, shares & 15 + 66 & $|t|<0.8$; share reaction $\rho=-0.06$ & -- & --\\
-Monthly flags, operator shares & 10 listed operators & 265 trades & $-0.7$\,\% per 4-week trade & permutation $p=0.81$ & --\\
-Fast VIIRS alerts & COMEX, shares & 101 alerts & restarts $-0.9$\,\% in 20 days ($t=-1.4$) & n.s. & --\\
-Large search, copper futures & COMEX, LME & 1\,152 & top 10: $1.1$--$1.3 \rightarrow -0.18$; $\rho_{\text{train,test}}=-0.10$ & 23\,\% beat the best & 0.73\\
-Large search, fabricator shares & 7 cable/tube makers & 4\,608 & top 10 $\rightarrow 0.16$; $\rho=0.15$ (placebo median $0.04$) & 17\,\% beat the best & 0.53\\
-Copper vs aluminium, zinc & LME & 1\,440 & top 10 $\approx1.5 \rightarrow -0.44$ & 77\,\% beat the best & --\\
-Combined ridge model & COMEX, LME, Cu vs base & 18 & out of sample $-0.76$ to $-0.03$ & -- & --\\
-Risk timing & COMEX & 2 & $0.45$ vs $0.49$ without satellite & -- & --\\
-Shanghai vs London & SHFE, LME & 1\,344 & top 10 $\rightarrow -0.08$; $\rho=-0.11$ & 73\,\% beat the best & 0.62\\
-Shanghai calendar spread & SHFE & 672 & top 10 $1.16 \rightarrow -0.11$; lead 8 weeks $\rho=-0.30$ & 7\,\% beat the best & 0.28\\
-Fixed China-local rule (8-week hold) & SHFE spreads & 4 & calendar spread $0.31$ / $0.50$ (halves), full $0.41$; on tradable contracts $-0.12$ / $0.32$, full $0.10$ & placebo $p=0.01$ (constant maturity only) & --\\
-Grid on tradable calendar spread & SHFE & 1\,440 & 34\,\% positive; picked on 2019--2022 (world share, 16 weeks): $1.16 \rightarrow 1.08$ & 42\,\% / 2.5\,\% of placebos as good & --\\
-Frozen world-share rule, holdout & SHFE, 2014--2018 & 1 & $-0.38$ (negative every year) & 73\,\% of placebos as good & --\\
-Search 2013--2026 & 16 instruments & 18\,432 & 45\,\% positive (as chance); best $1.19$ ($1.40$ / $1.11$ halves); walk-forward 2016--2026 $0.60$ & 1\,\% / 2\,\% of placebos as good & 0.38\\
-Americas share $\rightarrow$ Japanese cable makers & 3 Japanese shares vs Nikkei & 1 (frozen) & $1.42$ ($1.57$ / $1.36$); 24 of 27 positions gain; untouched Japanese copper stocks $0.09$--$0.72$ & 0\,\% (rule only); SWCC $p=0.002$ & --\\
-Chinese sulphuric acid & NBS price & 3 + 31 events & lead 30 days $\rho=-0.24$ ($p=0.08$) & 8\,\% of placebos as strong & --\\
+First test on copper futures & test-year Sharpe $-0.02$ & 4 & No: 48\,\% of placebos as good\\
+Trade in the 11 days before the Chinese statistics & Sharpe $-0.10$; the price does not react to the official figure & 68 months & No\\
+Stops and restarts as events & stops: no effect; restarts: $-1.1$\,\% in 2 weeks & 113 events & No: within chance for 32 tests\\
+Faster VIIRS stop alerts & nothing significant at 1--20 days & 101 alerts & No\\
+Company output flags on operator shares & $-0.7$\,\% per trade & 265 trades & No: placebo $p=0.81$\\
+LME stocks and cash--3-month spread & Sharpe $0.85$ in training, $0.05$ in test & 8 & No\\
+Search on copper futures & 10 best in training fall to $-0.18$ in test & 1\,152 & No: 23\,\% of placebos as good\\
+Search on cable and tube makers' shares & 10 best keep $0.16$ in test & 4\,608 & No: placebos do the same\\
+Copper against aluminium and zinc & 10 best fall to $-0.44$ in test & 1\,440 & No\\
+Shanghai against London & 10 best fall to $-0.08$ in test & 1\,344 & No\\
+Shanghai calendar spread & $1.08$ in test years, then $-0.38$ on 2014--2018 & 2\,112 & No: failed the holdout\\
+One model with all signals; risk timing & out-of-sample Sharpe $-0.76$ to $-0.03$ & 20 & No\\
+Sulphuric acid price; nickel & right sign, not significant; nickel moves on policy news & checks & No\\
+Wide search on 2013--2026 & best $1.19$; walk-forward selection $0.60$ & 18\,432 & One family stands out (1\,\% of placebos as good)\\
+Americas smelters $\rightarrow$ Japanese cable makers & Sharpe $1.42$; 24 of 27 positions gain & 1 rule & Candidate: forward test until about December 2028\\
 \bottomrule
 \end{tabularx}
-\caption{All trading tests, 2019--2026 unless stated (2013--2026 for the last searches), 2\,bp costs, 10\,\% volatility target, training 2019--2022 and test 2023--2026 where a split applies. ``Training $\rightarrow$ test'': Sharpe ratios. ``Chance'': share of placebo searches (time-shifted satellite signals) that find a strategy at least as good as the real best, or the permutation $p$-value. ``Defl.\ SR'': probability that the best strategy has a true Sharpe above zero once the number of trials is counted~[42]; 0.95 is the usual bar.}
+\caption{All trading tests (2019--2026 unless stated), after costs. ``Tried'': number of strategies, events or trades.}
 \label{tab:trading-summary}
 \end{table}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\textwidth]{figures/trading_correlations.png}
-\caption{What the satellite index is correlated with. Blue: official statistics, where the links are clear (China running share against NBS output, $0.43$; supply surprise against NBS surprise, $0.33$). Red: market prices, where every interval contains zero except the same-period link with the Shanghai/London ratio, which has the sign of a demand effect (smelters run harder when Chinese demand is strong), not of a supply shock.}
+\caption{What the satellite index is correlated with. Blue: official statistics, where the links are clear (China running share against NBS output, $0.43$; supply surprise against NBS surprise, $0.33$). Red: market prices, where every interval contains zero except the same-period link with the Shanghai/London ratio, which has the sign of a demand effect, not of a supply shock.}
 \label{fig:trading-corr}
 \end{figure}
 
-\textbf{Why the information does not pay.}
-\begin{enumerate}[leftmargin=1.4em]
-  \item \emph{The effect is small against the size of the market.} The share of tracked capacity that is running moves between 81 and 86\,\%; a few weeks of outage at one smelter is tens of kilotonnes in a 27\,Mt refined market. Copper prices move with demand (China, the dollar, the business cycle) and with mine supply far more than with smelter weeks.
-  \item \emph{A smelter stop does not remove copper from the market.} Concentrate waits or goes to another smelter, refined stocks buffer the gap, and refineries keep running on stored anodes (KGHM, Section~\ref{sec:production}). The price that does react is the treatment charge paid to smelters and the cathode premium, which have no free daily data.
-  \item \emph{The market already knows.} Chinese smelter run rates are surveyed every week by SMM and Mysteel, and companies announce maintenance; our signal, with a one-week data delay, often arrives after information traders already have. The NBS test shows it directly: we anticipate the official figure, but the price does not react to it on release day.
-  \item \emph{Activity is partly a demand signal.} Smelters run harder when demand is strong (positive link with the Shanghai premium and LME stock draws), so supply and demand effects cancel in a simple long/short rule.
-  \item \emph{Few independent events.} About 110 stops and restarts in seven years; at this size only effects above about 1\,\% per event could be detected, and with hundreds of variants tried a few nominally significant results are expected by chance, which the placebo searches and the deflated Sharpe confirm.
-\end{enumerate}
-The same check on nickel (above) shows that even where supply is concentrated, prices follow news about \emph{future} supply rather than current plant activity.
+\textbf{Why the information does not pay.} The satellite data anticipate the official statistics, but prices do not react to those statistics (Figure~\ref{fig:trading-corr}). A few weeks of outage at one smelter are tens of kilotonnes in a 27\,Mt market, and a stopped smelter does not remove refined copper from the market: concentrate waits, refineries run on stored anodes and stocks fill the gap. Copper prices in 2019--2026 moved with Chinese demand, the dollar and US tariffs, far more than with smelter weeks. Chinese run rates are also surveyed every week by private data firms, so the market often knows before our signal, which arrives with a week of delay. Finally, smelters run harder when demand is strong, so part of the index measures demand rather than supply. The prices most directly tied to smelters, treatment charges and cathode premiums, have no free history and remain untested.
 
-\begin{notebox}[Conclusion of the trading test]
-With rules fixed in advance and about 10\,600 strategies tested on copper futures, fabricator shares, other base metals and Shanghai spreads (Table~\ref{tab:trading-summary}), no strategy driven by satellite smelter activity on exchange prices beats buy-and-hold or chance over 2019--2026: the best strategies on 2019--2022 do not hold in 2023--2026 (the one apparent exception, on the Shanghai calendar spread, failed on the untouched years 2014--2018), placebo searches on time-shifted signals find equally good strategies, and deflated Sharpe probabilities stay between 0.53 and 0.73, below 0.95. The data describe smelters well and anticipate official Chinese output by about 11 days, but exchange prices do not react to that information at a weekly horizon (Figure~\ref{fig:trading-corr}). The markets most directly tied to smelters, treatment charges and cathode premiums, have no free history and remain the main untested idea; the last lead, the Shanghai calendar spread, did not survive: the rule first fixed on Chinese activity was mostly an artefact of the constant-maturity series (Sharpe $0.41$ falls to $0.10$ on real contracts), and the world-share variant chosen on 2019--2022 (Sharpe $1.08$ in 2023--2026) was frozen and lost money in every year of 2014--2018 (Sharpe $-0.38$), years never used before; what remains is to follow forward any new idea with rules frozen in advance, together with a re-test of the restart effect on events after November 2026.
-
-One exception appeared when the test was widened to 2013--2026 (18\,432 strategies): the change in the running share of the Chilean and Peruvian smelters predicts the three Japanese cable makers against the Nikkei~225 (Sharpe $1.42$ on their basket, both halves above 1.3, 24 of 27 positions gaining), beats 99\,\% of placebo searches and 98\,\% of placebo walk-forward selections, and holds on five Japanese copper stocks never searched. It does not touch copper prices, rests mainly on Chuquicamata and has no proven mechanism, so it is treated as a candidate: the rule is frozen (\texttt{data/trading/frozen\_rule\_forward.json}) and will be judged on live weeks after 27 November 2026.
-\end{notebox}
+\textbf{The one candidate.} In the 2013--2026 search, all ten best strategies used the same idea: when the share of the Chilean and Peruvian smelters that are running rises (Chuquicamata, Caletones, Ilo), buy the three Japanese cable makers (Furukawa Electric, Sumitomo Electric, Fujikura) against the Nikkei~225 index. On their basket the rule has a Sharpe of 1.42, above 1.3 in both halves of the period, with 24 of 27 positions gaining. It beats 99\,\% of placebo searches, keeps a Sharpe of 0.60 when the strategies are picked each January on past years only, and works on five Japanese copper stocks that were never in the search. It does not touch copper prices, rests mainly on Chuquicamata, and has only a plausible mechanism (Chilean and Peruvian concentrate, which feeds about 43\,\% of Japan's imports). Because it was found by searching, the rule was frozen in the repository on 27 November 2026 with its success criterion written in advance (Sharpe above 0.5 and more than half of new positions gaining after 104 weeks); about two positions a year are expected, so the verdict will come around December 2028.
 
 % =====================================================================
 \clearpage
@@ -917,14 +807,14 @@ One exception appeared when the test was widened to 2013--2026 (18\,432 strategi
 \toprule
 \textbf{Result} & \textbf{Verdict} & \textbf{Why}\\
 \midrule
-Smelter list with evidence grades & \textcolor{done}{\textbf{Useful}} & No free equivalent; shows that a third of the largest smelters have no recent operator confirmation, which is what satellites fill\\
-Weekly status, stops and restarts & \textcolor{done}{\textbf{Useful}} & Objective monitoring of the largest smelters, months before company reports; but only one stop in three is followed by a visible loss of output (KGHM refines from anode stocks)\\
+Smelter list with evidence grades & \textcolor{done}{\textbf{Useful}} & No free equivalent; satellites confirm 9 of the 10 smelters that no operator document confirmed\\
+Weekly status, stops and restarts & \textcolor{done}{\textbf{Useful}} & Objective monitoring of the largest smelters, months before company reports; but only one stop in three is followed by a visible loss of output\\
 Copper output from heat & \textcolor{done}{\textbf{Useful}} & Cuts the error by a quarter by catching shutdowns, with no false alarm; does not size normal 10--20\,\% changes\\
 Surprise flags & \textcolor{wip}{\textbf{Useful input}} & Two flags in three are right, about 8 weeks early; few cases (14 flags)\\
-China nowcast & \textcolor{wip}{\textbf{Useful input}} & Small but significant gain with honest $\pm$60\,kt bands, 11 days before NBS; misses the large surprises, so not a product on its own\\
-\SOtwo{} emissions & \textcolor{wip}{\textbf{Check only}} & Confirms activity at Norilsk, Sarcheshmeh, Jinchang; not a copper counter (20--40\,\% yearly noise, product versions)\\
-Japanese cable-maker rule & \textcolor{wip}{\textbf{Lead}} & Survives every check so far but was found by searching and has no proven mechanism; judged on weeks after 27 November 2026 (about two years needed)\\
-Trading on copper prices, spreads, shares & \textcolor{todo}{\textbf{Not useful}} & Prices react to demand and to information the market already has; smelter weeks are too small to move a 27\,Mt market\\
+China nowcast & \textcolor{wip}{\textbf{Useful input}} & Small but significant gain with honest $\pm$60\,kt bands, 11 days before NBS; misses the large surprises\\
+\SOtwo{} emissions & \textcolor{wip}{\textbf{Check only}} & Confirms activity at Norilsk, Sarcheshmeh, Jinchang; not a copper counter\\
+Japanese cable-maker rule & \textcolor{wip}{\textbf{Lead}} & Survives every check so far but was found by searching; judged on weeks after 27 November 2026\\
+Trading on copper prices, spreads, shares & \textcolor{todo}{\textbf{Not useful}} & Prices react to demand and to information the market already has\\
 Image intensity, fine adjustment, \SOtwo{} fusion, more Chinese sites, nickel & \textcolor{todo}{\textbf{Not useful (yet)}} & No gain in honest tests; kept in the code for a re-test with more data\\
 \bottomrule
 \end{tabularx}
@@ -935,50 +825,46 @@ Image intensity, fine adjustment, \SOtwo{} fusion, more Chinese sites, nickel & 
 \textbf{In one sentence.} Free satellites tell reliably whether the largest copper smelters are running, and catch shutdowns weeks before companies report them; they improve forecasts of output and of Chinese statistics a little; but, at a weekly horizon, this information does not earn money on exchange prices, except possibly in one niche that is now being tested forward.
 
 \subsection{Requirements: where each one stands}
+Six of the eight requirements of the project proposal are met. What is missing is the same thing in both open cases: the chain still runs when a team member starts it. Requirement 2 asks for daily downloads and requirement 8 for a dashboard that stays up to date; both need a scheduled run in containers, which is the main remaining task. Requirement 4 asked for a daily ``running or not''; we deliver a weekly status, because clouds leave too many empty days for a daily answer to be reliable (Section~\ref{sec:index}), and we propose to accept the weekly status as meeting it.
+
 \begin{table}[H]
 \centering\small
-\begin{tabularx}{\textwidth}{@{}c >{\raggedright\arraybackslash}p{2.7cm} X l@{}}
+\begin{tabularx}{\textwidth}{@{}c >{\raggedright\arraybackslash}p{3.2cm} X >{\raggedright\arraybackslash}p{2.6cm}@{}}
 \toprule
 \textbf{\#} & \textbf{The system shall\ldots} & \textbf{What exists today} & \textbf{Status}\\
 \midrule
-1 & keep a list of the 30 largest smelters & 29 sites, each with operator evidence and furnace position (Section~\ref{sec:registry}) & \done\\
-2 & download the 5 data sources, from 2018 and every day & All 5 sources work; \SOtwo{} and wind history 2022--2026 downloaded & \done\\
-3 & give a heat score and an \SOtwo{} emission per smelter & Heat score and quality flag for all 29\,315 Sentinel-2/Landsat images 2018--2026 (Section~\ref{sec:images}); cloud-corrected VIIRS activity per smelter and month 2018--2026; \SOtwo{} emission per smelter and month 2022--2026, corrected for software versions (clear signal at 3 sites) & \done\\
-4 & estimate daily ``running or not'' and publish activity indices & Weekly status per smelter, capacity-weighted world index and dated stop/restart list 2019--2026 (Section~\ref{sec:index}) & \wip\\
-5 & check results against known events and official figures & 197 published output figures (KGHM, Aurubis, Ilo, Nornickel, Yunnan Copper, China Daye, Adani, Kamoa); point-in-time test of the output estimate on 9 units, heat + \SOtwo{} test at Norilsk (Section~\ref{sec:production}) & \wip\\
-6 & use market data and estimate monthly copper output & Quarterly copper estimate per smelter and country 2022--2026, tested on hidden figures (error 8.0\,\% vs 11.1\,\% naive; VIIRS + images flag surprises, 9 right of 14, about 8 weeks early); monthly nowcast of Chinese output (2.78\,\% vs 2.95\,\% naive); official monthly statistics loaded (China NBS, Japan METI); weekly COMEX and LME copper prices 2018--2026 loaded & \wip\\
-7 & test futures strategies on past data & About 29\,000 strategies on futures, spreads and shares with costs, training/test splits, placebo searches and a 2013--2018 holdout; no robust gain on copper prices; one candidate frozen for a forward test (Section~\ref{sec:trading}) & \done\\
-8 & show everything on a web dashboard & Offline results page with seven tabs (map, site card, production, alerts, nowcast, markets, compare); not yet refreshed automatically & \wip\\
+1 & keep a list of the 30 largest smelters & 29 sites with operator evidence, satellite verdict and checked furnace position; the thirtieth place is open & \done\\
+2 & download the 5 data sources, from 2018 and every day & All 5 sources and their history are downloaded; runs are started by hand & \wip{} (daily run)\\
+3 & give a heat score and an \SOtwo{} emission per smelter & Heat score with quality flag for 29\,315 images; cloud-corrected VIIRS activity; \SOtwo{} emission per month, corrected for software versions & \done\\
+4 & estimate ``running or not'' and publish activity indices & Weekly status per smelter, world index and dated stops and restarts 2019--2026 & \done{} (weekly)\\
+5 & check results against known events and official figures & 197 published output figures; point-in-time tests of the output estimate, the surprise flags and the Chinese nowcast & \done\\
+6 & use market data and estimate monthly copper output & Quarterly output per smelter and country; monthly nowcast of Chinese output; official statistics and exchange prices and stocks loaded & \done\\
+7 & test futures strategies on past data & About 29\,000 strategies with costs, training and test years, placebos and a holdout; one candidate frozen & \done\\
+8 & show everything on a web dashboard & Offline results page with seven tabs; not yet refreshed and published automatically & \wip{} (automation)\\
 \bottomrule
 \end{tabularx}
 \caption{The eight requirements of the project.}\label{tab:req}
 \end{table}
 
 \subsection{What comes next}
+Only four tasks are needed to finish the project; they are listed in Table~\ref{tab:next}. The forward test of the frozen trading rule simply continues on its own.
+
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\textwidth}{@{}c X >{\raggedright\arraybackslash}p{3.0cm}@{}}
 \toprule
 \textbf{\#} & \textbf{Task} & \textbf{Owner}\\
 \midrule
-1 & Confirm Onahama's position from its street address (today image evidence only); choose slot 30 and Manyar's capacity & Baptiste\\
-2 & \SOtwo: measure the December 2024 software step (and a Norilsk-specific step); add country statistics to test more sites; use \SOtwo{} with heat in the daily estimate & Ethan\\
-3 & Redo \SOtwo{} fits at the moved sites; re-test the image fine adjustment, intensity and surprise flags with more published figures; add the ``VIIRS, else hot images'' surprise flag to the weekly status & Radu\\
-4 & Add the daily image score to the results page data & Radu\\
-5 & Regional activity indices on the results page; a daily status only if the weekly one proves too slow & Ethan\\
-6 & Exchange stocks; remaining official statistics (ICSG world, Cochilco, India) with their publication dates; more published output figures (NICICO monthly via an Iranian source, LS MnM, JX/PPC) to test more shutdowns and \SOtwo{} at Sarcheshmeh; a start-up rule for new and rising plants & Robin\\
-7 & Trading: re-test the restart effect on new events; treatment charges and properly rolled futures prices from a paid source (LSEG, Fastmarkets, SMM) & Robin\\
-8 & Weekly automatic refresh of the results page & Robin\\
-9 & Automated runs in containers, tests on GitHub at every change & Baptiste\\
-10 & Follow the frozen cable-maker rule forward (verdict after 104 weeks, about December 2028) & Robin\\
+1 & Scheduled daily runs in containers (download, measure, combine), with the tests run on GitHub at every change (requirement 2) & Baptiste\\
+2 & Weekly automatic refresh and publication of the results page (requirement 8) & Robin\\
+3 & Choose the thirtieth smelter and Manyar's capacity (requirement 1) & Baptiste\\
+4 & Follow the frozen cable-maker rule on new weeks; verdict after 104 weeks, about December 2028 & Robin\\
 \bottomrule
 \end{tabularx}
-\caption{Remaining work, in order.}\label{tab:next}
+\caption{Remaining work.}\label{tab:next}
 \end{table}
 
-\begin{notebox}[Decisions still open]
-scheduling tool for the daily runs (Kubernetes and Argo, or a simple scheduled job) · whether the results page is published every week · which smelter takes slot 30.
-\end{notebox}
+Beyond the project, the results point to a few research ideas, none of which is needed for the requirements: a start-up rule for new plants (Sections~\ref{sec:production} and~\ref{sec:nowcast}), more published output figures to test more shutdowns, treatment charges and cathode premiums from a paid source for the trading question, and Japanese customs data on Chilean concentrate to test the mechanism behind the candidate rule.
 
 % =====================================================================
 \appendix
@@ -1027,202 +913,44 @@ scheduling tool for the daily runs (Kubernetes and Argo, or a simple scheduled j
 }
 
 \section{Trading tests in detail}\label{app:trading}
-\textbf{Event test: the days before the Chinese statistics.} The index follows Chinese official output (Section~\ref{sec:index}), and the satellite month is ready about 11 days before the NBS figure. We therefore traded only in that window: for each month, enter at the close of the day the satellite month is ready (month end + 5 days) and exit at the close of the NBS release day (release dates from the NBS calendar), 68 months from March 2020 to October 2026 (January and February are published together and were skipped). Position: long if the Chinese running share is below its trailing 12-month median, short if above (``sign''), or proportional to the surprise in standard deviations (``scaled''); size set for 10\,\% annual volatility, at most 1; 2\,bp to enter and 2\,bp to exit. Nothing was tuned. Daily prices for these dates were read from the same two sources.
+This appendix gives the details behind Table~\ref{tab:trading-summary}, in the order in which the tests were run. Each test started from a simple question: if smelter activity carries information that prices do not yet contain, where should it show? The terms (backtest, Sharpe ratio, training and test years, placebo, deflated Sharpe, holdout) are those of the box in Section~\ref{sec:trading}.
 
-\begin{table}[H]
-\centering\small
-\begin{tabular}{@{}l l r r r r@{}}
-\toprule
-\textbf{Rule (COMEX HG)} & \textbf{Period} & \textbf{Windows} & \textbf{Mean per window} & \textbf{Sharpe/yr} & \textbf{Permutation $p$}\\
-\midrule
-Sign    & 2020--22 & 29 & $-18$\,bp & $-0.36$ & 0.65\\
-Sign    & 2023--26 & 39 & $+4$\,bp  & $0.08$  & 0.54\\
-Sign    & all      & 68 & $-5$\,bp  & $-0.10$ & 0.62\\
-Scaled  & all      & 62 & $+2$\,bp  & $0.10$  & 0.41\\
-Long in every window & all & 68 & $+46$\,bp & $0.83$ & --\\
-\bottomrule
-\end{tabular}
-\caption{Trading only between the satellite month and the NBS release. Permutation $p$: share of 5\,000 random reshufflings of the signal across windows that do at least as well. LME: sign $-0.13$, scaled $0.27$ ($p=0.26$).}
-\label{tab:nbs}
-\end{table}
+\textbf{Data and common rules.} COMEX copper futures (front month, daily closes from Yahoo Finance [40]) and LME copper 3-month prices (Westmetall, which republishes the LME settlement [41]) cover January 2018 to November 2026, later extended back to 2012; share prices come from Yahoo, Shanghai (SHFE) contracts from Sina Finance and from the exchange's own files. These hosts are blocked in our cloud environment, so the series were read in a browser on a team computer and copied with a checksum. Unless stated otherwise every strategy is weekly, trades the satellite signal one week after the week it describes (the cloud data arrive about 5 days late), sizes its position for 10\,\% yearly volatility without leverage, and pays 2 basis points per trade.
 
-The first link holds: over these 68 months the satellite surprise anticipates the NBS deviation ($\rho=0.33$, $p=0.007$). The second does not: the NBS surprise itself does not move copper on the release day ($\rho=0.02$, $p=0.87$ on COMEX; $0.05$ on LME). Knowing the Chinese figure 11 days early is worth nothing if the market does not react to it; the gain of ``long in every window'' is only the 2020--2026 rise of copper.
+\subsection{The first test}\label{app:trading-first}
+The signal is the \emph{supply surprise}: the share of watched capacity running this week minus its median over the previous 26 weeks, divided by its standard deviation. A negative value means less supply than usual, so the rule buys copper, with a full position when the surprise reaches two standard deviations, and sells when supply is abundant. The window (26 or 52 weeks) and a 4-week smoothing were chosen on 2019--2022: all four choices lost money there, and the least bad was kept. Three checks confirm the result of Table~\ref{tab:trading}. In 500 placebos, 48\,\% do as well in the test years. The correlation between the signal and the next week's return is $-0.10$ in training and $-0.05$ in test, both with the wrong sign. Costs are not the cause: without any cost the test Sharpe is still zero, and turnover is only 4--6 times the capital per year.
 
-\textbf{Event study: stops and restarts one by one.} For each stop and restart of Section~\ref{sec:index} seen from July 2019 (55 stops, 58 restarts), we measured the copper return from the first Monday after the day it was known, over 1, 2, 4 and 8 weeks, against the average return of all weeks; significance comes from 3\,000 draws of the same number of random Mondays.
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Stops:} no effect. On COMEX the excess return is $+0.2$\,\% after 1 week and $+0.6$\,\% after 4 weeks ($p=0.36$ and $0.24$); for stops at smelters of 400\,kt/yr or more it is negative. The market seems to learn about stops from company notices, or not to care.
-  \item \textbf{Restarts:} copper falls more than usual in the two weeks after a restart is seen: $-0.7$\,\% after 1 week ($p=0.05$) and $-1.1$\,\% after 2 weeks ($p=0.03$) on COMEX, $-0.6$\,\% after 1 week on LME ($p=0.02$). The sign is the same in 2019--2022 and 2023--2026 and without Onsan, the site that flips most often. But 32 combinations were tested, so a $p$ of 0.02--0.05 is what chance alone gives a few times; this is a lead to re-test on new events, not a strategy.
-\end{itemize}
+\subsection{Tests on events}
+\textbf{The days before the Chinese statistics.} The satellite month is ready about 11 days before the NBS figure, and it anticipates the NBS surprise (correlation 0.33 over 68 months). We therefore traded copper only in that window, from the day the satellite month is ready to the NBS release day, long when the Chinese running share is below normal. The Sharpe is $-0.10$ (permutation $p=0.62$) because the price does not react to the official figure itself on its release day (correlation 0.02). Knowing the figure early is worth nothing if the market ignores it.
 
-\textbf{Physical market: LME stocks and the cash--3-month spread.} If the satellites see supply that the futures price ignores, it might show first in the physical market: stocks falling and the nearby contract rising above the 3-month one (backwardation). Weekly LME copper stocks and cash and 3-month prices 2018--2026 come from Westmetall [41]. We compared the supply score (known at each Monday, same rules as above) with the change in stocks and in the spread over the next 4 and 8 weeks, using non-overlapping windows.
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Spread.} Short supply goes with a widening backwardation in every period, as expected, but weakly: $\rho=0.06$ to $0.19$, none significant (best $p=0.19$). A spread trade (long cash, short 3-month when supply is short, 2\,bp per leg) has a Sharpe of $0.85$ in 2019--2022 but $0.05$ in 2023--2026 for the world index, and the reverse for China ($-0.06$, then $0.38$); its gains are about 1--3\,bp a week.
-  \item \textbf{Stocks.} No link for the world index. For China the link has the \emph{wrong} sign: when fewer Chinese smelters run, LME stocks tend to rise over the next month ($\rho=-0.21$, $p=0.04$). This fits the idea that Chinese smelters cut output when demand is weak, so the index partly measures demand, not a supply shock.
-\end{itemize}
-
-\textbf{Per-plant surprise flags.} The improved surprise detector of Section~\ref{sec:production} (VIIRS, else share of hot images) raises 15 flags on the 111 published figures, 10 of them right, about 7 weeks before publication. Trading copper on these flags from the decision time (long when it signals lower output, short when higher, 4\,bp round trip) gives nothing: on COMEX $+0.9$\,\% after 1 week, $-1.1$\,\% after 4 weeks and $-1.1$\,\% until publication ($t$ between $-0.6$ and $0.8$, 15 trades); LME is similar. The reason is upstream: when a large company surprise is \emph{published} (36 cases), copper does not move the expected way that week; it even tends to move the other way ($-1.0$\,\% on COMEX, $t=-2.2$; $-0.6$\,\% on LME, $t=-1.5$). One smelter is 1--4\,\% of world supply, too little to move the world price, so predicting its surprises can only matter for the operator's own shares, tested below.
-
-\textbf{Operator shares.} A plant surprise matters more to its owner than to the world price, so we repeated the test on the operators' shares, as returns in excess of their home index (KGHM vs the WIG20, Aurubis vs the MDAX, Southern Copper vs the S\&P 500, Yunnan Copper vs the Shenzhen Component, China Daye vs the Hang Seng; Yahoo daily closes [40]); two plants of one company published the same day count once (66 company-periods, Norilsk excluded: no price since 2022). (1) On the two days around publication the excess return does not follow the output deviation ($\rho=-0.06$, $p=0.64$); the 20 large surprises give $-0.4$\,\% in the expected direction ($t=-0.5$). (2) Trading the 14 company flags from one week after the period end (satellite data ready) through publication (short the share when the flag says lower output, 8\,bp) earns $+2.1$\,\% per trade on average, 9 wins in 14, but $t=0.9$: not distinguishable from chance. Output is published with earnings, and share prices react to margins, treatment charges and guidance more than to tonnes.
-
-\textbf{Operator shares, all listed smelters (more trades).} The flag above was only scored where a figure is published, hence 14 trades. A flag does not need a published figure, so we computed it every month for every smelter whose operator is listed (19 smelters, 10 companies: Jiangxi Copper, Tongling, Yunnan Copper, China Daye, KGHM, Aurubis, LS, Southern Copper, Adani, Ivanhoe; the Freeport, Hindalco, Sumitomo and Mitsubishi plants are too dim to flag): VIIRS hot share of clear days against the previous 12 months, down below 0.6, up above 1.3, else the share of hot images (0.75 / 1.33), summed per company weighted by capacity. Each flag is traded from month end + 7 days: long the share against its home index when output should rise, short when it should fall, 8\,bp round trip, held 4 or 8 weeks. This gives 265 trades in 2019--2026. Result: $-0.7$\,\% per trade at 4 weeks ($t=-1.1$, 47\,\% winners) and $-1.1$\,\% at 8 weeks; a permutation test (each company's flags reshuffled over its own months, 3\,000 times) gives $p=0.81$. By period, 2019--2022 loses ($-1.5$\,\% per 4-week trade; after ``lower output'' flags the shares \emph{rose}) and 2023--2026 is flat ($+0.04$\,\%); a monthly portfolio has a Sharpe of $-1.06$ then $0.03$. Many flags are noise from known weaknesses of the heat rule: 57 at Ilo (coastal fog) and 36 at Kutch (box misplaced, Section~\ref{sec:images}). With 265 trades the absence of an effect is now a solid result, not a lack of data.
-
-Removing the two known sources of noise (Ilo and Kutch flags) leaves 172 trades and the same result: $-0.8$\,\% per 4-week trade, permutation $p=0.82$.
-
-\textbf{A faster detector.} VIIRS detections are online a few hours after each overpass, but the weekly status waits for ERA5 cloud data (about 5 days) and uses an 8-week window, so a stop is confirmed weeks late (Hamburg 2024: 37 days). A fast rule uses VIIRS alone, both satellites: at a site hot on at least 40\,\% of the previous 365 days, an alert fires when the current run of days with no detection exceeds the 99th percentile of the site's runs in the previous 3 years (at least 5 days); clouds rarely hide a working furnace that long. The alert ends at the next detection (restart). It gives 101 alerts at 21 smelters in 2019--2026, a median 13 days after the last detection (Hamburg 2024: 18 days instead of 37). Each alert and restart was traded at the close of the day it was known, on COMEX copper (long after a stop) and on the operator's share against its home index (short after a stop), held 1 to 20 trading days. Stops: no effect at any horizon (copper $-0.1$ to $-0.3$\,\%, share $0.0$ to $-1.2$\,\%, all $|t|<1$), even for the 47 gaps that lasted 3 weeks or more. Restarts: copper falls by $0.6$\,\% after 10 days and $0.9$\,\% after 20 days ($t=-1.3$ and $-1.4$; $-1.0$\,\%, $t=-1.9$, after long gaps) and the operator's share gains $1.1$\,\% after 10 days ($t=1.4$). This is the same direction as the weekly restart result above, but on largely the same events, so it is not an independent confirmation, and it is not significant. Being faster does not create a price reaction that does not exist.
-
-\textbf{Large strategy search.} To make sure no simple rule was missed, we generated 1\,152 weekly strategies and tested them all with the same honest protocol. Signals: capacity running share (world, China, Asia without China, Europe and Russia, Americas and Africa), number of stopped smelters, stops, restarts and restarts minus stops seen in the last 4 or 13 weeks (960 satellite strategies), and, for comparison, LME stocks and the cash--3-month spread (192 market strategies). Each signal is turned into a level against its trailing median (13, 26 or 52 weeks) or a change over 4, 8 or 13 weeks, both in standard deviations, smoothed or not over 4 weeks, traded long or short as a sign or in proportion, on COMEX or LME, with the rules of Table~\ref{tab:trading} (1-week delay for satellite data, 10\,\% volatility target, 2\,bp). Selection uses 2019--2022 only; 2023--2026 is the test.
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Training does not predict test.} Across the 960 satellite strategies the rank correlation between training and test Sharpe is $-0.10$ (Figure~\ref{fig:search}); half of them make money in the test years, as chance would give. The 10 best on training average a test Sharpe of $-0.18$ (best: restarts minus stops, $1.28$ then $0.89$; worst: change in Chinese share, $1.24$ then $-0.90$). Market signals do slightly better ($\rho=0.17$) but their top 10 also fall to $0.03$.
-  \item \textbf{Placebo search.} The whole search was repeated 40 times on satellite signals shifted in time by a random 1 to 6 years, which keeps their shape and breaks any link with prices. The best training Sharpe of these fake searches is higher than the real one (median $1.41$ vs $1.32$), and 23\,\% of them find a full-period strategy at least as good as the real best ($1.07$).
-  \item \textbf{Deflated Sharpe.} Corrected for the number of strategies tried [42], the probability that the best full-period satellite strategy (Sharpe $1.07$) has a true Sharpe above zero is $0.73$, below the usual $0.95$ bar.
-\end{itemize}
+\textbf{Stops and restarts.} For each of the 113 stops and restarts dated since July 2019 we measured the copper return over the 1 to 8 weeks after the event was known, against random weeks. Stops have no effect. Restarts are followed by a small fall ($-1.1$\,\% after two weeks on COMEX, $p=0.03$), in both halves of the period; but 32 combinations of event, market and horizon were tested, so one $p$ near 0.03 is what chance gives. A faster detector that uses VIIRS alone and fires when a hot site goes unusually long without heat (101 alerts, a median of 13 days after the last detection, Hamburg 2024 in 18 days instead of 37) shows the same picture: nothing for stops, a non-significant fall after restarts on largely the same events (Figure~\ref{fig:trading-events}).
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.72\textwidth]{figures/strategy_search.png}
-\caption{Training against test Sharpe ratio for the 1\,152 strategies of the search. A real signal would put the points along a rising line; they form a cloud around zero.}
-\label{fig:search}
+\includegraphics[width=0.95\textwidth]{figures/trading_events.png}
+\caption{Copper returns after satellite-dated events. Left: excess return 1, 2, 4 and 8 weeks after weekly stops and restarts (COMEX dark, LME light). Right: fast VIIRS alerts, 1 to 20 trading days later. Nothing survives the number of tests.}
+\label{fig:trading-events}
 \end{figure}
 
-\textbf{Shares of copper product makers.} Firms that turn refined copper into cables, wire and tubes buy cathode every day, so a smelter shortfall could reach their margins before it shows in official data. We repeated the strategy search on seven listed fabricators, each held against its home index (long the share, short the index, weekly): Prysmian, Nexans, Mueller Industries, Furukawa Electric, Sumitomo Electric, Fujikura and Hailiang, plus their equal-weight basket (Yahoo adjusted closes, 2018--2026). Same signals, transforms and rules as above: 4\,608 strategies, 3\,840 of them satellite-driven.
+\textbf{Company output and operator shares.} One smelter is only 1--4\,\% of world supply, so its surprises can matter for its owner's shares rather than for the copper price. Indeed, when a large company surprise is published, copper does not move the expected way. We then traded the operators' shares against their home index (KGHM, Aurubis, Southern Copper, Yunnan Copper, China Daye and five others) on monthly flags computed for every listed smelter: buy when the satellite says output should rise, sell when it should fall, hold 4 or 8 weeks. The 265 trades of 2019--2026 lose 0.7\,\% each on average (permutation $p=0.81$), and removing the noisiest sites (Ilo's fog, Kutch's earlier misplaced box) changes nothing. Share prices react to margins and guidance more than to tonnes.
+
+\textbf{The physical market.} If satellites see supply that futures ignore, it might show first in LME warehouse stocks and in the gap between cash and 3-month prices. Short supply does go with a slightly wider premium for cash copper, but no link is significant; a spread trade with a Sharpe of 0.85 in training falls to 0.05 in the test years. For China, LME stocks tend to \emph{rise} after fewer Chinese smelters run, which suggests that Chinese smelters slow down when demand is weak: part of the index measures demand.
+
+\subsection{Large strategy searches}
+To make sure no simple rule was missed, we generated families of strategies and tested them all with the same protocol. Each crosses a satellite signal (running share by region, number of stopped smelters, recent stops and restarts), a transform (level against a 13, 26 or 52-week median, or change over 4, 8 or 13 weeks), smoothing or not, a position type and a direction, with market signals (LME stocks and spread) as a comparison. The strategies are chosen on 2019--2022 and judged on 2023--2026, and each search is repeated 20 to 200 times on placebo signals.
+
 \begin{itemize}[leftmargin=1.2em]
-  \item The training--test rank correlation is positive this time ($0.15$ for satellite strategies) and the 10 best on training keep a small test Sharpe ($0.16$; best: change in world running share, long Prysmian when supply rises, $1.75$ then $0.87$).
-  \item But time-shifted placebo signals do the same: their rank correlation has a median of $0.04$ and exceeds $0.15$ in 15\,\% of 20 placebo searches, their top-10 test Sharpe ranges from $-0.90$ to $0.34$, and 17\,\% of 30 placebo searches find a full-period strategy at least as good as the real best ($1.26$). The positive correlation comes from share-specific trends (for example Fujikura's 2024--2025 rise) that any signal with a lasting long or short bias picks up in both periods.
-  \item Deflated Sharpe probability of the best full-period satellite strategy: $0.53$, far below $0.95$.
+  \item \emph{Copper futures} (1\,152 strategies): the test Sharpe of a strategy is unrelated to its training Sharpe (rank correlation $-0.10$); the 10 best in training average $-0.18$ in the test years; 23\,\% of placebo searches find a full-period strategy as good as the real best; deflated Sharpe 0.73.
+  \item \emph{Shares of cable and tube makers} (Prysmian, Nexans, Mueller, Furukawa Electric, Sumitomo Electric, Fujikura, Hailiang; 4\,608 strategies), which buy refined copper every day: the 10 best keep a small test Sharpe (0.16), but placebo signals do the same, because some shares had long trends that any signal with a lasting bias picks up; deflated Sharpe 0.53.
+  \item \emph{Copper against aluminium and zinc} (1\,440), which removes the demand that moves all metals together: the 10 best fall from about 1.5 to $-0.44$.
+  \item \emph{Shanghai against London} (1\,344), a local Chinese effect: the 10 best fall to $-0.08$; 73\,\% of placebos beat the real best; deflated Sharpe 0.62.
+  \item \emph{One model with all signals} (a ridge regression refitted every January) and \emph{risk timing} (using the signals to forecast volatile weeks): out-of-sample Sharpe between $-0.76$ and $-0.03$, and no gain over plain volatility targeting.
 \end{itemize}
-Market signals (LME spread) on Fujikura look better in the test (top-10 mean $0.42$) but are not satellite information and show the same trend effect. Conclusion: no robust strategy on copper fabricators either.
-
-\textbf{Three more strategy families} (script \texttt{scripts/trading\_explore\_more.py}).
-\begin{itemize}[leftmargin=1.2em]
-  \item \emph{Copper against aluminium and zinc.} World demand moves all base metals together, while a smelter outage concerns copper only, so trading copper against the other metals (LME 3-month prices from Westmetall) should remove much of the demand noise. 1\,440 strategies: the 10 best on training (most of them on the change in the Americas--Africa running share, Sharpe about $1.5$) fall to $-0.44$ in the test, and 77\,\% of 30 placebo searches find a full-period strategy at least as good as the real best ($0.92$).
-  \item \emph{One model with all signals.} Instead of choosing one signal, a ridge regression on all 90 satellite features (15 signals $\times$ 6 transforms) is refitted every January on all earlier data, so each prediction from 2021 on is out of sample. Over 18 versions (COMEX, LME or copper against the other metals; three penalty levels; sign or proportional position) the out-of-sample Sharpe for 2021--2026 is between $-0.76$ and $-0.03$, and the rank correlation between prediction and next-week return is always negative ($-0.08$ to $-0.01$).
-  \item \emph{Risk timing.} Satellite signals could warn of volatile weeks rather than of the price direction. Adding them to a forecast of the next 4 weeks' absolute COMEX returns barely changes the out-of-sample fit ($R^2$ from $-0.076$ to $-0.066$ against the test-period mean; 15\,\% of placebos do as well), and a long-only position sized with this forecast earns a lower Sharpe than plain volatility targeting ($0.45$ against $0.49$, 2021--2026).
-\end{itemize}
-
-\textbf{Shanghai against London.} If Chinese smelters run below normal, refined copper should become scarce in China, Shanghai prices should rise against London and the import window should open, an effect local to China that world demand does not drive. We built the weekly import ratio SHFE\,/\,(LME 3-month $\times$ USD/CNY $\times$ 1.13 VAT) from the SHFE main contract (Sina Finance), Yahoo USD/CNY and Westmetall LME prices, 2018--2026 (\texttt{scripts/trading\_shfe\_lme.py}).
-\begin{itemize}[leftmargin=1.2em]
-  \item The Chinese running-share surprise has the expected sign against the ratio change of the next 4 weeks ($\rho=-0.20$, $p=0.065$, 87 non-overlapping periods) but not at 1, 8 or 13 weeks, so the hint does not survive the four horizons tried.
-  \item Over the same 13 weeks the ratio rises \emph{with} the Chinese running share ($\rho=+0.42$, $p=0.02$): smelters run harder when Chinese demand is strong, the same demand effect as with LME stocks.
-  \item Strategy search (1\,344 strategies, long SHFE short LME currency-hedged, or the ratio itself, including China-only stop and restart counts): training--test rank correlation $-0.11$, top 10 on training $-0.08$ in the test, 73\,\% of 30 placebo searches beat the real best (Sharpe $0.70$; deflated Sharpe probability $0.62$).
-\end{itemize}
-
-\textbf{Would supply information help on nickel? (check before any pivot).} Indonesia makes about 60\,\% of world nickel in a few industrial parks, and VIIRS sees the Morowali, Weda Bay, Obi and Konawe parks (checked on 5 days of June 2024). Before building anything we checked whether supply knowledge would pay on the LME nickel price (Westmetall, 2018--2026; \texttt{scripts/nickel\_oracle\_test.py}). Monthly official nickel output is not free (INSG monthly data are for subscribers), so two proxies were used.
-\begin{itemize}[leftmargin=1.2em]
-  \item \emph{Perfect foresight of the market balance}, measured by LME warehouse stocks: knowing the stock change of the next 4, 13 or 26 weeks and trading against it gives a Sharpe of only $0.08$, $0.31$ and $0.07$ on nickel, against $0.95$ for copper at 4 weeks. LME nickel stocks are a poor supply measure, though: Indonesian nickel pig iron goes to Chinese stainless steel mills and never reaches LME warehouses.
-  \item \emph{Dated Indonesian supply news.} Policy news about future supply moves nickel strongly: $+15.2\,\%$ ($3.2$ weekly standard deviations) in the week of the 2019 ore export ban, $+15.3\,\%$ in the 4 weeks after the reported one-third cut of the 2026 ore quota (copper $-0.9\,\%$ and $+4.5\,\%$). Physical events at plants do not: the December 2023 furnace explosion at IMIP ($+0.4\,\%$) and the cut of Weda Bay's own quota in February 2026 ($-1.7\,\%$).
-\end{itemize}
-So the nickel price is driven by news about \emph{future} supply (quotas, export rules), which satellites do not see, more than by current plant activity, which they do. A real test would need monthly Indonesian output (SMM, Mysteel or INSG, through a paid terminal) to check whether output surprises move prices before we build a nickel index.
-
-\textbf{China-local markets: sulphuric acid and the Shanghai calendar spread.} Two more prices are tied to Chinese smelters and have free data. (1) Copper smelters turn the sulphur of the concentrate into sulphuric acid (about 3\,t per t of copper), a large share of Chinese acid supply; we collected the official NBS price of sulphuric acid (98\,\%) every 10 days from December 2021 to November 2026 (171 releases on stats.gov.cn; \texttt{scripts/trading\_acid.py}). (2) The SHFE calendar spread, next month against third month, measures how scarce copper is in China right now; we rebuilt it weekly from 2019 from Sina Finance contract prices (\texttt{scripts/trading\_shfe\_calendar.py}).
-\begin{itemize}[leftmargin=1.2em]
-  \item \emph{Acid.} A lower Chinese running-share surprise is followed by a higher acid price: $\rho=-0.15$ over the next 10 days ($p=0.05$), $-0.24$ over 30 days ($p=0.08$); after Chinese stops acid rises $6.8\,\%$ in 30 days against $1.9\,\%$ on average, after restarts it falls $2.6\,\%$ ($t=+0.96$ and $-0.85$). The sign is right everywhere, but time-shifted placebos give a correlation as strong in 17\,\% (10 days) and 8\,\% (30 days) of cases, and acid prices are dominated by fertiliser demand and sulphur prices (a spike to 950 yuan/t in 2022, a fall to 150 in 2023, a rise to over 2\,000 in 2026).
-  \item \emph{Calendar spread.} The surprise has the expected sign against the spread change over the next 8 weeks ($\rho=-0.30$, $p=0.05$, 43 periods) but not at 1, 4 or 13 weeks; Chinese stops are followed by $+12$\,bp of backwardation in 4 weeks against $+3$\,bp on average ($t=0.9$). A search of 672 strategies trading the spread finds a best full-period Sharpe of $0.94$ that only 7\,\% of placebo searches beat, but its test Sharpe is $0.25$, the top 10 on training fall to $-0.11$ and the deflated Sharpe probability is $0.28$.
-\end{itemize}
-So the three China-local prices (Shanghai/London ratio, calendar spread, sulphuric acid) all move the expected way one to two months after a Chinese shortfall, which the world copper price does not; but each link is at the edge of significance on 5 to 7 years of data, and none survives the placebo and multiple-testing checks. This is the most promising lead to re-test as data accumulate.
-
-\textbf{China-local markets: one rule fixed in advance.} Building on the previous result, a single rule was written down before it was run, to avoid another search (\texttt{scripts/trading\_china\_local.py}): signal = Chinese running-share surprise (level against the trailing 26-week median), known one week late; position $=\mathrm{clip}(-z/2,-1,1)$, long tightness when China runs below normal; each weekly signal held 8 weeks (where the lead appeared); 10\,\% volatility target, maximum weight 1; 4\,bp per unit of turnover (two legs). Figure~\ref{fig:china-horizon} shows the lead by horizon: for all three local prices the correlation is negative from 3--4 weeks on and leaves the band of 90\,\% of placebos around 8--12 weeks (most negative: calendar spread $-0.37$ at 12 weeks, Shanghai/London $-0.38$ at 12 weeks, acid $-0.41$ at 10 weeks).
-
-\begin{table}[H]
-\centering\small
-\begin{tabular}{@{}l r r r r r@{}}
-\toprule
-\textbf{Market (8-week holding)} & \textbf{2019--26} & \textbf{2019--22} & \textbf{2023--26} & \textbf{Placebo $p$} & \textbf{1-week holding}\\
-\midrule
-SHFE calendar spread (next vs third month) & $0.41$ & $0.31$ & $0.50$ & $0.01$ & $-0.40$\\
-Long SHFE / short LME & $0.03$ & $0.59$ & $-0.62$ & $0.44$ & $-0.11$\\
-Mix of the two & $0.28$ & $0.60$ & $-0.01$ & $0.08$ & $-0.34$\\
-SHFE copper outright (check) & $-0.57$ & $-1.36$ & $0.32$ & $0.92$ & $-0.20$\\
-\bottomrule
-\end{tabular}
-\caption{Sharpe ratios of the fixed China-local rule. Placebo $p$: share of 1\,000 time-shifted signals giving a full-period Sharpe at least as high.}
-\label{tab:china-local}
-\end{table}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.98\textwidth]{figures/china_local_horizon.png}
-\caption{Rank correlation between the Chinese running-share surprise and the later change of each China-local price, by horizon; grey: 90\,\% band of 300 time-shifted placebo signals.}
-\label{fig:china-horizon}
-\end{figure}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.85\textwidth]{figures/china_local_equity.png}
-\caption{Growth of 1 for the fixed China-local rule, 2019--2026.}
-\label{fig:china-equity}
-\end{figure}
-
-On this series the calendar-spread rule is positive in both halves and passes the placebo test ($p=0.01$), but the next paragraph shows that this does not hold on tradable contracts; as expected the effect is local (the same rule on the SHFE price itself loses money). It must still be read with care: (1) the idea (China-local prices, about 8 weeks) came from earlier looks at the same 2019--2026 data, so the placebo $p$ does not count that exploration; (2) it depends on the reference window (26 weeks: $0.41$; 13 weeks: $-0.39$; 52 weeks: $0.15$) and on the holding period (4 weeks $0.21$, 8--16 weeks $0.37$--$0.41$, 1 week $-0.40$); (3) without the last three months (the November 2026 squeeze) the Sharpe falls to $0.22$, and yearly Sharpe ratios swing from $-1.29$ (2023) to $1.44$ (2025); (4) the spread moves little, so the return is small ($0.7\,\%$ a year at $1.8\,\%$ volatility with weight capped at 1) and at 20\,bp per turnover it disappears. It is a candidate to follow forward with these exact rules (paper trading from December 2026), not yet a strategy to fund.
-
-\textbf{Robustness of the China-local rule, and a correction.} The rule above was then stressed (\url{scripts/trading_china_local_robust.py}). The first check changed the conclusion. The calendar-spread series is \emph{constant maturity} (next month against third month): at each month end it switches to new contracts, so its weekly change in those weeks is not a profit anyone could earn. The prices of all 96 SHFE copper contracts traded since 2019 were therefore collected (Sina Finance, \url{data/trading/shfe_cu_contracts_weekly.csv}) and the P\&L recomputed with the same two contracts held from one Monday to the next. Outside month ends the two measures agree, but in month-end weeks their correlation is only $0.38$, and those weeks carried two thirds of the rule's gross profit ($+57$ of $+88$\,bp a year on the constant-maturity series, $+6$\,bp on the real contracts). On tradable prices the fixed rule earns a Sharpe ratio of $0.10$ ($-0.12$ in 2019--2022, $0.32$ in 2023--2026), the 8-week block bootstrap gives a 90\,\% interval of $-0.85$ to $0.61$, and it turns negative at 8\,bp per turnover. The result reported above was therefore mostly an artefact of how the series was built.
-
-All further tests use the tradable P\&L. A grid of 1\,440 variants was run: reference window 13--52 weeks, holding 1--16 weeks, three position scales, a delay of 1 or 2 weeks, three signals (Chinese share, world share, China minus world) and two sizing rules. Only 34\,\% of variants have a positive Sharpe over 2019--2026, which is no better than the time-shifted placebo signals (42\,\% of 200 placebos do at least as well). Averaging over the plateau of settings (ensemble of all reference windows and 4--16-week holdings) gives $-0.14$, and 76\,\% of placebos do at least as well (Figure~\ref{fig:china-grid}). The Chinese signal has no robust effect on the tradable spread.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.98\textwidth]{figures/china_local_grid.png}
-\caption{Left: Sharpe ratio 2019--2026 of the Chinese-surprise rule on tradable SHFE calendar spreads, by reference window and holding period. Right: share of the 1\,440 grid variants with a positive Sharpe ratio, real signal (red) against 200 time-shifted placebo signals.}
-\label{fig:china-grid}
-\end{figure}
-
-One honest out-of-sample test is still possible on this grid: choose the variant using 2019--2022 only and read its 2023--2026 result. The variant chosen is the \emph{world} running share (52-week reference, 16-week holding, position $\mathrm{clip}(-z,-1,1)$): Sharpe $1.16$ in training and $1.08$ in the test years. Running the same procedure on the 200 placebo signals gives a median test Sharpe of $-0.52$, and only 2.5\,\% reach $1.08$. The result does not depend on one exact setting: with holdings of 16--26 weeks and reference windows of 13--52 weeks the full-period Sharpe stays between $0.47$ and $1.10$. It is positive in six of seven years (2023: $-0.98$), unchanged without the last three months ($1.08$), and still $0.71$ at 20\,bp per turnover; the 16-week block bootstrap gives a 90\,\% interval of $0.27$ to $1.79$ (Figure~\ref{fig:china-tradable}). Its limits are clear. (1) It is local: the same rule on Shanghai against London gives $0.11$, and on SHFE copper outright it loses money. (2) The spread moves little, so with the weight capped at 1 it earns only 1.4\,\% a year at 1.4\,\% volatility; reaching a normal risk level would need about seven times leverage on two-leg futures positions. (3) Much of the gain comes from a few sharp backwardation episodes (late 2022, November 2026). (4) It was found by looking at 1\,440 variants and five placebo statistics, so $p=0.025$ is closer to 0.1 once that is counted. It was therefore frozen and tested on older years, below.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.9\textwidth]{figures/china_local_tradable.png}
-\caption{Growth of 1 on SHFE calendar spreads: the fixed Chinese rule on the constant-maturity series (grey, not tradable) and on real contracts (blue), and the world-share variant chosen on 2019--2022 (red); dashed line: start of the test years.}
-\label{fig:china-tradable}
-\end{figure}
-
-\textbf{Test on years never seen: 2013--2018.} Because so many variants had been looked at, the world-share rule was frozen in the repository before any older data was collected (\texttt{data/trading/frozen\_rule\_holdout.json}, with the success criterion written in advance), and then tested on 2013--2018, which nothing in this chapter had used (\texttt{scripts/trading\_holdout\_2013\_2018.py}). The activity index was rebuilt for those years with the same code and thresholds: VIIRS S-NPP detections from the FIRMS yearly archives (NOAA-20 was launched only in late 2017), ERA5 cloud cover from the CDS point time series, the 56-day window, the seasonal reference and the 0.6 cut. Smelters built later (Kamoa, Kutch, Manyar, Chifeng Yunjin, Southeast Copper) were left out of the watched capacity until their start, as the frozen rule says; this was set after a first run that produced no signal because coverage stayed near the 0.5 threshold, and before any result of the rule was seen. SHFE prices for every copper delivery month came from the exchange's own daily files (376 weeks; on the 2019 overlap they equal the Sina prices used above). The index covers 59\,\% of the watched capacity on average (about 80\,\% after 2019) and the rule trades from July 2014.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.9\textwidth]{figures/holdout_2013_2018.png}
-\caption{Holdout years. Top: world running share rebuilt for 2013--2018 with the 2019--2026 rules. Bottom: the frozen world-share rule on tradable SHFE calendar spreads (red) and always long the spread (grey).}
-\label{fig:holdout}
-\end{figure}
-
-The result is clear (Figure~\ref{fig:holdout}): Sharpe ratio $-0.38$ over July 2014 to December 2018, negative in every year (2014 $-0.63$, 2015 $-0.12$, 2016 $-0.01$, 2017 $-0.32$, 2018 $-1.05$), $-0.54$ at 8\,bp and $-0.98$ at 20\,bp; 73\,\% of 1\,000 time-shifted signals do at least as well, and the same rule with the Chinese share gives $-0.67$. By the criterion fixed in advance, the 2023--2026 result is not supported and is treated as overfitting. Two differences with 2019--2026 could weaken the test (one satellite instead of two, lower coverage), but neither would turn a real effect into a loss in every year. This closes the calendar-spread lead.
-
-\textbf{A wide search on 2013--2026.} To use every year now available, a homogeneous S-NPP-only activity index was built for January 2012 to November 2026 (\texttt{scripts/activity\_index\_snpp\_2012\_2026.py}; same rules as above, NOAA-20 left out so the sensitivity does not change in 2018; site status agrees 95\,\% of the time with the two-satellite index over 2019--2026). Prices for 2012--2018 were added for the LME, COMEX, aluminium, zinc, Shanghai contracts and the seven fabricators with their home indices. One search then crossed 12 satellite signals (world, Chinese, other-Asian, European and Americas running shares, the number of stopped smelters and counts of stops and restarts), 6 transforms (level against a 13, 26 or 52-week median, 4, 8 or 13-week change), 2 smoothings, 2 position types, 2 holding periods (1 and 8 weeks) and both directions over 16 instruments (copper futures, copper against aluminium and zinc, Shanghai, Shanghai against London, the tradable calendar spread, each fabricator against its index and their basket): 18\,432 strategies, scored on 2013--2026 with the same costs and sizing (\texttt{scripts/trading\_search\_2013\_2026.py}). The whole search was repeated on 200 time-shifted signals (52 to 400 weeks).
-
-Most of the search is chance: 45\,\% of strategies have a positive Sharpe ratio, exactly as in the placebo searches (48\,\% of placebos as good), and 23\,\% are positive in both halves (17\,\% of placebos as good). But one family stands out (Figure~\ref{fig:search2013}): the ten best strategies all use the 8 or 13-week change in the running share of the Americas smelters (Chuquicamata, Caletones, Ilo; Kamoa from December 2025) to trade the three Japanese cable makers (Furukawa Electric, Sumitomo Electric, Fujikura) against the Nikkei~225, long when the share rises. The best has a Sharpe ratio of 1.19 (1.40 in 2013--2019, 1.11 in 2020--2026) and only 1\,\% of placebo searches find a strategy as good. A walk-forward version that picks the ten best strategies each January on past years only and trades them for the year earns a Sharpe of 0.60 over 2016--2026 (8 positive years out of 11) against a placebo median of $-0.15$; 2\,\% of placebos do as well. The deflated Sharpe probability of the best, which treats the 18\,432 trials as independent, is only 0.38, so the search alone does not prove the effect; the time-shift placebo, which keeps the correlation between trials, is the fairer test here.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{figures/search_2013_2026.png}
-\caption{Search of 18\,432 strategies on 2013--2026 against 200 searches on time-shifted satellite signals. Left: best Sharpe; centre: share of strategies with a positive Sharpe; right: walk-forward Sharpe of the top ten picked each January on past data. Red: real search.}
-\label{fig:search2013}
-\end{figure}
-
-\textbf{Checks on the Americas $\rightarrow$ Japanese cable makers family} (\url{scripts/trading_search_candidate_robust.py}). The rule checked is the 8-week change, smoothed over 4 weeks, sign position held 8 weeks, on the equal-weight basket of the three Japanese names against the Nikkei (this basket was not in the search, which used each name alone and the seven-name basket; it is the natural grouping but it is chosen after the fact). It has a Sharpe ratio of 1.42 (1.57 in 2013--2019, 1.36 in 2020--2026), 6.7\,\% a year at 10\,\% target volatility and is positive in 11 of the 13 years it trades. The signal changes rarely (19\,\% of weeks), so the result rests on 27 separate eight-week positions, of which 24 gained (mean $+3.1$\,\% each).
-\begin{itemize}
-\item \textbf{Neighbourhood}: 88\,\% of 128 neighbouring settings (change window 2 to 26 weeks, smoothing 1 to 8, hold 1 to 16) are positive, median 0.63, best between 8 and 13-week changes and 8-week holds.
-\item \textbf{Not drift or copper}: the rule is long only 26\,\% of weeks and short about as often (mean weight $+0.01$); always holding the basket gives 0.55 over the same weeks. Its correlation with copper is $-0.07$ and the Sharpe is unchanged after removing copper and basket exposure.
-\item \textbf{Not the calendar}: moving the signal by whole years, which keeps the time of year of every change, gives a median Sharpe of $-0.01$ (best $0.35$); positions are spread over all months.
-\item \textbf{Timing}: trading 2, 3 or 4 weeks later instead of 1 still gives 1.40, 1.25 and 1.00 (0.23 after 6 weeks), so the result does not depend on a precise day.
-\item \textbf{Costs}: 1.40 at 8\,bp per leg and 1.28 at 40\,bp (turnover 1.7 a year).
-\item \textbf{Uncertainty}: 8-week block bootstrap, 90\,\% interval 0.98 to 1.81; none of 1\,000 time shifts of this one rule does as well (this test ignores the search; the 1\,\% above includes it).
-\item \textbf{Untouched stocks}: Japanese copper stocks that were in no search, read afterwards from Yahoo (\url{data/trading/japan_copper_stocks_weekly.csv}), all move the same way under the frozen rule: SWCC (cables) 0.64 (placebo $p=0.002$), Mitsui Kinzoku 0.72, Sumitomo Metal Mining 0.46, Mitsubishi Materials 0.25, Dowa 0.09; the four smelters together 0.53 (placebo $p=0.02$), positive in both halves.
-\item \textbf{Limits}: the effect is specific: non-Japanese fabricators ($-0.33$ to $0.27$) and copper prices themselves ($-0.11$ to $0.08$) show nothing, and the other regions' shares give 0.27 or less on the same basket. It rests on two Codelco smelters: without Chuquicamata the Sharpe falls to 0.47, without Caletones it is 1.35, without Ilo 0.93. There is no established mechanism; a plausible channel is that Codelco smelter stops and restarts change the flow of Chilean concentrate and anodes on which Japanese smelters and their downstream cable makers depend, but this is a hypothesis, not something the data show.
-\end{itemize}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\textwidth]{figures/search_candidate.png}
-\caption{Americas smelter share $\rightarrow$ Japanese cable makers against the Nikkei~225, 2014--2026. Left: growth of 1 for the rule and for always holding the basket. Right: Sharpe of the same rule on 1\,000 time-shifted signals (this rule only; the search-wide placebo is in Figure~\ref{fig:search2013}).}
-\label{fig:searchcandidate}
-\end{figure}
-
-\textbf{Size and possible mechanism.} At the sizing used (10\,\% volatility target, but in a position only 48\,\% of weeks with a mean weight of 0.25) the rule grows 1 to 2.27 from August 2014 to November 2026, 6.9\,\% a year at 4.8\,\% volatility, with a worst drawdown of 6\,\%; this is in-sample and overstated by the search, and the walk-forward Sharpe of 0.60 is the better guide. The placebos correct for this search only, not for the seven searches of this section, so the chance that one of them finds a pattern this strong by luck is closer to 5--10\,\% than 1\,\%. An event study on the 41 weekly changes of the Americas share (\texttt{scripts/trading\_candidate\_mechanism.py}) shows no move in the first eight weeks and most of the gain 9 to 17 weeks later ($+4.4$\,\%, $t=2.0$), which fits a slow physical channel rather than a news reaction. The most plausible one, not tested here, is regional concentrate supply: Codelco's smelters and Ilo run on concentrate from their own mines (El Teniente for Caletones, Chuquicamata, Toquepala and Cuajone), so their stops mostly mark mine shortfalls; Chile and Peru supply about 43\,\% of Japan's concentrate imports, and Japanese copper companies hold stakes in Chilean mines, so a Chilean shortfall weighs on the Japanese copper chain (lower treatment charges for the smelters, tighter local metal for the cable makers) a few months later, while the world price, set mainly by China, barely moves. A direct test would use Japanese customs imports of Chilean concentrate and Japanese smelter output.
-
-This is the first result of the project that survives the placebo of a full search, a walk-forward selection and stocks never searched. Because it was found by searching, it is not yet a strategy: the rule was frozen in the repository on 27 November 2026 (\texttt{data/trading/frozen\_rule\_forward.json}) with a success criterion written in advance (Sharpe above 0.5 and more than half of the new positions gaining after 104 weeks), and will be judged only on weeks after that date. About two positions a year are expected, so a forward verdict needs about two years.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.85\textwidth]{figures/trading_train_test.png}
-\caption{Training against test Sharpe ratio for the satellite strategies of the four large searches; red: the 10 best on training. A real signal would put the red points high in the test; they scatter around zero or below.}
+\caption{Training against test Sharpe ratio for the satellite strategies of the four large searches; red: the 10 best in training. A real signal would put the red points high in the test; they scatter around zero or below.}
 \label{fig:trading-tt}
 \end{figure}
 
@@ -1233,30 +961,71 @@ This is the first result of the project that survives the placebo of a full sear
 \label{fig:trading-placebo}
 \end{figure}
 
+\subsection{China-local prices and the Shanghai calendar spread}
+Three prices depend on Chinese supply only: the Shanghai/London price ratio, the Shanghai calendar spread (next month against third month, which rises when copper is scarce in China now) and the Chinese price of sulphuric acid, which smelters produce. All three move the expected way 8 to 12 weeks after a Chinese shortfall, which the world copper price does not, but each link is at the edge of significance. This was the most promising lead, and it took three steps to close it.
+
+\textbf{A rule written in advance.} Trading the calendar spread on the Chinese surprise with an 8-week holding gave a Sharpe of 0.41 over 2019--2026 (placebo $p=0.01$). But the spread series was \emph{constant maturity}: at each month end it switches to new contracts, and those switch weeks carried two thirds of the profit. Recomputed with the real contracts held from one week to the next (all 96 SHFE copper contracts since 2019), the Sharpe falls to 0.10. A grid of 1\,440 variants on the real contracts does no better than placebos.
+
+\textbf{A variant chosen on training years.} Choosing the best variant on 2019--2022 alone picked the \emph{world} running share with a 16-week holding: Sharpe 1.16 in training and 1.08 in the test years, which only 2.5\,\% of placebos reach (Figure~\ref{fig:china-tradable}). Because many variants had been looked at, this rule was frozen in the repository with a success criterion before any older data was collected.
+
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{figures/trading_events.png}
-\caption{Copper returns after satellite-dated events. Left: excess return 1, 2, 4 and 8 weeks after weekly stops and restarts (COMEX dark, LME light); stops have no effect, restarts are followed by a small fall ($p$ between $0.02$ and $0.05$ at 1--2 weeks), which does not survive the number of tests. Right: fast VIIRS alerts, 1 to 20 trading days later; nothing is significant ($|t|\le1.4$).}
-\label{fig:trading-events}
+\includegraphics[width=0.9\textwidth]{figures/china_local_tradable.png}
+\caption{Growth of 1 on SHFE calendar spreads: the first rule on the constant-maturity series (grey, not tradable) and on real contracts (blue), and the world-share variant chosen on 2019--2022 (red); dashed line: start of the test years.}
+\label{fig:china-tradable}
 \end{figure}
 
+\textbf{The holdout years 2013--2018.} The activity index was rebuilt for 2013--2018 with the same code (VIIRS S-NPP archive, ERA5 clouds), and SHFE prices for every delivery month were taken from the exchange's daily files. On these years, never used before, the frozen rule lost money in every year (Sharpe $-0.38$, Figure~\ref{fig:holdout}); 73\,\% of placebos did as well. By the criterion written in advance, the 2023--2026 result was overfitting, and the lead is closed.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/holdout_2013_2018.png}
+\caption{Holdout years. Top: world running share rebuilt for 2013--2018 with the 2019--2026 rules. Bottom: the frozen rule on tradable SHFE calendar spreads (red) and always long the spread (grey).}
+\label{fig:holdout}
+\end{figure}
+
+\subsection{The 2013--2026 search and the candidate strategy}
+With 2013--2018 now available, one last search used every year: an activity index built from the S-NPP satellite alone for 2012--2026 (so the sensitivity does not change when the second satellite arrives in 2018), 12 signals, 6 transforms, 2 smoothings, 2 position types, 2 holding periods and both directions, on 16 instruments (copper futures, copper against other metals, Shanghai, the calendar spread, each cable maker against its index and their basket): 18\,432 strategies, compared with 200 placebo searches.
+
+Most of the search is chance: 45\,\% of strategies make money, exactly as in the placebos. But one family stands out (Figure~\ref{fig:search2013}): the ten best strategies all trade the three Japanese cable makers against the Nikkei~225 on the change in the running share of the Chilean and Peruvian smelters. The best has a Sharpe of 1.19 and only 1\,\% of placebo searches find as good. Picking the ten best strategies each January on past years only and trading them for the next year gives a Sharpe of 0.60 over 2016--2026, against a placebo median of $-0.15$. The deflated Sharpe (0.38) is low because it treats the 18\,432 strategies as independent, while most are near copies of each other; the placebo search, which keeps that dependence, is the fairer test here.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/search_2013_2026.png}
+\caption{Search of 18\,432 strategies on 2013--2026 against 200 placebo searches. Left: best Sharpe; centre: share of strategies with a positive Sharpe; right: Sharpe of the ten best picked each January on past years. Red: real search.}
+\label{fig:search2013}
+\end{figure}
+
+\textbf{The rule and its checks.} The rule kept is: 8-week change in the Americas running share, smoothed over 4 weeks; buy the equal-weight basket of Furukawa Electric, Sumitomo Electric and Fujikura against the Nikkei when it rises, sell when it falls, hold 8 weeks. It has a Sharpe of 1.42 (1.57 in 2013--2019, 1.36 in 2020--2026), and 24 of its 27 separate positions gained. It passes every check we could think of (\url{scripts/trading_search_candidate_robust.py}): 88\,\% of 128 neighbouring settings are positive; it is long and short about equally often, so it is not the basket's own rise; moving the signal by whole years, which keeps the season, gives nothing; it still works when traded 2 to 4 weeks later and at costs of 40\,bp; and five Japanese copper stocks that were in no search move the same way (SWCC, placebo $p=0.002$). Its limits are as clear: copper prices and non-Japanese cable makers show nothing, and without Chuquicamata the Sharpe falls to 0.47.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/search_candidate.png}
+\caption{Americas smelter share $\rightarrow$ Japanese cable makers against the Nikkei~225, 2014--2026. Left: growth of 1 for the rule and for always holding the basket. Right: Sharpe of the same rule on 1\,000 placebo signals.}
+\label{fig:searchcandidate}
+\end{figure}
+
+\textbf{Size and mechanism.} The rule turns 1 into 2.27 from 2014 to 2026, 6.9\,\% a year at 4.8\,\% volatility with a worst loss of 6\,\%; this is in sample and overstated by the search. Across the seven searches of this appendix, the chance that one of them finds a pattern this strong by luck is about 5--10\,\%, not 1\,\%. The gain arrives 9 to 17 weeks after a change in the Americas share, which fits a slow physical channel rather than a news reaction. The likely channel, not yet tested, is concentrate supply: Codelco's smelters and Ilo process their own mines' concentrate, so their stops mostly mark mine shortfalls, and Chile and Peru supply about 43\,\% of Japan's concentrate imports. A direct test would use Japanese customs imports of Chilean concentrate.
+
+\subsection{A check on nickel}
+Indonesia makes about 60\,\% of the world's nickel in a few industrial parks that VIIRS sees well, so we checked whether supply knowledge would pay on the LME nickel price before building anything. Even perfect knowledge of future LME stock changes would have earned little (Sharpe 0.08--0.31, against 0.95 for copper), and nickel moves strongly on policy news about future supply (15\,\% in the week of the 2019 ore export ban) but not on physical events at plants (a furnace explosion at IMIP in December 2023: $+0.4$\,\%). Satellites see the second kind, not the first, so a nickel index was not built.
+
 \section{Method details}\label{app:methods}
+This appendix describes four pieces of work that support the results of Section~\ref{sec:results} without being needed to read them: the correction of the \SOtwo{} data for software changes (\ref{sec:so2-versions}), the attempt to combine \SOtwo{} with heat (\ref{sec:fusion}), the attempts to measure finer changes with images (\ref{sec:finer}), and the checks of the smelter positions (\ref{sec:moved}). The last part describes the results page (\ref{app:sitemap}).
 
-\subsection{Correcting the \SOtwo{} software version changes}\label{sec:so2-versions}
-\textbf{The idea.} At each upgrade of the Sentinel-5P \SOtwo{} software, the near-real-time copy of the data and the offline copy switch to the new version a few days apart. For those few days, the \emph{same orbits and the same ground pixels} exist in the old and the new version. Comparing them measures the step caused by the software alone, with no real emission change mixed in. We dated every upgrade from the file names of the archive (8 upgrades, March 2022 to November 2026 [38]) and read all overlapping orbits over our 29 sites (7--18 orbits per upgrade).
-
-\textbf{Measure.} On clearly enhanced pixels (column above $1.5\times10^{-3}$\,mol\,m$^{-2}$ in both versions, within 20\,km of a site), the step is the ratio of the summed columns, new over old, measured twice (offline copy and near-real-time copy) and averaged; the uncertainty comes from re-drawing whole orbits. Selecting pixels on both versions avoids favouring pixels that happen to be high in one of them. The rule was fixed in advance: a step is applied only when its 90\,\% interval excludes 1. All columns are then put on the scale of v2.8 (the version of 2026) before the emission fit.
+\subsection{Correcting the \SOtwo{} software changes}\label{sec:so2-versions}
+The Sentinel-5P \SOtwo{} software was upgraded eight times between March 2022 and November 2026 [38], and the archive was not reprocessed, so a jump in emissions can come from the software rather than from the smelter. At each upgrade, the near-real-time copy and the offline copy of the data switch to the new version a few days apart. For those days the same orbits over the same pixels exist in both versions, which measures the step caused by the software alone. We read all these overlapping orbits over our 29 sites (7 to 18 per upgrade), kept the clearly enhanced pixels (column above $1.5\times10^{-3}$\,mol\,m$^{-2}$ in both versions, within 20\,km of a site), and took the ratio of the summed columns, new over old. A step is applied only when its 90\,\% interval excludes 1, a rule fixed in advance; all years are then put on the scale of the 2026 version.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/so2_version_gains.png}
-\caption{Step at each upgrade. The two estimates agree closely (v2.8: $\times1.19$ from the offline copy, $\times1.18$ from the near-real-time copy). The December 2024 upgrade cannot be measured: both copies switched on the same day after a month without data.}
+\caption{Step at each upgrade, measured on the offline copy and on the near-real-time copy, which agree closely (v2.8: $\times1.19$ and $\times1.18$). The December 2024 upgrade cannot be measured: both copies switched on the same day after a month without data.}
 \label{fig:so2versions}
 \end{figure}
 
 \begin{table}[H]
 \centering\small
-\begin{tabularx}{\textwidth}{@{}l r r r r r X@{}}
+\begin{tabular}{@{}l r r r r r r@{}}
 \toprule
 \textbf{Smelter} & \textbf{2022} & \textbf{2023} & \textbf{2024} & \textbf{2025} & \textbf{2026} & \textbf{2026 vs 2025}\\
 \midrule
@@ -1267,145 +1036,77 @@ Norilsk, corrected & 499 & 308 & 395 & 552 & 756 & $+37\,\%$\\
 Jinchang, raw & 37 & 28 & 38 & 18 & 17 & $-6\,\%$\\
 Jinchang, corrected & 47 & 35 & 45 & 21 & 17 & $-19\,\%$\\
 \bottomrule
-\end{tabularx}
-\caption{Yearly \SOtwo{} emission (kt/yr) before and after the correction (2026: January to October). All years are on the v2.8 scale.}
+\end{tabular}
+\caption{Yearly \SOtwo{} emission (kt/yr) before and after the correction (2026: January to October).}
 \end{table}
 
-\textbf{What it changes.}
-\begin{itemize}[leftmargin=1.2em]
-  \item The November 2025 upgrade alone raises the columns by about 19\,\% (90\,\% interval 15--30\,\%). It explains about 40\,\% of the 2026 jump at Norilsk and Sarcheshmeh. After correction, Sarcheshmeh stays within about $\pm12\,\%$ of its mean over 2022--2025.
-  \item Norilsk still rises by 37\,\% in 2026. This is either real or a site effect the average step does not capture (Norilsk is at 69$^\circ$N, with snow and low sun, where the software's surface and cloud inputs matter most; no overlapping orbit could be used there, because the upgrade fell in the polar night).
-  \item The December 2024 upgrade (where the background halves) stays uncorrected. Comparisons across that date remain less reliable.
-  \item In the Norilsk copper test (5 hidden quarters), the corrected \SOtwo{} does not improve the heat-only estimate (fused error 17.8\,\% vs 16.4\,\% raw, heat alone 9.5\,\%). Heat stays the default for copper; \SOtwo{} stays an activity check.
-\end{itemize}
+The November 2025 upgrade alone raised the columns by about 19\,\% (90\,\% interval 15--30\,\%), which explains about 40\,\% of the 2026 jump at Norilsk and Sarcheshmeh; after correction Sarcheshmeh stays within about $\pm12\,\%$ of its 2022--2025 mean. Norilsk still rises by 37\,\% in 2026, which is either real or a local effect of snow and low sun at 69$^\circ$N that the average step does not capture. The December 2024 upgrade, after which the background level halves, stays uncorrected, so comparisons across that date remain less reliable.
 
-\subsection{Heat combined with \SOtwo{} at old smelters}\label{sec:fusion}
-\textbf{Heat combined with \SOtwo{} at old smelters.} Where a smelter lets its sulfur escape, the \SOtwo{} emission rate should follow the amount of concentrate smelted and so carry the partial changes that heat cannot size. Only Norilsk has both a clear plume and published figures (Sarcheshmeh and Jinchang have no usable output series). The combined estimate keeps the heat shutdown rule; otherwise it takes last year's figure for the same quarter and scales it by the year-on-year change in \SOtwo{} emissions, damped by a weight $w$ (0.5 fixed in advance):
+\subsection{Heat combined with \SOtwo{} at Norilsk}\label{sec:fusion}
+Where a smelter lets its sulfur escape, its \SOtwo{} should follow the amount of concentrate smelted, and so might size the partial changes that heat cannot. Only Norilsk has both a clear plume and published figures. The combined estimate keeps the heat shutdown rule; otherwise it takes last year's output for the same quarter and scales it by the year-on-year change in \SOtwo, damped by a weight $w$ fixed in advance at 0.5:
 \[
 \widehat{Cu}_P = Cu_{P-1\,\text{yr}}\times\bigl(1 + w\,(r^{\SOtwo}_P-1)\bigr),\qquad r^{\SOtwo}_P=\frac{\text{mean monthly \SOtwo{} rate in }P}{\text{same months one year earlier}}.
 \]
-The year-on-year ratio removes the season (the satellite sees nothing at Norilsk from October to February, polar night) and is computed only from months already processed at the decision date with a significant plume fit ($t\geq4$).
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Result: no gain.} On the 5 quarters where it applies (Q2 and Q3 of 2023--2025), the error is 16.4\,\% against 9.5\,\% for heat alone ($w=0.25$: 11.6\,\%; $w=1$: 28.1\,\%). The direction is right in 2023 (\SOtwo{} down, output down) but wrong in 2024--2025 (\SOtwo{} up by 18--92\,\%, output flat).
-  \item \textbf{Likely causes.} The Norilsk plume mixes the Copper Plant with the Nadezhda nickel smelter 10\,km away, whose sulfur capture programme (``Sulfur Programme'', ramp-up 2023--2025) changes the \SOtwo{} with no link to copper. The TROPOMI processor version also changes each year (Section~\ref{sec:so2}), which biases year-on-year ratios.
-  \item \textbf{Decision:} the combined estimate is coded (\code{production.evaluate\_fusion}) and tested, but heat alone stays the default. \SOtwo{} should be retried at Sarcheshmeh once NICICO monthly figures can be obtained, and with a processor-consistent reprocessing of the \SOtwo{} data.
-\end{itemize}
+Comparing with the same months a year earlier removes the season (the satellite sees nothing at Norilsk during the polar night). On the 5 quarters where it applies, the error is 16.4\,\% against 9.5\,\% for heat alone, and 17.8\,\% with the corrected \SOtwo. The direction is right in 2023 but wrong in 2024--2025, when \SOtwo{} rose by 18--92\,\% while output stayed flat. The Norilsk plume mixes the copper plant with the Nadezhda nickel smelter 10\,km away, whose sulfur capture programme changed its emissions over those years. The method is kept in the code (\code{production.evaluate\_fusion}) but heat alone stays the default.
 
-\subsection{Adding the images, and measuring finer changes}\label{sec:finer}
-\textbf{Question.} VIIRS night heat says well whether a plant runs, and badly whether it runs at 90 or 100\,\%. Do the Sentinel-2/Landsat images (Section~\ref{sec:images}) help, for shutdowns and for finer changes? Legnica (part of KGHM) was added to the image history for this test (1\,100 more images).
+\subsection{Finer changes from the images}\label{sec:finer}\label{sec:intensity}
+VIIRS says well whether a plant runs, but not whether it runs at 90 or 100\,\%. We tested whether the Sentinel-2 and Landsat images could measure finer changes, in three ways, always point-in-time and on the published figures of Section~\ref{sec:production}.
 
-\textbf{Image activity of a period.} Images with hot pixels divided by usable images, pooled over the quarter or half-year (so a cloudy month does not void it), compared with the same share over the 12 months before. At least 3 usable images in the period and 12 in the reference are required; a site hot on fewer than 20\,\% of its images is not visible on images. Everything is point-in-time, as in the main test.
-
-\textbf{Shutdowns: images do not beat VIIRS.} With the shutdown rule applied to images alone, the error on the 100 hidden figures is 9.8\,\%; with the mean of the VIIRS and image ratios, 8.4\,\%; with VIIRS alone, 8.2\,\%. The images see the Hamburg 2024 shutdown (ratio 0.64) but less sharply than VIIRS (0.42), because the shutdown covers only part of the quarter and summer clouds left 10 usable images.
-
-\textbf{Finer changes: images carry information that VIIRS does not.} On the 89 figures where the plant was running and the image ratio exists, it follows the gap between published output and the naive forecast (rank correlation 0.34, $p=0.001$; 0.29--0.39 when any one company is left out; 0.26 within companies). The VIIRS hot-day ratio does not (0.05), VIIRS fire power a little (0.21). Figure~\ref{fig:fine} shows the pattern: a ratio below 0.8 comes with output 4\,\% below normal (median), above 1.2 with output 7\,\% above normal (restarts after a stop and ramp-ups: Hamburg end of 2024, Norilsk mid-2021, Chifeng 2020, China Daye 2025, Kutch 2026).
+\textbf{Share of hot images.} For each period, the share of usable images with hot pixels is divided by the same share over the 12 months before. On the 89 figures where the plant was running, this ratio does follow the gap between published output and the naive forecast (rank correlation 0.34, $p=0.001$), while the VIIRS ratio does not (0.05). Figure~\ref{fig:fine} shows it: a ratio below 0.8 comes with output about 4\,\% below normal, above 1.2 with output about 7\,\% above (mostly restarts and ramp-ups). Used as an adjustment of the estimate (naive $\times\, r_{\text{img}}^{\beta}$, with $\beta$ fitted only on figures already published), it gains a little on large moves (18.3 to 17.5\,\%) and loses on small ones (3.2 to 3.8\,\%), so overall it ties with the shutdown rule (8.3 against 8.2\,\%). An earlier version of this test claimed a larger gain, which disappeared once it was restricted to figures and images available at the decision date (Section~\ref{sec:quality}).
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/fine_image_ratio.png}
-\caption{Running plants: gap between published output and the naive forecast, by image ratio.}
+\caption{Running plants: gap between published output and the naive forecast, grouped by image ratio.}
 \label{fig:fine}
 \end{figure}
 
-\textbf{Fine adjustment (\code{production.pit\_fine\_adjust}).} When the plant runs, the estimate becomes naive $\times\, r_{\text{img}}^{\beta}$ (limited to $\pm30\,\%$), with $\beta$ fitted only on earlier figures (pooled over companies; at least 15). A figure enters the fit only once it has been \emph{published} before the decision date, not merely once its period has ended. $\beta$ stays between 0.16 and 0.44 over time.
+\textbf{Heat intensity.} Instead of asking ``is there a hot pixel?'', each image can give an intensity: the summed infrared excess over its hot pixels, or the hot area. It follows the output gap about as well, but is much noisier, and as an adjustment it raises the error to 8.9\,\%. An image is an instant: its signal depends on whether slag is being tapped at that minute, the hottest pixels saturate, and the background changes with the season. Counting hot images over a quarter averages these effects away; a median of a few intensities does not.
 
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\textwidth}{@{}X r r r@{}}
-\toprule
-\textbf{Estimate (100 hidden figures)} & \textbf{All} & \textbf{Moves $>$10\,\% (33)} & \textbf{Moves $\le$10\,\% (67)}\\
-\midrule
-Naive (last published rate) & 11.3\,\% & 27.7\,\% & 3.2\,\%\\
-Shutdown rule, VIIRS (current default) & 8.2\,\% & 18.3\,\% & 3.2\,\%\\
-Shutdown rule + fine adjustment from images & 8.3\,\% & 17.5\,\% & 3.8\,\%\\
-\bottomrule
-\end{tabularx}
-\caption{Mean absolute error. The difference between the last two rows over all figures is not significant ($+0.1$ point, 90\,\% interval $-0.5$ to $+0.6$). An earlier version of this test reported 8.1\,\% and 15.2\,\%; it trained on figures not yet published at the decision date and used images not yet available (see Section~\ref{sec:quality}).}
-\end{table}
-
-\textbf{What it means.}
-\begin{itemize}[leftmargin=1.2em]
-  \item The images do measure something beyond ``running or stopped'' (the correlation above survives the audit), but turned into an estimate the gain on large moves is small (18.3 to 17.5\,\%; gains at Kutch 31.6 to 21.6\,\% and China Daye 18.1 to 14.1\,\%) and small moves get worse (3.2 to 3.8\,\%, mostly KGHM). Overall the two are even.
-  \item Decision: the shutdown rule stays the default. The fine adjustment stays available but is not used. It should be re-tested once the 14 smelters are placed by hand and more published figures are added.
-\end{itemize}
-
-\subsection{Heat intensity instead of ``hot or not'', and images for surprises}\label{sec:intensity}
-
-\textbf{Why.} The image ratio above only asks, image by image, ``is there a hot pixel?''. A plant at 90\,\% and at 100\,\% both answer yes. We therefore replaced it by an \emph{intensity}: on each clear image, the summed SWIR excess $B12-B11$ over hot pixels (a proxy of the radiated power, 0 on a cold image) or the hot area. Per site, the median over the clear images of the period is divided by the median over the 12 months before (\code{production.intensity\_ratio}; medians because a few images are five times the typical value). Only images available at the decision date are used. Rules and thresholds were written down before the first run (\code{run\_intensity.py}); a year-on-year variant (same months one year earlier, to remove the season) was added after it and is exploratory.
-
-\textbf{Result 1: intensity does not estimate output better.} Intensity follows the output gap about as well as the hot share (rank correlation 0.34 on 74 running cases, hot area 0.25), but it is much noisier: as a fine adjustment it raises the error from 8.2\,\% to 8.9\,\% (hot area 9.0\,\%, year-on-year 8.3\,\%), with $\beta$ fitted at only 0.04--0.20.
-
-\textbf{Result 2: for surprises, images help as a back-up to VIIRS.} A \emph{surprise} is a published figure more than 10\,\% away from the naive forecast (36 of 111 cases, 32\,\%). Each source raises a flag ``down'' or ``up'' when its ratio crosses a threshold fixed in advance (VIIRS 0.6/1.3, images 0.75/1.33).
+\textbf{Surprise flags.} A period gets a flag ``down'' or ``up'' when a source's ratio crosses a threshold fixed in advance (VIIRS 0.6 and 1.3, images 0.75 and 1.33). Table~\ref{tab:surprise} compares the sources at the current positions. VIIRS is never wrong but sees only the clear stops. Using the share of hot images when VIIRS gives no flag catches more surprises with few false alarms, and is the detector used in the results page. Intensity flags are barely better than chance.
 
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\textwidth}{@{}X r r r r@{}}
 \toprule
-\textbf{Flag source (111 cases, 36 surprises)} & \textbf{Flags} & \textbf{Right} & \textbf{False alarms} & \textbf{Days before publication}\\
+\textbf{Flag source} & \textbf{Flags} & \textbf{Right} & \textbf{False alarms} & \textbf{Days before publication}\\
 \midrule
-VIIRS hot days & 6 & 6 & 0 & 41\\
-Images, share of hot images & 12 & 7 & 5 & 44\\
-Images, intensity (SWIR excess) & 59 & 15 & 41 & 57\\
-Images, hot area & 45 & 14 & 27 & 51\\
-VIIRS, else share of hot images & 15 & 10 & 5 & 51\\
+VIIRS hot days & 5 & 5 & 0 & --\\
+VIIRS, else share of hot images & 14 & 9 & 5 & 58\\
+Images, intensity & 58 & 17 & 41 & --\\
 \bottomrule
 \end{tabularx}
-\caption{Surprise detection, point-in-time. ``Right'': surprise in the flagged direction. Days: median gap between the decision date and the publication of the official figure, for right flags.}
+\caption{Surprise detection on the published figures, point-in-time, at the current positions. ``Right'': a surprise (more than 10\,\% away from the naive forecast) in the flagged direction; by chance about one flag in three would be right. Days: median gap between the flag and the publication of the official figure, for right flags.}
 \label{tab:surprise}
 \end{table}
 
-VIIRS is never wrong but sees only the 6 clear stops. Adding the share of hot images when VIIRS is silent catches 10 surprises instead of 6 (Chifeng 2020, Ilo 2022, Southeast 2023, Hamburg 2024 and 2026, Daye 2024 and 2025, Pirdop 2025, Kutch 2026), with 5 false alarms (two at KGHM, two at Southeast, one at Norilsk): two flags out of three are right, against one in three by chance, about 7 weeks before the official figure. The intensity flags are barely better than chance (15 right of 59).
+\subsection{Checking the smelter positions}\label{sec:moved}
+A measure is only as good as the box it is taken in. In November 2026 the 14 sites with low position confidence were checked in three steps, and after each step all images, VIIRS masks and tests were run again.
 
-\textbf{Result 3: no gain against the Chinese statistics.} Month by month, the capacity-weighted image ratios of the 12 Chinese smelters visible on images do not follow the NBS deviation (hot share 0.14, intensity 0.05; VIIRS running share 0.45), and add nothing beyond VIIRS (partial correlation 0.02 and $-0.06$). A month has too few clear images per site.
+\textbf{Step 1: placed by hand (27 November).} The team placed by hand the smelters whose position came from a guess rather than from heat. Seven moved: Kutch 17.5\,km, Kamoa 14.0\,km, Toyo 6.2\,km, Dahej 3.5\,km, Jinguan 1.8\,km, Chifeng Yunjin 0.8\,km and Southeast 0.4\,km. The most important correction was Kutch: the old box was hot from 2018 to mid-2024, before the copper plant existed, so it was watching another installation, and the Kutch ``stops'' and ``restarts'' of the earlier runs were wrong.
 
-\textbf{Why intensity fails.} (1) An image is an instant: the SWIR signal at 10:30 depends on whether slag or matte is being tapped at that minute, not on the daily throughput. (2) The hottest pixels saturate, so the excess is capped exactly when the furnace works hardest. (3) Sun height and snow change the SWIR background over the year. (4) Only 3--15 clear images per site and month. Counting hot images over a whole quarter averages (1)--(3) away; a median of a few intensities does not.
+\textbf{Step 2: search for persistent hot pixels (29 November, \code{scripts/geoloc\_s2\_probe.py}).} For the 14 sites we searched the 30 clearest Sentinel-2 scenes of 2024--2026 in a 10\,km box (20\,km where nothing was found) for clusters of pixels hot on at least 3 scenes. On two control sites the method finds the known plants (Glogow and Guixi within about 0.1\,km). Six positions were confirmed (Dongying, Heding, Jinlong, Daye, Jinguan, Chifeng Jintong), two hand placements were reverted to the earlier point, which sits on the hot cluster (Chifeng Yunjin, Southeast), and Kutch was kept because it matches the project centre of its environmental clearance.
 
-\textbf{Decision.} Default estimate unchanged (VIIRS shutdown rule). For surprises the recommended detector is ``VIIRS, else share of hot images''; the intensity is kept in the code (\code{intensity\_ratio}, \code{surprise\_flags}) but not used. To be re-tested after the 14 smelters are placed by hand.
-
-\subsection{Smelters moved by hand, and the second position search}\label{sec:moved}
-
-\textbf{What changed.} The team placed by hand the smelters whose position came from a prior rather than from heat. Seven moved: Kutch 17.5\,km, Kamoa 14.0\,km, Toyo 6.2\,km, Dahej 3.5\,km, Jinguan 1.8\,km, Chifeng Yunjin 0.8\,km and Southeast 0.4\,km. Eight others kept their position (Dongying, Heding, Jinlong, Gresik, Daye, Chifeng Jintong, Onahama, Manyar). For the seven, all 6\,057 Sentinel-2/Landsat images, the VIIRS day masks of both satellites (from the archive on the team PC; Kutch and Kamoa fell outside the downloaded boxes and were fetched again with a 0.2$^\circ$ box) and the ERA5 cloud series were redone, then every test was run again. The \SOtwo{} fits were not redone (Kutch is mixed with coal plants; Kamoa shows no \SOtwo).
-
-\textbf{What the satellites see at the new positions.}
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Kutch:} cold on images (0--4\,\% of images hot, also in 2024--2026 while the plant runs) and almost no VIIRS detection within 1.5\,km (6 days in 9 years; 6 days a year within 5\,km since 2025). The hot cluster in the old box (hot 2018--mid-2024, before the copper plant existed) was another installation, so the old Kutch ``stops'' and ``restarts'' were wrong. The plant is either dim or about 2\,km from the new point.
-  \item \textbf{Kamoa:} 15--22\,\% of images hot, but VIIRS sees only seasonal bush fires (June--August), with no rise after the start-up of December 2025. A test figure whose heat reference starts before the start-up is now excluded, as in the estimate (\code{production.START\_DATES}).
-  \item \textbf{Toyo, Dahej:} still cold (Toyo: no VIIRS detection within 3\,km).
-  \item \textbf{Jinguan, Chifeng Yunjin, Southeast:} hot as before; Jinguan now shows one stop and restart.
-\end{itemize}
+\textbf{Step 3: visual check of the last five (29 November).} Kamoa, Dahej, Gresik, Manyar and Onahama show no persistent heat even in a 20\,km box, so they were checked by eye on 10\,m Sentinel-2 true-colour images. At Kamoa, Dahej and Manyar the point sits on the plant. Gresik moved 0.8\,km, from the town to the coastal plant north of Petrokimia, with its jetties, a dark stockpile and a smoke plume. Onahama moved 1.9\,km, from harbour water to the warmest land spot in a median of 8 clear Landsat surface-temperature scenes ($+5.7$\,K), an industrial block with stockpile yards on the quay. Toyo's position was kept after the same kind of check. Images and scripts are in \url{data/geoloc_2026-11-29/}.
 
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\textwidth}{@{}X r r@{}}
 \toprule
-\textbf{Result} & \textbf{Before the move} & \textbf{After}\\
+\textbf{Result} & \textbf{Before the checks} & \textbf{After}\\
 \midrule
-Copper estimate, hidden figures (VIIRS shutdown rule vs naive) & 8.2 vs 11.3\,\% (100) & 8.0 vs 11.1\,\% (99)\\
-Shutdown rule, images only / VIIRS + images & 9.8 / 8.4\,\% & 10.0 / 8.6\,\%\\
-Image fine adjustment, all / moves $>$10\,\% & 8.3 / 17.5\,\% & 8.2 / 17.4\,\% (rule 8.0 / 17.9)\\
-Surprise flags, VIIRS (right / false) & 6 / 0 & 5 / 0\\
-Surprise flags, VIIRS else hot images (right / false, days early) & 10 / 5, 51 & 9 / 5, 58\\
-Surprise flags, image intensity (right / false) & 15 / 41 & 17 / 41\\
+Position confidence (high / medium / low) & 10 / 5 / 14 & 10 / 19 / 0\\
+Copper estimate vs naive, hidden figures & 8.2 vs 11.3\,\% (100) & 8.0 vs 11.1\,\% (99)\\
+Surprise flags, VIIRS else hot images (right / false) & 10 / 5 & 9 / 5\\
 Dated stops / restarts 2019--2026 & 57 / 59 & 55 / 57\\
-China running share vs NBS & $\rho=0.45$ & $\rho=0.43$\\
-Images vs VIIRS, monthly agreement & 0.71 & 0.74\\
+China running share vs NBS & 0.45 & 0.43\\
+Images vs VIIRS, monthly agreement & 0.71 & 0.73\\
 \bottomrule
 \end{tabularx}
-\caption{Main results before and after the new positions. The earlier sections give the numbers before the move; the conclusions do not change.}
+\caption{Main results before and after the position checks. The conclusions do not change; the small differences come mostly from Kutch.}
 \end{table}
 
-The Kutch ``hit'' among the surprise flags (Q3 2026) disappears: it came from the wrong installation. The conclusions stand: VIIRS for shutdowns, images as a back-up for surprises (9 right out of 14 flags, about 8 weeks before the official figure), no gain from intensity.
-
-\textbf{Second search, 29 November 2026 (\code{scripts/geoloc\_s2\_probe.py}).} For the 14 low-confidence smelters we looked for the furnace hall directly: the 30 clearest Sentinel-2 scenes of July 2024--November 2026 over a 10\,km box (20\,km for the five not found), the strict hot-pixel rule, and clusters of pixels hot on at least 3 scenes. On the two controls the method finds the known plants (Glogow 0.1\,km, Guixi 0.1--1.1\,km). Results:
-\begin{itemize}[leftmargin=1.2em]
-  \item \textbf{Confirmed (hot cluster within 0.15\,km), now medium confidence:} Dongying, Heding, Jinlong, Daye, Jinguan, Chifeng Jintong.
-  \item \textbf{Reverted:} Chifeng Yunjin (main cluster, hot on 77\,\% of scenes, 40\,m from the earlier position and 0.9\,km from the 27 November one) and Southeast (cluster 50\,m from the earlier position, 0.4\,km from the new one). Both now medium; their data are those of the earlier position.
-  \item \textbf{Kutch:} the position agrees with the environmental-clearance project centre (22.8155, 69.5756; 0.8\,km) and a published acid-plant location (0.4\,km), so it is kept (medium); the plant itself emits no detectable heat.
-  \item \textbf{Not found by heat:} Kamoa, Dahej, Gresik, Manyar, Onahama: no persistent hot pixel even in a 20\,km box; addresses are known only at estate level (Dahej GIDC Lakhigam; Jl.\ Raya Roomo, Gresik; Onahama aza Nagisa 1-1). Toyo: the position is kept (medium) after a visual check (ship pier and dark concentrate stockpiles); the one pixel hot on 38--40\,\% of scenes 3.4\,km north-east lies in a tank farm (likely a flare). Enclosed modern furnaces with indoor slag handling are the likely reason why these plants show no heat.
-\end{itemize}
-\textbf{Visual check of the last five, 29 November 2026.} Each of the five sites not found by heat was then checked one by one on 10\,m Sentinel-2 true-colour images. Kamoa, Dahej and Manyar: the point sits on the plant, so they are raised to medium. Gresik moved 0.8\,km to $-7.14316$, $112.64626$: the old point was in Gresik town, the new one is the coastal plant north of Petrokimia, with its own jetties, a dark stockpile and a smoke plume. Onahama moved 1.9\,km to $36.9396$, $140.8797$: the old point was in harbour water, the new one is the warmest land spot in a median of 8 clear Landsat surface-temperature scenes ($+5.7$\,K), an industrial block with stockpile yards on the quay; the address was not geocoded, so Onahama's medium rests on image evidence only. No site is low any more: 10 high, 19 medium. Images and scripts are in the project folder \url{data/geoloc_2026-11-29/}.
-
-The images, the VIIRS masks (fetched again for the moved boxes) and every test were run again after both steps; the results are unchanged (estimate 8.0 vs 11.1\,\% on 99 figures, surprise flags 9 right of 14, 55 stops and 57 restarts, China correlation 0.43, images vs VIIRS monthly agreement 0.73).
+Five sites remain without heat at a checked position. Enclosed modern furnaces with slag handled indoors are the likely reason: for these plants the operator documents, not the satellites, confirm activity (Section~\ref{sec:registry}).
 
 \subsection{The results page in detail}\label{app:sitemap}
 \textbf{Results map.} A second page, \code{orbitcu sitemap --data <data folder>}, gathers all the results of this report in one place, without downloading or recomputing anything: it reads the result files, so it is rebuilt in a few seconds after any recomputation. After feedback from the team (too much information on one screen, unclear which smelter was selected) it is organised in seven tabs, and every view has a shareable link (the tab, smelter, week, comparison and market selection are kept in the address). \emph{Overview}: a week slider (March 2019, the first week with a seasonal reference, to October 2026) colours each smelter by its weekly status (green running, red stopped, grey unknown; Section~\ref{sec:index}); headline tiles give the sites and capacity in each state and the stops seen in the last eight weeks; filters by name, country, operator, status and position confidence act on the map and the list; a stacked-area chart gives the registry capacity running, stopped and unknown each week, and the China index and the NBS statistic are shown as z-scores on one axis (correlation 0.43). \emph{Site}: a visual identity card (tiles, gauges and small charts; the source quotes are folded under ``Sources and notes'') with a recent Sentinel-2 thumbnail (true colour, or short-wave infrared B12/B11/B8A where furnaces show as hot spots), country, operator, capacity and share of the registry, operator evidence with its source and date, the listed companies linked to the smelter with their latest share price, the position method and confidence (and, for the seven sites moved on 27 November 2026, the previous position and distance), satellite coverage, last event and published metric; sub-tabs give the weekly activity ratio with dated stops, the quarterly output estimate against published figures with the surprise alerts (9 right out of 14, median 58 days before publication), the monthly share of hot images, and the smelter's alerts. Where a company publishes nothing for the smelter, the output tab says so and shows the capacity-based estimate and yearly totals; where the published figure is not copper (Aurubis reports concentrate), it warns that only changes can be compared. \emph{Production}: estimated output of the 29 smelters per quarter stacked by country, and a country-by-year table. \emph{Alerts}: one feed of stops, restarts, fast VIIRS stop alerts and output alerts, filterable by type, period and smelter. \emph{Nowcast}: the monthly China refined copper nowcast of Section~\ref{sec:nowcast} against the NBS figure with its 80\,\% range and the no-satellite benchmark, the monthly gain over that benchmark, the accuracy table, the method in four steps, and real-time supply gauges (registry capacity running, China running share, current-quarter output estimate). \emph{Markets}: centred on the candidate trading strategies only (today the frozen Americas-to-Japanese-cable-makers rule; rejected strategies are not shown), each with its backtest (value of 100 invested, positions, Sharpe, return, worst fall, Sharpe by period), its economic logic, its exact rules, its checks against luck and a verdict, followed by the table of the seven searches and what survived; the market data (LME and COMEX copper, LME stocks, cash minus 3-month spread, Cu/Al/Zn, shares of 17 operators and 7 fabricators, \code{data/trading/operator\_shares\_monthly.csv}) moved to a folded \emph{Market context} panel. \emph{Compare}: up to four smelters as one status strip each (running, stopped, unknown week by week), one activity chart each on the same scale, and side-by-side bars (capacity, share of weeks running, status coverage, hot images, stops, published figures). The page keeps the black-and-white frames of the earlier redesign but uses colour for data (validated palette, light and dark modes). It is one self-contained HTML file (map, fonts, thumbnails, d3 and data embedded, about 3.8~MB), \code{figures/carte\_statut\_fonderies.html} in the project folder. Thumbnails are made by \code{scripts/build\_site\_thumbnails.py} (latest clear Sentinel-2 scene from the Planetary Computer, 4.4~km wide, preferring one with a hot spot in the last year).
