@@ -17,6 +17,7 @@
 | Pinned dependencies from `docker/requirements.lock` | API keys, `.env`, `rclone.conf`, kubeconfig |
 | `src/orbitcu` (editable install), `pyproject.toml`, `README.md` | `tests/`, `docs/`, `scripts/`, `data/trading/`, `.git` |
 | `data/registry/` (registry CSVs and site thumbnails, 1.7 MB) and `data/reference/` | pytest and other dev tools |
+| `infra/storage/` (storage adapter: `check_files.py` runs with the image's pyarrow; `storage_sync.sh` is copied out for the rclone container), without its test script | `infra/kubernetes/` |
 
 The image runs as the non-root user `orbitcu` (UID/GID 10001), starts in
 `/work`, and uses `tini` as PID 1 in front of `orbitcu`. Any argument you

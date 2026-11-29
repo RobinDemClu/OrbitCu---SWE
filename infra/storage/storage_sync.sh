@@ -1,0 +1,116 @@
+#!/bin/sh
+# OrbitCu durable storage adapter (docs/STORAGE.md). POSIX sh + rclone.
+#
+#   storage_sync.sh upload     copy new/changed local files to durable storage
+#   storage_sync.sh restore    copy files missing locally back from durable storage
+#   storage_sync.sh verify     check that every local file is in durable storage, identical
+#   storage_sync.sh size       object count and size of the current copy and of old versions
+#   storage_sync.sh versions   list the version folders (one per upload that replaced files)
+#
+# Never deletes anything: there is deliberately no "sync" command. A file that
+# an upload would replace is first moved to <dataset>/versions/<UTC time>/.
+#
+# Settings (environment variables):
+#   RCLONE_REMOTE  required  rclone remote and container/bucket, e.g. orbitcu-blob:orbitcu
+#   DATASET        work      name of the data set in the container (work, project-data, ...)
+#   LOCAL_DIR      /work     local folder of that data set
+#   EXCLUDE_FILE   $LOCAL_DIR/logs/storage/exclude.txt  damaged files (check_files.py); optional
+#   DRY_RUN        0         1 = show what would be copied, change nothing
+#   KEEP_VERSIONS  1         1 = move replaced files to versions/ (needs delete permission);
+#                            0 = overwrite in place, for a credential WITHOUT delete permission:
+#                                then only the storage's own versioning keeps old copies
+#   RCLONE_CONFIG            path of rclone.conf (read by rclone itself)
+#
+# Remote layout:
+#   <RCLONE_REMOTE>/<DATASET>/current/...                 mirror of LOCAL_DIR (never pruned)
+#   <RCLONE_REMOTE>/<DATASET>/versions/<UTC time>/...     files replaced by that upload
+#   <RCLONE_REMOTE>/<DATASET>/history/upload-<UTC time>.json  counts before/after each upload
+set -eu
+
+cmd="${1:-}"
+DATASET="${DATASET:-work}"
+LOCAL_DIR="${LOCAL_DIR:-/work}"
+EXCLUDE_FILE="${EXCLUDE_FILE:-$LOCAL_DIR/logs/storage/exclude.txt}"
+DRY_RUN="${DRY_RUN:-0}"
+KEEP_VERSIONS="${KEEP_VERSIONS:-1}"
+
+die() { echo "storage_sync: ERROR: $*" >&2; exit "${2:-1}"; }
+log() { echo "storage_sync: $*"; }
+
+[ -n "${RCLONE_REMOTE:-}" ] || die "RCLONE_REMOTE is not set (example: orbitcu-blob:orbitcu)" 2
+case "$RCLONE_REMOTE" in *:*) ;; *) die "RCLONE_REMOTE must look like <remote>:<container>, got '$RCLONE_REMOTE'" 2 ;; esac
+case "$DATASET" in ""|*/*|*..*) die "DATASET must be a simple name, got '$DATASET'" 2 ;; esac
+command -v rclone > /dev/null 2>&1 || die "rclone is not installed" 2
+
+REMOTE_BASE="${RCLONE_REMOTE%/}/$DATASET"
+CURRENT="$REMOTE_BASE/current"
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+
+dry=""
+[ "$DRY_RUN" = "1" ] && dry="--dry-run"
+
+# rclone filter options shared by upload and verify
+set -- --exclude "*.tmp" --exclude "*.part"
+if [ -s "$EXCLUDE_FILE" ]; then
+  set -- "$@" --exclude-from "$EXCLUDE_FILE"
+  log "skipping $(wc -l < "$EXCLUDE_FILE" | tr -d ' ') damaged file(s) listed in $EXCLUDE_FILE"
+fi
+
+count_of() {  # number of objects under a remote path (0 when it does not exist yet)
+  out="$(rclone size --json "$1" 2> /dev/null || echo '{"count":0}')"
+  echo "$out" | sed -n 's/.*"count":[ ]*\([0-9][0-9]*\).*/\1/p'
+}
+
+case "$cmd" in
+  upload)
+    [ -d "$LOCAL_DIR" ] || die "local folder $LOCAL_DIR does not exist"
+    if [ -z "$(ls -A "$LOCAL_DIR" 2> /dev/null)" ]; then
+      log "WARNING: $LOCAL_DIR is empty, nothing to upload (durable storage is left unchanged)"
+    fi
+    before="$(count_of "$CURRENT")"
+    if [ "$KEEP_VERSIONS" = "0" ]; then
+      log "upload $LOCAL_DIR -> $CURRENT (KEEP_VERSIONS=0: replaced files are overwritten;" \
+          "old copies exist only if the storage account has blob versioning enabled)"
+      rclone copy "$LOCAL_DIR" "$CURRENT" $dry --checksum --stats-one-line --stats 60s -v "$@"
+    else
+      log "upload $LOCAL_DIR -> $CURRENT (replaced files kept in $REMOTE_BASE/versions/$TS)"
+      rclone copy "$LOCAL_DIR" "$CURRENT" $dry \
+        --checksum --backup-dir "$REMOTE_BASE/versions/$TS" \
+        --stats-one-line --stats 60s -v "$@"
+    fi
+    after="$(count_of "$CURRENT")"
+    log "objects in current copy: before $before, after $after"
+    if [ "$DRY_RUN" != "1" ]; then
+      [ "${after:-0}" -ge "${before:-0}" ] || die "object count went DOWN ($before -> $after): investigate before any further upload" 4
+      printf '{"utc":"%s","dataset":"%s","objects_before":%s,"objects_after":%s}\n' \
+        "$TS" "$DATASET" "${before:-0}" "${after:-0}" | rclone rcat "$REMOTE_BASE/history/upload-$TS.json"
+    fi
+    ;;
+
+  restore)
+    mkdir -p "$LOCAL_DIR"
+    log "restore $CURRENT -> $LOCAL_DIR (only files missing locally; local files are never overwritten)"
+    rclone copy "$CURRENT" "$LOCAL_DIR" $dry --ignore-existing --stats-one-line --stats 60s -v
+    ;;
+
+  verify)
+    log "verify every local file of $LOCAL_DIR is in $CURRENT with the same checksum"
+    rclone check "$LOCAL_DIR" "$CURRENT" --one-way --checksum "$@"
+    log "OK: durable storage holds every local file"
+    ;;
+
+  size)
+    echo "current:  $(rclone size "$CURRENT" 2> /dev/null | tr '\n' ' ')"
+    echo "versions: $(rclone size "$REMOTE_BASE/versions" 2> /dev/null | tr '\n' ' ')"
+    ;;
+
+  versions)
+    rclone lsf --dirs-only "$REMOTE_BASE/versions" 2> /dev/null || true
+    ;;
+
+  *)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    [ -z "$cmd" ] && exit 2
+    die "unknown command '$cmd'" 2
+    ;;
+esac

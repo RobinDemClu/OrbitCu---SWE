@@ -40,4 +40,7 @@ docs/
 scripts/
 tests/
 data/trading/
-infra/
+# infra/storage/ IS copied (check_files.py runs with the image's pyarrow);
+# the Kubernetes manifests are not needed inside the image.
+infra/kubernetes/
+infra/storage/test_*.sh

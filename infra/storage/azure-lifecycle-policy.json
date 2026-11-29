@@ -1,0 +1,36 @@
+{
+  "rules": [
+    {
+      "enabled": true,
+      "name": "orbitcu-old-versions-to-cool",
+      "type": "Lifecycle",
+      "definition": {
+        "filters": {
+          "blobTypes": ["blockBlob"],
+          "prefixMatch": ["orbitcu/work/versions/", "orbitcu/project-data/versions/"]
+        },
+        "actions": {
+          "baseBlob": {
+            "tierToCool": { "daysAfterModificationGreaterThan": 30 }
+          }
+        }
+      }
+    },
+    {
+      "enabled": true,
+      "name": "orbitcu-untouched-raw-to-cool",
+      "type": "Lifecycle",
+      "definition": {
+        "filters": {
+          "blobTypes": ["blockBlob"],
+          "prefixMatch": ["orbitcu/work/current/cache/", "orbitcu/work/current/output/s5p_batch/"]
+        },
+        "actions": {
+          "baseBlob": {
+            "tierToCool": { "daysAfterModificationGreaterThan": 180 }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -66,7 +66,7 @@ All commands and options are described in the report, section "Using the code".
 | Image publishing (**implemented**) | [`docker-publish.yml`](.github/workflows/docker-publish.yml): push to `main` or tag `vX.Y.Z` → CI → GHCR, built-in `GITHUB_TOKEN` | [`docs/CI_CD.md`](docs/CI_CD.md) |
 | Container image | `ghcr.io/robindemclu/orbitcu:<commit-sha>` (immutable), `:X.Y.Z` for releases, `:main`; no `latest` (none published yet) | [`docs/CI_CD.md`](docs/CI_CD.md#image-naming-convention) |
 | Kubernetes and daily schedule | CronJob `orbitcu-daily` 06:30 UTC (`concurrencyPolicy: Forbid`), upload 12:00 UTC, manual backfill Job | [`docs/KUBERNETES.md`](docs/KUBERNETES.md) |
-| Storage | Durable Azure Blob copy (copy-only, soft delete, versioning) and a PVC working copy | [`docs/STORAGE.md`](docs/STORAGE.md) |
+| Storage (**adapter implemented**, account not created) | [`infra/storage/`](infra/storage/): pre-upload check + inventory, copy-only upload with kept versions, restore, verify; Azure Blob (or S3 / local disk); tested against the Azure Blob emulator in CI | [`docs/STORAGE.md`](docs/STORAGE.md) |
 | Secrets | Kubernetes Secrets from git-ignored local files; no keys in CI or images | [`docs/SECURITY.md`](docs/SECURITY.md) |
 | Local set-up | Python, Docker, Kind | [`docs/ENVIRONMENT_SETUP.md`](docs/ENVIRONMENT_SETUP.md) |
 | Operations | Daily script, runbooks, validation plan, troubleshooting | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |

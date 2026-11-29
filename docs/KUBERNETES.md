@@ -83,7 +83,11 @@ data:
   ORBITCU_FIRMS_WORKERS: "4"
   ORBITCU_IMAGE_SCORES_WORKERS: "8"
   ORBITCU_RUN_IMAGE_SCORES: "weekly"   # daily | weekly | never
+  # storage adapter (infra/storage/storage_sync.sh, docs/STORAGE.md)
   RCLONE_REMOTE: "orbitcu-blob:orbitcu"
+  DATASET: "work"
+  LOCAL_DIR: /work
+  KEEP_VERSIONS: "0"       # "0" with a no-delete SAS + Azure blob versioning; "1" otherwise
 ```
 
 These variables are read **only by `infra/scripts/daily.sh`**, which turns
@@ -146,18 +150,32 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           initContainers:
+            - name: tools
+              # copies the storage adapter from the OrbitCu image for the rclone container
+              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
+              command: ["cp", "/app/infra/storage/storage_sync.sh", "/tools/"]
+              volumeMounts:
+                - {name: tools, mountPath: /tools}
+              resources:
+                requests: {cpu: 50m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 64Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
             - name: restore
-              image: rclone/rclone:1.68.2
-              # copy only files missing on the PVC; never deletes anything
-              args: ["copy", "--ignore-existing", "--config", "/config/rclone.conf",
-                     "$(RCLONE_REMOTE)", "/work", "--log-level", "INFO"]
+              image: rclone/rclone:1.76.0
+              # copies only files missing on the PVC (no-op when it is intact); never deletes
+              command: ["sh", "/tools/storage_sync.sh", "restore"]
               envFrom:
                 - configMapRef: {name: orbitcu-config}
               env:
                 - {name: HOME, value: /tmp}
+                - {name: RCLONE_CONFIG, value: /config/rclone.conf}
               volumeMounts:
                 - {name: work, mountPath: /work}
                 - {name: tmp, mountPath: /tmp}
+                - {name: tools, mountPath: /tools, readOnly: true}
                 - {name: rclone-config, mountPath: /config, readOnly: true}
               resources:
                 requests: {cpu: 100m, memory: 128Mi}
@@ -191,6 +209,8 @@ spec:
               persistentVolumeClaim: {claimName: orbitcu-work}
             - name: tmp
               emptyDir: {sizeLimit: 2Gi}
+            - name: tools
+              emptyDir: {sizeLimit: 1Mi}
             - name: rclone-config
               secret: {secretName: orbitcu-storage}
 ```
@@ -236,19 +256,38 @@ spec:
             fsGroup: 10001
             seccompProfile:
               type: RuntimeDefault
+          initContainers:
+            - name: check
+              # damaged files -> exclude list (never uploaded over good copies); inventory CSV
+              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
+              command: ["sh", "-c", "cp /app/infra/storage/storage_sync.sh /tools/ && python /app/infra/storage/check_files.py /work --exclude-out /work/logs/storage/exclude.txt --inventory-out /work/logs/storage/inventory.csv"]
+              env:
+                - {name: HOME, value: /tmp}
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+                - {name: tools, mountPath: /tools}
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {cpu: "1", memory: 1Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
           containers:
             - name: upload
-              image: rclone/rclone:1.68.2
-              # "copy" never deletes on the destination; *.tmp = unfinished writes
-              args: ["copy", "--config", "/config/rclone.conf", "/work", "$(RCLONE_REMOTE)",
-                     "--exclude", "*.tmp", "--log-level", "INFO", "--stats-one-line"]
+              image: rclone/rclone:1.76.0
+              # copy only: never deletes; replaced files kept under work/versions/<time>/
+              command: ["sh", "/tools/storage_sync.sh", "upload"]
               envFrom:
                 - configMapRef: {name: orbitcu-config}
               env:
                 - {name: HOME, value: /tmp}
+                - {name: RCLONE_CONFIG, value: /config/rclone.conf}
               volumeMounts:
                 - {name: work, mountPath: /work, readOnly: true}
                 - {name: tmp, mountPath: /tmp}
+                - {name: tools, mountPath: /tools, readOnly: true}
                 - {name: rclone-config, mountPath: /config, readOnly: true}
               resources:
                 requests: {cpu: 100m, memory: 128Mi}
@@ -262,6 +301,8 @@ spec:
               persistentVolumeClaim: {claimName: orbitcu-work}
             - name: tmp
               emptyDir: {sizeLimit: 1Gi}
+            - name: tools
+              emptyDir: {sizeLimit: 1Mi}
             - name: rclone-config
               secret: {secretName: orbitcu-storage}
 ```

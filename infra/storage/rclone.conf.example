@@ -1,0 +1,39 @@
+# rclone configuration template for OrbitCu durable storage (docs/STORAGE.md).
+# Copy to rclone.conf (git-ignored), keep ONE remote named "orbitcu-blob" and
+# fill in your values. Never commit rclone.conf.
+#
+# Then: export RCLONE_CONFIG=$PWD/rclone.conf RCLONE_REMOTE=orbitcu-blob:orbitcu
+
+# --- Option A (recommended): Azure Blob Storage, SAS limited to one container ---
+# SAS permissions: read, add, create, write, list (NO delete), HTTPS only, with an expiry date.
+# With a no-delete SAS, run uploads with KEEP_VERSIONS=0 and enable blob versioning on the
+# account: moving old versions to versions/ needs delete permission (tested, docs/STORAGE.md 9).
+[orbitcu-blob]
+type = azureblob
+sas_url = https://<storage-account>.blob.core.windows.net/orbitcu?<sas-token>
+
+# --- Option B: Azure Blob Storage with an account key (full access: avoid if you can) ---
+# [orbitcu-blob]
+# type = azureblob
+# account = <storage-account>
+# key = <account-key>
+
+# --- Option C: any S3-compatible service (Cloudflare R2, Backblaze B2, MinIO, ...) ---
+# RCLONE_REMOTE=orbitcu-blob:<bucket>
+# [orbitcu-blob]
+# type = s3
+# provider = Cloudflare
+# access_key_id = <key-id>
+# secret_access_key = <secret>
+# endpoint = https://<account-id>.r2.cloudflarestorage.com
+
+# --- Option D: a local folder or external drive (second copy, or tests) ---
+# RCLONE_REMOTE=orbitcu-blob:/media/<you>/orbitcu-backup
+# [orbitcu-blob]
+# type = local
+
+# --- Option E: Azurite, the free local Azure Storage emulator (tests only) ---
+# docker run -d -p 127.0.0.1:10000:10000 mcr.microsoft.com/azure-storage/azurite:3.38.0 azurite-blob --blobHost 0.0.0.0
+# [orbitcu-blob]
+# type = azureblob
+# use_emulator = true
