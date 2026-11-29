@@ -3,8 +3,10 @@
 > **Status: implemented (Phase 3).** The image is defined by
 > [`Dockerfile`](../Dockerfile), [`.dockerignore`](../.dockerignore) and
 > [`docker/requirements.lock`](../docker/requirements.lock). It was built and
-> tested on 29 November 2026 (§6). The image is **not published yet**:
-> publishing to GHCR is Phase 5 ([CI_CD.md](CI_CD.md)). Kubernetes usage is
+> tested on 29 November 2026 (§6). Publishing to GHCR is automated by
+> `docker-publish.yml` (Phase 5, [CI_CD.md](CI_CD.md) §4), but **no image is
+> published yet**: the first is pushed when the workflow reaches `main`. Until
+> then, build locally. Kubernetes usage is
 > Phase 7 ([KUBERNETES.md](KUBERNETES.md)).
 
 ## 1. What is in the image
@@ -37,7 +39,7 @@ docker run IMAGE statusmap --months 3     ≡     orbitcu statusmap --months 3
 | `WORKDIR /work` | The CLI writes relative paths (`output/`, `cache/`). Mounting a volume on `/work` keeps every default path persistent, with no code change. |
 | Non-root UID 10001, `HOME=/home/orbitcu` | Least privilege; matches `runAsUser: 10001` in the planned Kubernetes manifests. |
 | No `ARG` or `ENV` for keys | Keys are given only at run time (`--env-file`). Build arguments and `ENV` lines are stored in the image history. |
-| OCI labels (`org.opencontainers.image.source`, ...) | GHCR links the package to the repository (Phase 5). |
+| OCI labels (`org.opencontainers.image.source`, ...) | GHCR links the package to the repository, so it inherits the repository's access settings. `docker-publish.yml` adds version, revision and creation labels. |
 
 ## 3. Build
 

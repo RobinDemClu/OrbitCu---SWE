@@ -75,7 +75,8 @@ keeps it:
 Two workflows, described in [CI_CD.md](CI_CD.md): `ci.yml` (**implemented**,
 Phase 4: tests on Python 3.10/3.12/3.14, plus a Docker build and smoke tests;
 manifest validation will be added in Phase 7) and `docker-publish.yml`
-(planned, Phase 5: GHCR publish with the built-in `GITHUB_TOKEN`). Free for public repositories.
+(**implemented**, Phase 5: GHCR publish with the built-in `GITHUB_TOKEN`, from
+`main` and release tags, after the CI passes; no image is published yet). Free for public repositories.
 Private repositories get the GitHub Free minutes quota.
 
 ### 3.3 Container image (planned)
