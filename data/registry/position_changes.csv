@@ -8,3 +8,5 @@ CN-CHIFENG-YJ,2026-11-27,42.2668,119.1422,42.2737,119.1465,new position placed b
 CN-SOUTHEAST,2026-11-27,26.73384,119.63571,26.73358,119.6319,new position placed by the team (registry commit of 2026-11-27)
 CN-CHIFENG-YJ,2026-11-29,42.2737,119.1465,42.2668,119.1422,reverted: Sentinel-2 persistent hot cluster (77% of clear scenes 2024-2026) 40 m from this position
 CN-SOUTHEAST,2026-11-29,26.73358,119.6319,26.7338,119.6357,reverted: Sentinel-2 persistent hot cluster (27% of clear scenes 2024-2026) 50 m from this position
+ID-GRESIK,2026-11-29,-7.15,112.651,-7.14316,112.64626,"old point in Gresik town; moved to coastal plant with jetties, stockpile and smoke plume (Sentinel-2 10 m)"
+JP-ONAHAMA,2026-11-29,36.94,140.9,36.9396,140.8797,"old point in harbour water; moved to warmest land spot of Landsat LST median, industrial block with quay stockpiles"
