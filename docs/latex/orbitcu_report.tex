@@ -243,75 +243,78 @@ Figure~\ref{fig:pipeline} shows the whole chain. Each step reads the result of t
 \end{notebox}
 
 \subsection{Software architecture}
-Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, that pass data to each other through three storage areas: \textbf{raw}, \textbf{processed} and \textbf{final}. Each job reads the smelter list, does one thing, writes its result and can be rerun alone. Figure~\ref{fig:archi} shows every job with the Python module that implements it.
+Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, that pass data to each other through three storage areas: \textbf{raw}, \textbf{processed} and \textbf{final}. Each job reads the smelter list, does one thing, writes its result and can be rerun alone. Figure~\ref{fig:archi} shows every job with the Python module or script that implements it, and where each one stood on 29 November 2026.
 
 \begin{figure}[H]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  j/.style={draw,rounded corners=2.5pt,minimum width=30mm,minimum height=11mm,align=center,font=\sffamily\small,line width=0.8pt},
+  j/.style={draw,rounded corners=2.5pt,minimum width=33mm,minimum height=15mm,text width=31mm,align=center,font=\sffamily\small,line width=0.8pt,inner sep=2pt},
   d/.style={j,fill=donebg,draw=done},
   w/.style={j,fill=wipbg,draw=wip},
   t/.style={j,fill=todobg,draw=todo},
-  src/.style={j,fill=white,draw=muted,minimum width=27mm},
-  st/.style={draw=copper,fill=copper!8,line width=1pt,rounded corners=2.5pt,minimum width=24mm,minimum height=86mm,align=center,font=\sffamily\small},
-  m/.style={font=\ttfamily\scriptsize,color=muted},
+  src/.style={j,fill=white,draw=muted,minimum width=28mm,text width=26mm},
+  st/.style={draw=copper,fill=copper!8,line width=1pt,rounded corners=2.5pt,minimum width=24mm,text width=22mm,minimum height=104mm,align=center,font=\sffamily\small},
+  res/.style={font=\sffamily\scriptsize\bfseries,color=done},
   arr/.style={-{Stealth[length=2.2mm]},line width=0.7pt,color=muted},
   hd/.style={font=\sffamily\small\bfseries,color=copper}]
 % column headers
-\node[hd] at (0,5.0) {SOURCES};
-\node[hd] at (3.9,5.0) {DOWNLOAD};
-\node[hd] at (10.6,5.0) {MEASURE};
-\node[hd] at (17.3,5.0) {COMBINE \& TEST};
-\node[hd] at (23.8,5.0) {USE};
-% sources (grouped by what they measure)
-\node[src] (s1) at (0,3.6)  {\textbf{Images}\\{\scriptsize Sentinel-2, Landsat}};
-\node[src] (s2) at (0,1.8)  {\textbf{Heat spots}\\{\scriptsize VIIRS}};
+\node[hd] at (0,5.9) {SOURCES};
+\node[hd] at (3.9,5.9) {DOWNLOAD};
+\node[hd] at (10.6,5.9) {MEASURE};
+\node[hd] at (17.3,5.9) {COMBINE \& TEST};
+\node[hd] at (24.0,5.9) {USE};
+% sources
+\node[src] (s1) at (0,4.4)  {\textbf{Images}\\{\scriptsize Sentinel-2, Landsat}\\{\scriptsize (Planetary Computer)}};
+\node[src] (s2) at (0,2.2)  {\textbf{Heat spots}\\{\scriptsize VIIRS (NASA FIRMS)}};
 \node[src] (s3) at (0,0.0)  {\textbf{\SOtwo{} gas}\\{\scriptsize Sentinel-5P}};
-\node[src] (s4) at (0,-1.8) {\textbf{Wind}\\{\scriptsize ERA5}};
-\node[src] (s5) at (0,-3.6) {\textbf{Market data}\\{\scriptsize prices, stocks, stats}};
-% download jobs
-\node[d] (i1) at (3.9,3.6)  {Image cut-outs\\[-2pt]\texttt{\scriptsize ingest.optical}};
-\node[d] (i2) at (3.9,1.8)  {Heat detections\\[-2pt]\texttt{\scriptsize ingest.firms}};
-\node[d] (i3) at (3.9,0.0)  {\SOtwo{} pixels\\[-2pt]\texttt{\scriptsize ingest.s5p}};
-\node[d] (i4) at (3.9,-1.8) {Wind series\\[-2pt]\texttt{\scriptsize ingest.era5}};
-\node[t] (i5) at (3.9,-3.6) {Market loader\\[-2pt]\texttt{\scriptsize (planned)}};
+\node[src] (s4) at (0,-2.2) {\textbf{Wind, clouds}\\{\scriptsize ERA5}};
+\node[src] (s5) at (0,-4.4) {\textbf{Market \& official}\\{\scriptsize COMEX, LME, SHFE, shares, NBS, METI, operators}};
+% download jobs (all done)
+\node[d] (i1) at (3.9,4.4)  {Image cut-outs\\[-1pt]\texttt{\scriptsize ingest.optical}};
+\node[d] (i2) at (3.9,2.2)  {Heat detections\\[-1pt]\texttt{\scriptsize ingest.firms}};
+\node[d] (i3) at (3.9,0.0)  {\SOtwo{} pixels\\[-1pt]\texttt{\scriptsize ingest.s5p\_batch}};
+\node[d] (i4) at (3.9,-2.2) {Wind \& clouds\\[-1pt]\texttt{\scriptsize ingest.era5}};
+\node[d] (i5) at (3.9,-4.4) {Prices \& statistics\\{\scriptsize loaded by hand}};
 \foreach \k in {1,...,5} \draw[arr] (s\k)--(i\k);
 % raw store
 \node[st] (raw) at (7.25,0) {\textbf{RAW}\\[4pt]{\scriptsize clips: GeoTIFF}\\{\scriptsize tables: Parquet}\\[4pt]{\scriptsize every record has}\\{\scriptsize \emph{observed} and}\\{\scriptsize \emph{available} dates}\\[2pt]\texttt{\scriptsize ingest.pit}};
 \foreach \k in {1,...,5} \draw[arr] (i\k.east)--(i\k.east-|raw.west);
-% measure jobs
-\node[w] (p1) at (10.6,2.7) {Hot-pixel score\\[-2pt]\texttt{\scriptsize activity\_check}};
-\node[w] (p2) at (10.6,0.0) {\SOtwo{} emission\\{\scriptsize plume + wind}\\[-2pt]\texttt{\scriptsize emissions}};
-\node[t] (p3) at (10.6,-3.6) {Market tables\\{\scriptsize with publication dates}};
-\draw[arr] (raw.east|-p1)--(p1); \draw[arr] (raw.east|-p2)--(p2); \draw[arr] (raw.east|-p3)--(p3);
+% measure jobs (all done)
+\node[d] (p1) at (10.6,4.4) {Heat score per image\\[-1pt]\texttt{\scriptsize hotspot, image\_scores}\\[-1pt]{\scriptsize\bfseries\color{done} 29\,315 images 2018--26}};
+\node[d] (p2) at (10.6,2.2) {Cloud-corrected heat\\{\scriptsize VIIRS hot / clear days}\\[-1pt]\texttt{\scriptsize production}};
+\node[d] (p3) at (10.6,0.0) {\SOtwo{} emission\\{\scriptsize plume + wind}\\[-1pt]\texttt{\scriptsize emissions, so2\_versions}};
+\node[d] (p4) at (10.6,-4.4) {Market tables\\{\scriptsize with publication dates}\\[-1pt]\texttt{\scriptsize data/trading}};
+\foreach \k in {1,2,3,4} \draw[arr] (raw.east|-p\k)--(p\k);
 % processed store
-\node[st] (proc) at (13.95,0) {\textbf{PROCESSED}\\[4pt]{\scriptsize one value per}\\{\scriptsize smelter and}\\{\scriptsize satellite pass,}\\{\scriptsize with quality flag}\\[4pt]{\scriptsize Parquet}};
-\draw[arr] (p1.east)--(p1.east-|proc.west); \draw[arr] (p2.east)--(p2.east-|proc.west); \draw[arr] (p3.east)--(p3.east-|proc.west);
-% combine jobs
-\node[t] (f1) at (17.3,3.6)  {Daily status\\{\scriptsize hidden Markov model}};
-\node[t] (f2) at (17.3,1.8)  {Activity index\\{\scriptsize world, regions}};
-\node[w] (f3) at (17.3,0.0)  {Copper output\\[-2pt]\texttt{\scriptsize copper}};
-\node[w] (f4) at (17.3,-1.8) {Validation\\{\scriptsize known events, stats}};
-\node[t] (f5) at (17.3,-3.6) {Backtest\\{\scriptsize futures, costs}};
-\draw[arr] (proc.east|-f1)--(f1); \draw[arr] (f1)--(f2); \draw[arr] (f2)--(f3); \draw[arr] (f3)--(f4); \draw[arr] (f4)--(f5);
+\node[st] (proc) at (13.95,0) {\textbf{PROCESSED}\\[4pt]{\scriptsize one value per}\\{\scriptsize smelter and}\\{\scriptsize pass, day}\\{\scriptsize or month,}\\{\scriptsize with quality flag}\\[4pt]{\scriptsize Parquet, CSV}};
+\foreach \k in {1,...,4} \draw[arr] (p\k.east)--(p\k.east-|proc.west);
+% combine and test jobs (all done)
+\node[d] (f1) at (17.3,4.4)  {Copper output\\[-1pt]\texttt{\scriptsize production, so2\_copper}\\[-1pt]{\scriptsize\bfseries\color{done} error 8.0\,\% vs 11.1\,\% naive}};
+\node[d] (f2) at (17.3,2.2)  {Weekly status\\{\scriptsize running / stopped}\\[-1pt]\texttt{\scriptsize activity\_index}};
+\node[d] (f3) at (17.3,0.0)  {Activity index\\[-1pt]\texttt{\scriptsize activity\_index}\\[-1pt]{\scriptsize\bfseries\color{done} 57 dated stops 2019--26}};
+\node[d] (f4) at (17.3,-2.2) {Validation \& China nowcast\\[-1pt]\texttt{\scriptsize scripts/nowcast\_china}\\[-1pt]{\scriptsize\bfseries\color{done} 2.78\,\% vs 2.95\,\% naive}};
+\node[d] (f5) at (17.3,-4.4) {Strategy backtests\\[-1pt]\texttt{\scriptsize trading, scripts/trading\_*}\\[-1pt]{\scriptsize\bfseries\color{muted} copper futures: no edge}};
+\draw[arr] (proc.east|-f1)--(f1); \draw[arr] (proc.east|-f2)--(f2);
+\foreach \a/\b in {f2/f3,f3/f4,f4/f5} \draw[arr] (\a.south)--(\b.north);
 % final store
-\node[st] (fin) at (20.65,0) {\textbf{FINAL}\\[4pt]{\scriptsize daily status,}\\{\scriptsize indices,}\\{\scriptsize estimates,}\\{\scriptsize test results}\\[4pt]{\scriptsize Parquet, DuckDB}};
+\node[st] (fin) at (20.65,0) {\textbf{FINAL}\\[4pt]{\scriptsize weekly status,}\\{\scriptsize indices, events,}\\{\scriptsize estimates,}\\{\scriptsize test results,}\\{\scriptsize frozen rule}\\[4pt]{\scriptsize CSV, Parquet, JSON}};
 \foreach \k in {1,...,5} \draw[arr] (f\k.east)--(f\k.east-|fin.west);
 % use
-\node[w] (u1) at (23.8,1.8)  {Dashboard\\[-2pt]\texttt{\scriptsize statusmap}};
-\node[t] (u2) at (23.8,-1.8) {Trading signal};
-\draw[arr] (fin.east|-u1)--(u1); \draw[arr] (fin.east|-u2)--(u2);
+\node[w] (u1) at (24.0,3.3)  {Results map\\{\scriptsize six tabs, offline page}\\[-1pt]\texttt{\scriptsize sitemap}};
+\node[w] (u2) at (24.0,0.0)  {Trading candidate\\{\scriptsize Japanese cable makers}\\{\scriptsize frozen, followed from 30 Nov 2026}};
+\node[t] (u3) at (24.0,-3.3) {Live weekly signal\\{\scriptsize and alerts}};
+\foreach \k in {1,2,3} \draw[arr] (fin.east|-u\k)--(u\k);
 % registry band
-\node[d,minimum width=190mm,minimum height=8mm] (reg) at (12.0,6.2) {\textbf{Smelter list} \ \ {\scriptsize 29 sites: furnace position, areas to watch, capacity} \ \ \texttt{\scriptsize data/registry, sites, geolocate}};
+\node[d,minimum width=200mm,text width=196mm,minimum height=8mm] (reg) at (12.0,7.0) {\textbf{Smelter list} \ \ {\scriptsize 29 sites (slot 30 open) + 4 extra Chinese sites, furnace positions (7 moved by hand), capacity, operator evidence} \ \ \texttt{\scriptsize data/registry, sites, geolocate}};
 % orchestration band
-\node[t,minimum width=268mm,minimum height=9mm] (orc) at (11.9,-5.4) {\textbf{Orchestration} \ \ {\scriptsize one container per job, run every day by Kubernetes + Argo (planned) \ · \ today: started by hand with the} \texttt{\scriptsize orbitcu} {\scriptsize command} \ · \ {\scriptsize tests: pytest on GitHub}};
+\node[t,minimum width=276mm,text width=272mm,minimum height=9mm] (orc) at (12.0,-6.55) {\textbf{Orchestration} \ \ {\scriptsize one container per job, run every day by Kubernetes + Argo (planned) \ · \ today: started by hand with the} \texttt{\scriptsize orbitcu} {\scriptsize command and} \texttt{\scriptsize scripts/}{\scriptsize , long runs on a team laptop} \ · \ {\scriptsize tests: 53 pytest tests, run by hand}};
 \end{tikzpicture}}
-\caption{Software architecture. \textcolor{done}{\textbf{Green}}: done; \textcolor{wip}{\textbf{amber}}: in progress; \textcolor{todo}{\textbf{grey}}: to do. Module names are those of the Python package \code{orbitcu}.}
+\caption{Software architecture on 29 November 2026. \textcolor{done}{\textbf{Green}}: done; \textcolor{wip}{\textbf{amber}}: in progress; \textcolor{todo}{\textbf{grey}}: to do. Bold lines give the main result of a job. Module names are those of the Python package \code{orbitcu}; \code{scripts/} holds the one-off studies.}
 \label{fig:archi}
 \end{figure}
 
-\textbf{How to read it.} Data flow from left to right. \emph{Download} jobs cut out a small area around each smelter and store it, with the date it was observed and the date a trader could first have had it (so that no test uses information from the future). \emph{Measure} jobs turn each image into a hot-pixel score and each \SOtwo{} map, combined with the wind, into an emission rate. \emph{Combine} jobs fuse all measures into a daily running status, add the smelters up into an activity index, estimate copper output, check the results against known events and official statistics, and finally test trading strategies. The dashboard and the trading signal read only the final results.
+\textbf{How to read it.} Data flow from left to right. \emph{Download} jobs cut out a small area around each smelter and store it, with the date it was observed and the date a trader could first have had it (so that no test uses information from the future); all five sources now work, market prices and official statistics are still loaded by hand. \emph{Measure} jobs give a heat score to every Sentinel-2 and Landsat image, count hot and clear days in VIIRS with ERA5 clouds, and turn each \SOtwo{} map, combined with the wind, into an emission rate. \emph{Combine} jobs estimate quarterly copper output from heat (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into an activity index with a list of dated stops (Section~\ref{sec:index}), check everything against known events and official statistics, including a monthly nowcast of Chinese output that is useful as an input but not on its own (Section~\ref{sec:nowcast}), and finally test trading strategies (Section~\ref{sec:trading}). The tests on copper futures found no robust gain; one strategy on Japanese cable makers survived the checks and is now frozen and followed forward. The planned daily status from a hidden Markov model was replaced, for now, by the simpler weekly rule. The results map, the frozen strategy and, later, a live signal read only the final results.
 
 \subsection{Requirements and where each one stands}
 \begin{table}[H]
