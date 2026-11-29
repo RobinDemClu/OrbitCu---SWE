@@ -37,15 +37,18 @@ s['verdict'] = np.where((s.viirs >= 50) | (s.img_share >= 0.30), 'running',
 s.to_csv(D / 'image_scores/site_confirmation_12m.csv')
 print(pd.crosstab(s.grade, s.verdict))
 COL = {'running': GREEN, 'weak': AMBER, 'none': GREY}
+# the 7 sites without a usable heat signal (weak or none) are left out of the figures; the report lists them
+vis = s[s.verdict == 'running']
 
 # ---- figure 1: confirmation by grade
-TITLE = {'A': 'Grade A: operator confirms activity and gives capacity (8)',
-         'B': 'Grade B: operator confirms activity (11)',
-         'C': 'Grade C: no recent operator confirmation (10)'}
-fig, axs = plt.subplots(3, 1, figsize=(8, 9.2), dpi=200, sharex=True,
-                        gridspec_kw={'height_ratios': [8, 11, 10]})
+N = vis.grade.value_counts()
+TITLE = {'A': f'Grade A: operator confirms activity and gives capacity ({N["A"]} of 8 shown)',
+         'B': f'Grade B: operator confirms activity ({N["B"]} of 11 shown)',
+         'C': f'Grade C: no recent operator confirmation ({N["C"]} of 10 shown)'}
+fig, axs = plt.subplots(3, 1, figsize=(8, 7.6), dpi=200, sharex=True,
+                        gridspec_kw={'height_ratios': [N['A'] + 1.5, N['B'] + 1.5, N['C'] + 1.5]})
 for ax, g in zip(axs, 'ABC'):
-    t = s[s.grade == g].sort_values('viirs')
+    t = vis[vis.grade == g].sort_values('viirs')
     y = np.arange(len(t))
     ax.barh(y, t.viirs, color=[COL[v] for v in t.verdict], height=0.7)
     ax.set_yticks(y); ax.set_yticklabels([n.split(' (')[0] for n in t.name], fontsize=8)
@@ -57,15 +60,13 @@ for ax, g in zip(axs, 'ABC'):
     for sp in ('top', 'right'): ax.spines[sp].set_visible(False)
 axs[-1].set_xlabel('Days with VIIRS heat within 1.5 km of the furnace, Nov 2025 - Oct 2026 (both satellites)', fontsize=8)
 axs[-1].set_xlim(0, 420)
-h = [plt.Rectangle((0, 0), 1, 1, color=c) for c in (GREEN, AMBER, GREY)]
-axs[0].legend(h, ['seen running', 'weak signal', 'not visible'], fontsize=7.5, loc='lower right', frameon=False)
-axs[0].text(52, len(s[s.grade == 'A']) - 0.6, '50 days', fontsize=6.5, color='#B5562B')
+axs[0].text(52, N['A'] - 0.6, '50 days', fontsize=6.5, color='#B5562B')
 fig.tight_layout(); fig.savefig(OUT / 'smelter_confirmation.png'); plt.close(fig)
 
 # ---- figure 2: monthly heat of every smelter
-order = s.assign(o=s.grade.map({'A': 0, 'B': 1, 'C': 2})).sort_values(['o', 'viirs'], ascending=[True, False]).index
+order = vis.assign(o=s.grade.map({'A': 0, 'B': 1, 'C': 2})).sort_values(['o', 'viirs'], ascending=[True, False]).index
 M = days.reindex(index=order, columns=MONTHS).fillna(0).values
-fig, ax = plt.subplots(figsize=(8, 8.6), dpi=200)
+fig, ax = plt.subplots(figsize=(8, 7.0), dpi=200)
 im = ax.imshow(M, cmap='YlOrRd', vmin=0, vmax=31, aspect='auto')
 for i in range(M.shape[0]):
     for j in range(M.shape[1]):
@@ -73,23 +74,22 @@ for i in range(M.shape[0]):
 ax.set_yticks(range(len(order)))
 ax.set_yticklabels([f"{s.grade[k]}  {s.name[k].split(' (')[0]}" for k in order], fontsize=7.5)
 ax.set_xticks(range(12)); ax.set_xticklabels([pd.Period(m).strftime('%b\n%y') for m in MONTHS], fontsize=7)
-for b in np.cumsum([ (s.grade == g).sum() for g in 'AB']): ax.axhline(b - 0.5, color='k', lw=1)
+for b in np.cumsum([ (vis.grade == g).sum() for g in 'AB']): ax.axhline(b - 0.5, color='k', lw=1)
 cb = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02); cb.set_label('days with VIIRS heat in the month', fontsize=7.5)
 fig.tight_layout(); fig.savefig(OUT / 'monthly_heat_all.png'); plt.close(fig)
 
 # ---- figure 3: images around three published events
 img['t'] = pd.PeriodIndex(img.month, freq='M').to_timestamp()
 EV = [('DE-HAMBURG', 'Hamburg (Aurubis): planned shutdown, published by the operator', '2024-05-01', '2024-07-31'),
-      ('BG-PIRDOP', 'Pirdop (Aurubis): planned shutdown, published by the operator', '2025-04-01', '2025-06-30'),
-      ('ID-MANYAR', 'Manyar (Freeport): fire in October 2024, restart in mid-2025', '2024-10-15', '2025-05-31')]
-fig, axs = plt.subplots(3, 1, figsize=(8, 7.2), dpi=200, sharex=True)
+      ('BG-PIRDOP', 'Pirdop (Aurubis): planned shutdown, published by the operator', '2025-04-01', '2025-06-30')]
+fig, axs = plt.subplots(2, 1, figsize=(8, 5.0), dpi=200, sharex=True)
 for ax, (sid, name, a, b) in zip(axs, EV):
     g = img[(img.site_id == sid) & (img.t >= '2023-01-01') & (img.n_usable > 0)].sort_values('t')
     a, b = pd.Timestamp(a), pd.Timestamp(b)
     ax.axvspan(a, b, color='#E8E1D8', lw=0); ax.text(a, 104, ' event', fontsize=6.5, color='#7a6a58')
     ax.plot(g.t, 100 * g.hot_share, '-', color='#D9B8A6', lw=0.8)
     ax.plot(g.t, 100 * g.hot_share, 'o', ms=3.4, color='#B5562B')
-    if sid != 'ID-MANYAR':
+    if True:
         def share(x, y):
             k = g[(g.t >= x) & (g.t <= y)]; return 100 * k.n_hot.sum() / max(k.n_usable.sum(), 1)
         bef, dur, aft = share(a - pd.DateOffset(years=1), a - pd.Timedelta(days=1)), share(a, b), share(b + pd.Timedelta(days=1), b + pd.DateOffset(years=1))
@@ -99,5 +99,5 @@ for ax, (sid, name, a, b) in zip(axs, EV):
     ax.set_title(name, fontsize=8.3, loc='left')
     for sp in ('top', 'right'): ax.spines[sp].set_visible(False)
     ax.grid(axis='y', color='#eee'); ax.set_axisbelow(True); ax.tick_params(axis='x', labelsize=7.5)
-axs[1].set_ylabel('share of the month\'s usable images showing hot pixels', fontsize=8)
+fig.supylabel('share of the month\'s usable images showing hot pixels', fontsize=8)
 fig.tight_layout(); fig.savefig(OUT / 'image_scores_events.png'); plt.close(fig)
