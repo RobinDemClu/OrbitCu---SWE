@@ -133,10 +133,15 @@ def build_data(data_dir: Path, sites_csv: Path = SITES_CSV) -> dict:
         sid = s.id
         st = ["u"] * len(weeks)
         rr = [None] * len(weeks)
+        sp = ["x"] * len(weeks)  # weekly surprise: d down, u up, n none, x unknown; upper case = decided by images
+        has_sp = "surprise" in ws.columns
         for w in for_site(ws, sid).itertuples(index=False):
             i = wpos[w.week_end]
             st[i] = code.get(w.status, "u")
             rr[i] = _r(w.r, 2)
+            if has_sp:
+                c = {"down": "d", "up": "u", "none": "n"}.get(w.surprise, "x")
+                sp[i] = c.upper() if c in "dun" and getattr(w, "surprise_source", "") == "images" else c
         events = [{"event": e.event, "start": e.est_start, "seen": e.seen_date, "end": e.end_week,
                    "weeks": int(e.weeks), "min_r": _r(e.min_r, 2)}
                   for e in for_site(ev, sid).itertuples(index=False)]
@@ -179,7 +184,7 @@ def build_data(data_dir: Path, sites_csv: Path = SITES_CSV) -> dict:
             "grade": s.operator_check, "confidence": s.geoloc_confidence,
             "lat": float(s.lat), "lon": float(s.lon),
             "moved": None if mv is None else {"on": mv.changed_on, "lat": float(mv.old_lat), "lon": float(mv.old_lon)},
-            "status": "".join(st), "r": rr, "events": events, "alerts": alerts,
+            "status": "".join(st), "r": rr, "surprise": "".join(sp), "events": events, "alerts": alerts,
             "est": estq, "reported": reported, "surprises": surprises, "entity_note": ENTITY_NOTE.get(sid),
             "images": images,
             "img_cov": None if c.empty else {"n": int(c.iloc[0]["n"]), "clear": _r(c.iloc[0]["clear"], 3),
