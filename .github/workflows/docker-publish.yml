@@ -1,0 +1,194 @@
+# Publish the OrbitCu image to GitHub Container Registry (docs/CI_CD.md).
+#
+#   push to main      -> ghcr.io/<owner>/orbitcu:<commit-sha>  and  :main
+#   tag vX.Y.Z        -> ghcr.io/<owner>/orbitcu:<commit-sha>, :X.Y.Z, :X.Y
+#   pull request      -> dry run: same build and tags, nothing pushed
+#
+# An image is pushed only after the full CI (ci.yml: tests on 3 Python
+# versions + Docker smoke tests) has passed on the same commit.
+# Authentication: the built-in GITHUB_TOKEN, no stored secret.
+name: Publish image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [developpement, main]
+    paths:
+      - .github/workflows/docker-publish.yml
+      - Dockerfile
+      - .dockerignore
+      - docker/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a publish half-way; queue the next one instead.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    if: github.event_name != 'pull_request'   # PRs already run ci.yml on their own
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  publish:
+    name: Build and push to GHCR
+    needs: ci
+    # main or a release tag only; a manual run from any other branch publishes nothing
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write          # push to ghcr.io/<owner>/orbitcu (this job only)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Image name (GHCR names must be lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/orbitcu" >> "$GITHUB_ENV"
+
+      - name: Release tag matches pyproject.toml version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python3 .github/scripts/check_release_version.py "$GITHUB_REF_NAME"
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,format=long,prefix=
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+          flavor: |
+            latest=false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: build
+        name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+
+      - name: Verify the pushed image (pull by digest, smoke tests)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker pull "$IMAGE@$DIGEST"
+          RUN_PYTEST_IN_IMAGE=0 bash .github/scripts/docker_smoke_test.sh "$IMAGE@$DIGEST"
+
+      - name: Can Kubernetes pull it without credentials?
+        id: anon
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker logout ghcr.io
+          if docker manifest inspect "$IMAGE@$DIGEST" > /dev/null 2>&1; then
+            echo "public=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "public=no" >> "$GITHUB_OUTPUT"
+            echo "::warning title=GHCR package is private::Anonymous pull of $IMAGE failed. A repository admin can make the package public (GitHub -> Packages -> orbitcu -> Package settings -> Change visibility), or Kubernetes needs a pull secret (docs/KUBERNETES.md section 5.4)."
+          fi
+
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          PUBLIC: ${{ steps.anon.outputs.public }}
+        run: |
+          {
+            echo "### Published image"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Digest | \`$DIGEST\` |"
+            echo "| Anonymous pull (public package) | $PUBLIC |"
+            echo
+            echo "Tags:"
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+            echo "Deploy this exact build (immutable):"
+            echo '```'
+            echo "$IMAGE:$GITHUB_SHA"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  dry-run:
+    name: Publish dry run (no push)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Image name (GHCR names must be lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/orbitcu" >> "$GITHUB_ENV"
+
+      - name: Release version check works (pyproject.toml version as tag)
+        run: |
+          v=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          python3 .github/scripts/check_release_version.py "v$v"
+          # a wrong tag must be rejected (plain `! cmd` would never fail under bash -e)
+          if python3 .github/scripts/check_release_version.py "v999.0.0"; then
+            echo "::error::check_release_version.py accepted a wrong tag"; exit 1
+          fi
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,format=long,prefix=
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+          flavor: |
+            latest=false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build with the publish settings (not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+
+      - name: Tags that a push would create
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          echo "$TAGS"
+          if echo "$TAGS" | grep -q ':latest$'; then echo "::error::a 'latest' tag would be published"; exit 1; fi
+          { echo "### Dry run: tags that would be pushed"; echo '```'; echo "$TAGS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

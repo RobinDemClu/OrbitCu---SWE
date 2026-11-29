@@ -1,27 +1,30 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **29 November 2026** (branch `feature/phase4-ci`, stacked on
-> `feature/phase3-docker` (PR #14) and `feature/phase2-infrastructure-docs` (PR #13)).
+> Last updated: **29 November 2026** (branch `feature/phase5-ghcr`, stacked on
+> PR #15 (Phase 4), #14 (Phase 3) and #13 (Phase 2)).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
 
 ## 1. Summary
 
-The **application** works and is run by hand. Two infrastructure parts are
+The **application** works and is run by hand. Three infrastructure parts are
 implemented:
 
 * **Phase 3 (Docker):** `Dockerfile`, `.dockerignore`, a dependency lock
   file, `.env.example` and the `.gitignore` rules for local secrets. The image
   was built and tested ([DOCKER.md](DOCKER.md) §6).
 * **Phase 4 (CI):** `.github/workflows/ci.yml` runs pytest on Python 3.10,
-  3.12 and 3.14, plus a Docker build with smoke tests. It was validated
-  locally ([CI_CD.md](CI_CD.md) §7), but **has not run on GitHub yet**.
+  3.12 and 3.14, plus a Docker build with smoke tests. **Its first run on
+  GitHub (PR #15) passed all 4 checks** ([CI_CD.md](CI_CD.md) §7).
+* **Phase 5 (image publishing):** `.github/workflows/docker-publish.yml`
+  publishes `ghcr.io/robindemclu/orbitcu:<commit-sha>` from `main` and
+  release tags, only after the full CI passes. **No image is published yet:**
+  the first push happens when the workflow reaches `main`.
 
-The rest (image publishing, Kubernetes, cloud storage, daily automation) is
-**designed and documented but not implemented**: there is no `infra/` and no
-cloud resource. Nothing has been deployed to any cluster or cloud, and the
-image is not published.
+The rest (Kubernetes, cloud storage, daily automation) is **designed and
+documented but not implemented**: there is no `infra/` and no cloud
+resource. Nothing has been deployed to any cluster or cloud.
 
 ## 2. Existing functionality (verified)
 
@@ -40,15 +43,16 @@ image is not published.
 | Component | Target file(s) | Status | Notes |
 |---|---|---|---|
 | Documentation set | `README.md`, `docs/*.md` | ✅ | This phase |
-| Dockerfile | `Dockerfile` | ✅ | Phase 3. Built and tested: all 9 commands, non-root, tini/SIGTERM, read-only root filesystem, 55 tests in the image. The `apt-get install libexpat1 tini` line itself could not run in the sandbox (Debian mirror blocked) and was simulated ([DOCKER.md](DOCKER.md) §6). Confirm it on a normal machine. |
+| Dockerfile | `Dockerfile` | ✅ | Phase 3. Built and tested: all 9 commands, non-root, tini/SIGTERM, read-only root filesystem, 55 tests in the image. The `apt-get install libexpat1 tini` line, which the sandbox could not run, **built on GitHub's runner** in the first CI run. |
 | `.dockerignore` | `.dockerignore` | ✅ | Tested with fake secrets and data files: none reached the build context |
 | Dependency lock for the image | `docker/requirements.lock` | ✅ | 75 lines, Python 3.12/Linux; update procedure in [DOCKER.md](DOCKER.md) §7 |
 | `.env.example`, `.gitignore` additions | `.env.example`, `.gitignore` | ✅ | Placeholders only; `git check-ignore` confirmed `.env`, `.env.*`, `rclone.conf`, `/work/`, `/logs/`, `*.tmp` are ignored and `.env.example` is not |
-| Published image | `ghcr.io/robindemclu/orbitcu` | ❌ | Phase 5 |
-| CI workflow | `.github/workflows/ci.yml`, `.github/scripts/` | ✅ (local) | Phase 4. Schema-valid, SHA-pinned, `contents: read`, no secrets. Test suite verified on Python 3.10, 3.13 and 3.14; smoke test passes on the good image and fails on a broken one. **First real run on GitHub pending** (it starts with the PR). |
-| Action updates | `.github/dependabot.yml` | ✅ (local) | Monthly grouped PR into `developpement`; schema-valid |
+| CI workflow | `.github/workflows/ci.yml`, `.github/scripts/` | ✅ | Phase 4. Schema-valid, SHA-pinned, `contents: read`, no secrets. **First GitHub run (PR #15): 4/4 checks passed.** Also callable by the publish workflow (`workflow_call`). |
+| Action updates | `.github/dependabot.yml` | ✅ | Monthly grouped PR into `developpement`; schema-valid; takes effect once on the default branch `main` |
 | Branch protection requiring CI | GitHub settings | ❌ | A repo admin sets it after the first run ([CI_CD.md](CI_CD.md) §6) |
-| Image publishing (GHCR) | `.github/workflows/docker-publish.yml` | 📝 | YAML parsed; never run. The package must be made public, or a pull secret used |
+| Image publishing workflow | `.github/workflows/docker-publish.yml`, `.github/scripts/check_release_version.py` | ✅ (not yet run for real) | Phase 5. Schema-valid, SHA-pinned; `packages: write` only on the publish job; publishes only after CI passes; verifies the pushed image by digest. Push path tested against a local registry. The PR runs a dry run. |
+| Published image | `ghcr.io/robindemclu/orbitcu:<sha>` | ❌ | Created by the first push to `main` after merge |
+| Package visibility public | GHCR package settings | ❌ | The owner (`RobinDemClu`) does it once after the first publish ([CI_CD.md](CI_CD.md) §4) |
 | Kubernetes manifests | `infra/kubernetes/*.yaml` | 🧪 | Structural checks passed; `kubectl kustomize`, kubeconform and `apply --dry-run=server` **not run** |
 | Daily pipeline script | `infra/scripts/daily.sh` | 🧪 | Dry run, missing-key and SIGTERM tests passed in the local image; no real API run |
 | Durable object storage (Azure Blob) | Azure resources | ⛔ | Needs team approval (uses Azure for Students credit) and an account owner |
@@ -81,16 +85,18 @@ The infrastructure work did not change any application code.
    additions~~ (done, Phase 3). **Remaining:** build once on a team laptop to
    confirm the `apt-get install libexpat1 tini` line (`docker build -t
    orbitcu:dev .`).
-3. ~~Add `.github/workflows/ci.yml`; check Python 3.10~~ (done, Phase 4:
-   3.10, 3.12 and 3.14 pass locally). **Remaining:** check the first GitHub run
-   on the PR, then a repo admin turns on branch protection on `main`, requiring
-   the 4 CI checks.
+3. ~~Add `.github/workflows/ci.yml`; check Python 3.10~~ (done, Phase 4; first
+   GitHub run green). **Remaining:** a repo admin turns on branch protection on
+   `main`, requiring the 4 CI checks. This matters more now, because every
+   push to `main` publishes an image.
 4. Add `infra/kubernetes/` and `infra/scripts/daily.sh`, plus a
    `k8s-manifests` job in `ci.yml` (kustomize build and kubeconform). Add
    `COPY infra/scripts/ infra/scripts/` to the `Dockerfile` in the same change,
    because the planned CronJob runs `/app/infra/scripts/daily.sh`.
-5. Add `docker-publish.yml`, publish the first image from `main`, and make
-   the GHCR package public.
+5. ~~Add `docker-publish.yml`~~ (done, Phase 5). **Remaining:** merge into
+   `main` (this publishes the first image), check the "Publish image" run,
+   make the package public, and optionally tag `v0.1.0` as the first release
+   ([CI_CD.md](CI_CD.md) §4).
 6. Team decision: create the Azure Storage account (settings in
    [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) §4). Measure the current data
    volume (`du -sh output cache`) and upload the existing laptop data once

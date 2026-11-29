@@ -9,6 +9,8 @@ on:
   push:
     branches: [developpement, main]
   workflow_dispatch:
+  # Called by docker-publish.yml: an image is published only if these checks pass.
+  workflow_call:
 
 # Least privilege for every job: read the code, nothing else.
 permissions:
