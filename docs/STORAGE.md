@@ -153,7 +153,7 @@ Settings, all environment variables:
 | `EXCLUDE_FILE` | `$LOCAL_DIR/logs/storage/exclude.txt` | Output of `check_files.py`; optional |
 | `RCLONE_CONFIG` | – | Path of `rclone.conf` (read by rclone) |
 | `DRY_RUN` | `0` | `1`: change nothing |
-| `BACKUP_REMOTE` | – | Second storage for `backup` / `verify-backup`, for example `orbitcu-backup:orbitcu-backup`. It can be defined in `rclone.conf` or with rclone environment variables (`RCLONE_CONFIG_ORBITCU_BACKUP_TYPE=...`). **Restore from the backup** = the normal `restore` with `RCLONE_REMOTE` set to the backup remote (same layout). |
+| `BACKUP_REMOTE` | – | Second storage for `backup` / `verify-backup`, for example `backup:orbitcu-backup`. It can be defined in `rclone.conf` or with rclone environment variables (`RCLONE_CONFIG_BACKUP_TYPE=...`). A remote defined by environment variables must have a name without `-` (rclone limitation): hence `backup`, not `orbitcu-backup`. **Restore from the backup** = the normal `restore` with `RCLONE_REMOTE` set to the backup remote (same layout). |
 | `KEEP_VERSIONS` | `1` | `1`: move replaced files to `versions/` (the credential needs **delete** permission). `0`: overwrite in place, for a credential **without** delete permission; old copies are then kept only by the storage's own blob versioning (§9). |
 
 ### 4.3 `rclone.conf.example`
@@ -439,12 +439,24 @@ backup container**, and only there. The primary credential needs only read
 and list. The backup refuses to run from an empty or unreachable primary.
 The CronJob then runs `verify-backup`.
 
+The data is streamed **through the backup pod** (`--disable
+ServerSideAcrossConfigs`). Without that option, when both storages are Azure
+Blob, rclone asks the backup account to copy each blob straight from the
+primary account. That needs the backup side to read the primary, and it
+failed in the Phase 10 test (`CannotVerifyCopySource`). Streaming costs a
+little bandwidth on the cluster machine, but the two accounts stay fully
+independent.
+
+The backup remote is named `backup`, not `orbitcu-backup`: a remote defined
+by rclone environment variables (`RCLONE_CONFIG_<NAME>_...`) cannot have a
+`-` in its name.
+
 Setting it up:
 
 1. Choose and create the second storage. **This needs a team decision.**
 2. Write a git-ignored `.env.backup` with the rclone remote, for example
-   `RCLONE_CONFIG_ORBITCU_BACKUP_TYPE=azureblob` and
-   `RCLONE_CONFIG_ORBITCU_BACKUP_SAS_URL=<SAS URL of the backup container>`.
+   `RCLONE_CONFIG_BACKUP_TYPE=azureblob` and
+   `RCLONE_CONFIG_BACKUP_SAS_URL=<SAS URL of the backup container>`.
 3. Create the Secret, then the CronJob (set the image tag first):
 
 ```bash

@@ -19,6 +19,9 @@ K8S_DIR="${K8S_DIR:-$(dirname "$HERE")}"
 NS=orbitcu-test
 fails=0
 k() { $KUBECTL -n "$NS" "$@"; }
+# The Azure Blob emulator (Azurite) rejects server-side copies ("CannotVerifyCopySource") when it
+# is addressed by a DNS name, so the test endpoints use the Service ClusterIP. Real Azure is unaffected.
+azurite_ip() { k get svc "$1" -o jsonpath='{.spec.clusterIP}'; }
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
 step() { echo; echo "== $*"; }
@@ -79,8 +82,8 @@ $KUBECTL apply -k "$K8S_DIR/test" > /dev/null && pass "kubectl apply -k test ove
 ACCOUNT=orbitcutest
 KEY="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
 k create secret generic azurite-account --from-literal=AZURITE_ACCOUNTS="$ACCOUNT:$KEY" > /dev/null
-printf '[orbitcu-blob]\ntype = azureblob\naccount = %s\nkey = %s\nendpoint = http://azurite.%s.svc.cluster.local:10000/%s\n' \
-  "$ACCOUNT" "$KEY" "$NS" "$ACCOUNT" | k create secret generic orbitcu-storage --from-file=rclone.conf=/dev/stdin > /dev/null
+printf '[orbitcu-blob]\ntype = azureblob\naccount = %s\nkey = %s\nendpoint = http://%s:10000/%s\n' \
+  "$ACCOUNT" "$KEY" "$(azurite_ip azurite)" "$ACCOUNT" | k create secret generic orbitcu-storage --from-file=rclone.conf=/dev/stdin > /dev/null
 k create secret generic orbitcu-credentials --from-literal=FIRMS_MAP_KEY=dummy-not-a-key --from-literal=CDSAPI_KEY=dummy-not-a-key > /dev/null
 k rollout status deployment/azurite --timeout=180s > /dev/null && pass "Azurite running under Pod Security 'restricted'" || fail "Azurite not ready"
 [ "$(k get cronjob orbitcu-daily -o jsonpath='{.spec.concurrencyPolicy} {.spec.schedule} {.spec.timeZone}')" = "Forbid 30 6 * * * Etc/UTC" ] \
@@ -162,7 +165,7 @@ after="$(work_files | grep -v 2026-09 || true)"
 work_files | grep -q 2026-09 && fail "the damaged file came back" || pass "the damaged file was never stored, so not restored"
 
 step "4. A failure is visible as a Failed Job"
-k create secret generic orbitcu-storage-bad --from-literal=rclone.conf="$(printf '[orbitcu-blob]\ntype = azureblob\naccount = %s\nkey = %s\nendpoint = http://azurite.%s.svc.cluster.local:10000/%s\n' "$ACCOUNT" "$(head -c 32 /dev/urandom | base64)" "$NS" "$ACCOUNT")" > /dev/null
+k create secret generic orbitcu-storage-bad --from-literal=rclone.conf="$(printf '[orbitcu-blob]\ntype = azureblob\naccount = %s\nkey = %s\nendpoint = http://%s:10000/%s\n' "$ACCOUNT" "$(head -c 32 /dev/urandom | base64)" "$(azurite_ip azurite)" "$ACCOUNT")" > /dev/null
 k get cronjob orbitcu-daily -o json | sed 's/"secretName": "orbitcu-storage"/"secretName": "orbitcu-storage-bad"/; s/"backoffLimit": 2/"backoffLimit": 0/' \
   | sed 's/"name": "orbitcu-daily"/"name": "orbitcu-daily-badkey"/' | grep -v '"uid"\|"resourceVersion"\|"creationTimestamp"' | $KUBECTL -n "$NS" apply -f - > /dev/null
 k create job --from=cronjob/orbitcu-daily-badkey daily-bad > /dev/null

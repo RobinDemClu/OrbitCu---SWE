@@ -413,3 +413,17 @@ Real runs in the OrbitCu image against Microsoft Planetary Computer
   purpose. A narrower residual case is recorded as G10 / S1.
 * gitleaks found **no secret in the Git history** (97 non-merge commits; 93
   have text changes).
+
+## Addendum, 30 November 2026 (Phase 10: validation)
+
+* The incremental behaviour read in the code (§5) was **confirmed with real
+  downloads in Kubernetes**: `image-scores` skips a finished year (a second
+  run of 2025 took about 7 s and did not rewrite the file), and a run with
+  the network cut kept no partial year file.
+* The pipeline only adds files: after every upload the object count of the
+  durable copy went up or stayed equal (0 → 8 → 15).
+* No application code was changed in Phase 10. The three bugs found were in
+  the infrastructure (backup remote name, server-side copy between storage
+  accounts, an emulator limit in the tests) and are fixed
+  ([OPERATIONS.md](OPERATIONS.md) §5).
+

@@ -255,7 +255,7 @@ docker pull ghcr.io/robindemclu/orbitcu:<commit-sha>
 ```
 
 If the package must stay private, Kubernetes needs a pull secret
-([KUBERNETES.md](KUBERNETES.md) §5.4).
+([KUBERNETES.md](KUBERNETES.md#private-image) §4).
 
 ### Pull and run a published image
 

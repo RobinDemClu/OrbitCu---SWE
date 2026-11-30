@@ -24,7 +24,7 @@
 #   KEEP_VERSIONS  1         1 = move replaced files to versions/ (needs delete permission);
 #                            0 = overwrite in place, for a credential WITHOUT delete permission:
 #                                then only the storage's own versioning keeps old copies
-#   BACKUP_REMOTE            second storage for backup / verify-backup, e.g. orbitcu-backup:orbitcu
+#   BACKUP_REMOTE            second storage for backup / verify-backup, e.g. backup:orbitcu-backup
 #                            (another account, provider or an external drive; never the same remote)
 #   RCLONE_CONFIG            path of rclone.conf (read by rclone itself)
 #
@@ -124,7 +124,7 @@ case "$cmd" in
     ;;
 
   backup|verify-backup)
-    [ -n "${BACKUP_REMOTE:-}" ] || die "BACKUP_REMOTE is not set (second storage, e.g. orbitcu-backup:orbitcu)" 2
+    [ -n "${BACKUP_REMOTE:-}" ] || die "BACKUP_REMOTE is not set (second storage, e.g. backup:orbitcu-backup)" 2
     case "$BACKUP_REMOTE" in *:*) ;; *) die "BACKUP_REMOTE must look like <remote>:<container>, got '$BACKUP_REMOTE'" 2 ;; esac
     [ "${BACKUP_REMOTE%/}" != "${RCLONE_REMOTE%/}" ] || die "BACKUP_REMOTE must be a different storage than RCLONE_REMOTE" 2
     BACKUP_BASE="${BACKUP_REMOTE%/}/$DATASET"
@@ -139,7 +139,11 @@ case "$cmd" in
     [ "${src:-0}" -gt 0 ] || die "primary copy $CURRENT is empty or unreachable: nothing backed up" 5
     before="$(count_of "$BACKUP_BASE/current")"
     log "backup $CURRENT ($src objects) -> $BACKUP_BASE/current (replaced files kept in $BACKUP_BASE/versions/$TS)"
-    rclone copy "$CURRENT" "$BACKUP_BASE/current" $dry --checksum \
+    # --disable ServerSideAcrossConfigs: the data goes through this pod. Otherwise rclone asks the
+    # backup storage to copy straight from the primary (same provider type), which needs the backup
+    # account to read the primary and fails ("CannotVerifyCopySource"); copies INSIDE the backup
+    # (replaced files kept in versions/) stay server-side.
+    rclone copy "$CURRENT" "$BACKUP_BASE/current" $dry --checksum --disable ServerSideAcrossConfigs \
       --backup-dir "$BACKUP_BASE/versions/$TS" --stats-one-line --stats 60s -v
     after="$(count_of "$BACKUP_BASE/current")"
     log "objects in the backup: before $before, after $after (primary: $src)"
