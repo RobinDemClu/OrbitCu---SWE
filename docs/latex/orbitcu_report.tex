@@ -54,7 +54,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\sffamily\small\color{muted}OrbitCu --- project report}
+\fancyhead[L]{\sffamily\small\color{muted}OrbitCu project report}
 \fancyhead[R]{\sffamily\small\color{muted}November 2026}
 \fancyfoot[C]{\sffamily\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -78,35 +78,36 @@
 
 % =====================================================================
 \begin{titlepage}
-\centering
-\vspace*{3cm}
-{\sffamily\color{copper}\large CSE 406 Software Engineering --- Term Project, group CoPPernicus\par}
-\vspace{1.4cm}
-{\sffamily\bfseries\color{ink}\fontsize{34}{40}\selectfont OrbitCu\par}
-\vspace{0.5cm}
-{\sffamily\Large\color{ink}Watching the world's largest copper smelters from space\\ to estimate copper supply and trade on it\par}
-\vspace{1.4cm}
-{\large Project report\par}
-\vspace{0.2cm}
-{\color{muted}why we do it · what we tried · what we kept · our results · which results are useful\par}
-\vfill
-{\large Baptiste \quad Radu \quad Ethan \quad Robin\par}
-\vspace{0.3cm}
-{\color{muted}Status of 29 November 2026 \quad·\quad \code{github.com/RobinDemClu/OrbitCu---SWE}\par}
-\vspace*{1cm}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[ink] (current page.north west) rectangle ([yshift=-11.5cm]current page.north east);
+  \fill[copper] ([yshift=-11.5cm]current page.north west) rectangle ([yshift=-11.8cm]current page.north east);
+  \node[anchor=north west,text width=16cm,align=left,inner sep=0pt] at ([xshift=2.4cm,yshift=-2.4cm]current page.north west)
+    {{\sffamily\color{copper!70!white}\large CSE 406 Software Engineering\quad Term project}\\[1.6cm]
+     {\sffamily\bfseries\color{white}\fontsize{46}{50}\selectfont OrbitCu}\\[0.6cm]
+     {\sffamily\color{white}\LARGE Watching the world's largest copper\\[2pt] smelters from space}};
+  \node[anchor=north west,text width=16cm,align=left,inner sep=0pt] at ([xshift=2.4cm,yshift=-13.4cm]current page.north west)
+    {{\sffamily\Large\color{ink} Project report}\\[0.5cm]
+     {\color{muted}\large Can free satellite data tell, before the official figures, how much copper\\ the largest smelters produce, and is this information worth money?}};
+  \node[anchor=south west,text width=16cm,align=left,inner sep=0pt] at ([xshift=2.4cm,yshift=3.0cm]current page.south west)
+    {{\sffamily\bfseries\color{ink}\large Group CoPPernicus}\\[0.35cm]
+     {\large Baptiste\qquad Radu\qquad Ethan\qquad Robin}\\[1.0cm]
+     {\color{muted}30 November 2026}\\[0.15cm]
+     {\color{muted}\code{github.com/RobinDemClu/OrbitCu-{}-{}-SWE}}};
+\end{tikzpicture}
 \end{titlepage}
 
 % =====================================================================
 \section*{Summary}
 \addcontentsline{toc}{section}{Summary}
 
-\textbf{Why.} Copper supply is known only weeks after the fact, through monthly statistics and company reports. Copper smelters, however, leave traces visible from space: hot furnaces and sulfur dioxide (\SOtwo) plumes. We wanted to know whether free satellite data can tell, earlier than the official figures, how much copper the largest smelters produce, and whether this information is worth money on the copper market.
+Copper supply is known only weeks after the fact, through monthly statistics and company reports. Copper smelters, however, leave traces visible from space: hot furnaces and sulfur dioxide (\SOtwo) plumes. We wanted to know whether free satellite data can tell, earlier than the official figures, how much copper the largest smelters produce, and whether this information is worth money on the copper market.
 
-\textbf{What we tried.} We built a list of the 29 largest active smelters, downloaded five free satellite sources for each of them (Sentinel-2 and Landsat images, VIIRS heat spots, Sentinel-5P \SOtwo, ERA5 wind and clouds) and tried about fifteen ways of turning them into a measure of activity, an output estimate, a forecast of official statistics and a trading signal (Section~\ref{sec:tried}).
+To find out, we built a list of the 29 largest active smelters, downloaded five free satellite sources for each of them (Sentinel-2 and Landsat images, VIIRS heat spots, Sentinel-5P \SOtwo, ERA5 wind and clouds) and tried about fifteen ways of turning them into a measure of activity, an output estimate, a forecast of official statistics and a trading signal (Section~\ref{sec:tried}).
 
-\textbf{What we kept.} A small, file-based Python system: one job per task, three storage areas (raw, processed, final), every record dated with the moment it was first available, one command-line tool, 58 automated tests and an offline results page (Section~\ref{sec:system}). The signal we kept is \emph{heat}: VIIRS night heat corrected for clouds, backed up by hot pixels on images. \SOtwo{} is kept only as a check at three old smelters.
+What we kept is a small, file-based Python system: one job per task, three storage areas (raw, processed, final), every record dated with the moment it was first available, one command-line tool, 58 automated tests and an offline results page (Section~\ref{sec:system}). The signal we kept is \emph{heat}: VIIRS night heat corrected for clouds, backed up by hot pixels on images. \SOtwo{} is kept only as a check at three old smelters.
 
-\textbf{Results and what is useful.} Table~\ref{tab:glance} gives the short answer; Sections~\ref{sec:results} and~\ref{sec:useful} give the evidence.
+Table~\ref{tab:glance} gives the main results and which of them are useful; Sections~\ref{sec:results} and~\ref{sec:useful} give the evidence.
 
 \begin{table}[H]
 \centering\small
@@ -128,7 +129,8 @@ Americas smelters $\rightarrow$ Japanese cable makers & Sharpe 1.42 in sample, 0
 \label{tab:glance}
 \end{table}
 
-\tableofcontents
+\clearpage
+{\small\linespread{0.9}\selectfont\setcounter{tocdepth}{2}\renewcommand{\addvspace}[1]{\vskip 0.3em\relax}\tableofcontents}
 \clearpage
 
 % =====================================================================
@@ -184,7 +186,7 @@ The course proposal turned these into eight requirements: (1) a smelter list, (2
 \clearpage
 \section{What we tried}\label{sec:tried}
 
-The project was run as a series of experiments. For each one, the rule and the success criterion were written down before the test, the test used only information available at the time (no look-ahead), and the outcome decided whether the method was kept. Table~\ref{tab:tried} lists every approach, in the order of the chain; details are in Section~\ref{sec:results} and in the appendices.
+The project was run as a series of experiments. For each one, the rule and the success criterion were written down before the test, and the outcome decided whether the method was kept. One thing we had to watch throughout was that no test used information that was not yet public at the time (Section~\ref{sec:quality}). Table~\ref{tab:tried} lists every approach, in the order of the chain; details are in Section~\ref{sec:results} and in the appendices.
 
 {\small
 \setlength{\tabcolsep}{4pt}
@@ -200,14 +202,14 @@ Furnace position from VIIRS heat density, then Sentinel-2 & first 10 high confid
 Low-confidence sites placed by hand, then a Sentinel-2 hot-cluster search (App.~\ref{sec:moved}) & 7 moved on 27 Nov.; on 29 Nov.\ 6 confirmed, 2 reverted, Kutch kept on its clearance documents, Toyo kept after a visual check; the last 5 checked one by one on images (Gresik and Onahama moved) & \textcolor{done}{Kept}; no site left low\\
 \midrule
 \multicolumn{3}{@{}l}{\sffamily\bfseries\color{copper} Measuring activity}\\
-Hot pixels on images, usual rule (TAI $>0.45$) & Fires on 95\,\% of clear images over central Paris (false alarms) & \textcolor{todo}{Replaced}\\
-Stricter hot-pixel rule (TAI $>3$ and excess $>0.40$) & False alarms 0--11\,\%, real plants still hot on 78--100\,\% of clear images & \textcolor{done}{Kept}\\
+Hot pixels on images, published rule [21] & A pixel counts as hot when it is much brighter at 2.2\,$\mu$m than at 1.6\,$\mu$m (thermal anomaly index TAI above 0.45). This fired on 95\,\% of clear images over central Paris, where sunlit metal roofs pass the test & \textcolor{todo}{Replaced}\\
+Stricter hot-pixel rule & The 2.2\,$\mu$m signal must be more than three times the 1.6\,$\mu$m one (TAI above 3) and higher by at least 0.40 in reflectance, which only molten metal or slag reaches. False alarms fall to 0--11\,\% of clear images on four boxes without hot industry, while real plants stay hot on 78--100\,\% of clear images & \textcolor{done}{Kept}\\
 VIIRS hot days, corrected for clouds with ERA5 & Main signal: shows running and stopped plants for about two thirds of sites & \textcolor{done}{Kept (main signal)}\\
 \SOtwo{} plume fit with ERA5 wind (Fioletov method) & Clear only at 3 old smelters; modern plants capture their \SOtwo & \textcolor{wip}{Kept as a check}\\
 Correction of Sentinel-5P software versions (App.~\ref{sec:so2-versions}) & Steps measured on orbits processed twice; +19\,\% in Nov.\ 2025; Dec.\ 2024 halved weak enhancements only & \textcolor{done}{Kept}\\
-Daily ``running or not'' from a hidden Markov model & Not needed once the weekly rule worked; not built & \textcolor{todo}{Postponed}\\
-Weekly status against a trailing 12-month reference & Flagged a ``stop'' every winter (Ilo fog, Polish winters) & \textcolor{todo}{Replaced}\\
-Weekly status against the same weeks of earlier years & Seasonal effects removed; 55 stops, 57 restarts & \textcolor{done}{Kept}\\
+Daily ``running or not'' from a hidden Markov model [25] & Planned in the proposal. A hidden Markov model must learn how often plants switch between running and stopped, but only about a dozen stops have dates published by operators, and clouds leave most days empty. Stops last weeks, so a weekly rule sees them as well and is simpler to explain & \textcolor{todo}{Not built: weekly rule used instead}\\
+Weekly status against the last 12 months & The heat of the last 8 weeks is compared with the median of the previous 12 months. Every winter looks like a stop, because clouds and fog (Ilo, Poland) hide the heat each year at the same season & \textcolor{todo}{Replaced}\\
+Weekly status against the same weeks of earlier years & The last 8 weeks are compared with the same calendar weeks of the three previous years, and a plant is called stopped below 60\,\% of that reference. The season cancels out; 55 stops and 57 restarts dated since 2019 & \textcolor{done}{Kept}\\
 Fast VIIRS-only stop alert & 101 alerts, median 13 days after the last detection & \textcolor{done}{Kept (map alerts)}\\
 \midrule
 \multicolumn{3}{@{}l}{\sffamily\bfseries\color{copper} Estimating copper output}\\
@@ -243,11 +245,11 @@ Nickel (Indonesia) as another market & Prices follow policy news, not plant acti
 Most of the time went into problems of data and of honest testing, not into models. They shaped the system of Section~\ref{sec:system}.
 \begin{itemize}[leftmargin=1.2em]
   \item \textbf{No free capacity data.} The smelter list had to be built from annual reports, filings and presentations, site by site (Section~\ref{sec:res-registry}).
-  \item \textbf{Furnaces are hard to place.} Steel works, refineries and power plants are hot too; at Kutch the first box watched another installation for two years, which produced false ``stops'' (Appendix~\ref{sec:moved}).
+  \item \textbf{Furnaces are hard to place, and some cannot be seen at all.} Steel works, refineries and power plants are hot too, and at Kutch the first box watched another installation for two years, which produced false ``stops'' (Appendix~\ref{sec:moved}). Above all, several modern smelters show no heat from space even at the right position: their furnaces are enclosed and their slag is handled indoors. Seven of the 29 sites give no usable heat signal (Section~\ref{sec:res-running}).
   \item \textbf{Clouds.} Only one Sentinel-2 image in three is clear in Poland. Without a cloud correction a cloudy month looks like a shutdown, hence the ERA5 cloud cover at each VIIRS overpass.
+  \item \textbf{\SOtwo{} could not measure output as planned.} The proposal counted on \SOtwo{} plumes to estimate how much concentrate each smelter processes. Modern smelters capture more than 99\,\% of their sulfur in acid plants, so the satellite sees nothing there, and where a plume is seen it is often mixed with other sources (coal power plants near Kutch and Dahej, the Nadezhda nickel smelter next to Norilsk). Only three old smelters have a clear plume of their own, so \SOtwo{} became a check rather than a measure (Section~\ref{sec:so2}).
   \item \textbf{Changing products.} Sentinel-2 images processed since January 2022 carry an offset of 1000; the Sentinel-5P \SOtwo{} software changed 8 times in 2022--2026 and the archive is not reprocessed (Appendix~\ref{sec:so2-versions}).
-  \item \textbf{Limits of free services.} NASA FIRMS allows 5\,000 requests per 10 minutes and returns at most 5 days per area request (about 17\,000 requests for the history); price sites (Yahoo, Westmetall) are blocked from the cloud environment and were read through a browser on a team laptop, with a checksum; the Iranian exchange site is blocked from outside Iran; monthly nickel output (INSG) and treatment charges are paid; the team's LSEG licence was lost in November 2026.
-  \item \textbf{Look-ahead bias.} A code audit found five places where a test could see information not yet public (Section~\ref{sec:quality}); one result (the image fine adjustment) lost its gain once fixed.
+  \item \textbf{Limits of free services.} NASA FIRMS allows 5\,000 requests per 10 minutes and returns at most 5 days per area request (about 17\,000 requests for the history); price sites (Yahoo, Westmetall) are blocked from the cloud environment and were read through a browser on a team laptop, with a checksum; the Iranian exchange site is blocked from outside Iran; monthly nickel output (INSG) and treatment charges are paid.
   \item \textbf{Over-fitting in strategy searches.} With thousands of strategies, good-looking results appear by chance. Placebo searches on time-shifted signals, deflated Sharpe ratios and a holdout on 2013--2018 were needed to tell them apart; they rejected the one promising lead of 2019--2026.
 \end{itemize}
 
@@ -451,7 +453,7 @@ Lakehouse storage & Folders raw / processed / final with Parquet and CSV & Simpl
 Experiment tracking & Git commits, frozen rule files, rules written before runs & Answers the real need: proving when a rule was fixed\\
 Daily fusion (hidden Markov model) & Weekly seasonal rule & Simpler, explainable, good enough for stops and restarts\\
 Plotly Dash dashboard & One self-contained HTML page (d3) & No server to run; can be sent as a file\\
-LSEG market data & Free sources read with their dates & Licence lost; free sources suffice for the tests\\
+Paid market data terminal & Free sources read with their dates & Free sources suffice for the tests\\
 CI tests on GitHub & pytest run by hand & To do (Table~\ref{tab:next})\\
 \bottomrule
 \end{tabularx}
@@ -692,13 +694,13 @@ Had we published every month, 5 days after month end, a figure for Chinese refin
 \toprule
 \textbf{Model} & \textbf{Mean error (kt)} & \textbf{Mean error (\%)} & \textbf{Direction right} & \textbf{In 80\,\% band}\\
 \midrule
-B1 last value & 37.7 & 3.33 & -- & 79\,\%\\
+B1 last value & 37.7 & 3.33 & n/a & 79\,\%\\
 B2 seasonal + trend & 38.1 & 3.38 & 60\,\% & 77\,\%\\
 B3 mix of B1 and B2 & 33.1 & 2.95 & 68\,\% & 81\,\%\\
 \textbf{S1 = B3 + satellite} & \textbf{31.0} & \textbf{2.78} & \textbf{70\,\%} & \textbf{81\,\%}\\
 \bottomrule
 \end{tabular}
-\caption{Out-of-sample nowcast of Chinese refined copper output, March 2022 -- October 2026 (48 months, about 1\,150\,kt per month). ``Direction right'': sign of the change versus the previous month. ``In 80\,\% band'': share of months where the official figure fell inside the stated 80\,\% range.}
+\caption{Out-of-sample nowcast of Chinese refined copper output, from March 2022 to October 2026 (48 months, about 1\,150\,kt per month). ``Direction right'': sign of the change versus the previous month. ``In 80\,\% band'': share of months where the official figure fell inside the stated 80\,\% range.}
 \label{tab:nowcast}
 \end{table}
 
