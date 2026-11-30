@@ -71,6 +71,8 @@ All commands and options are described in the report, section "Using the code".
 > * What exists, what was tested and what remains:
 >   [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 > * The ordered deployment checklist: [`docs/deployment.md`](docs/deployment.md).
+> * The final report (architecture, results, limits, costs, next steps):
+>   [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md).
 
 ### Architecture overview
 
