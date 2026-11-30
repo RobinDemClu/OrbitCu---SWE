@@ -94,8 +94,18 @@ whether a failure depends on the Python version.
 4. Run [`test_scripts.sh`](../infra/scripts/test_scripts.sh) (Phase 8): the
    daily and backfill scripts with a fake `orbitcu` command. It covers dates,
    independent steps, partial failures, the empty-month guard, the lock,
-   SIGTERM and the webhook: 27 checks
+   SIGTERM, the webhook and log redaction: 29 checks
    ([OPERATIONS.md](OPERATIONS.md) §2.5).
+
+### Job `security` (Phase 9)
+
+| Step | What it checks |
+|---|---|
+| gitleaks v8.30.1 (pinned, SHA-256 verified) on the **whole history** (`fetch-depth: 0`) | No secret in any commit; findings are printed redacted ([`.gitleaks.toml`](../.gitleaks.toml) allows only the known fake test values) |
+| Tracked-file check | No `.env`, `rclone.conf`, kubeconfig, private key or service-account file is tracked |
+| [`check_workflow_policy.py`](../.github/scripts/check_workflow_policy.py) | The workflows' own security rules: read-only permissions, `packages: write` only for publishing, no `pull_request_target`, SHA-pinned actions, `GITHUB_TOKEN` only, `persist-credentials: false` |
+
+Details and test results: [SECURITY.md](SECURITY.md) §4.
 
 This job also checks, on a normal network, the `apt-get install libexpat1
 tini` line that could not run in the authoring sandbox

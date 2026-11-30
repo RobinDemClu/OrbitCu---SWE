@@ -1,14 +1,14 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **30 November 2026** (branch `feature/phase8-daily-automation`, stacked on
-> PR #18 (Phase 7), #17, #16, #15, #14 and #13).
+> Last updated: **30 November 2026** (branch `feature/phase9-security`, stacked on
+> PR #19 (Phase 8), #18, #17, #16, #15, #14 and #13).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
 
 ## 1. Summary
 
-The **application** works and is run by hand. Six infrastructure parts are
+The **application** works and is run by hand. Seven infrastructure parts are
 implemented:
 
 * **Phase 3 (Docker):** `Dockerfile`, `.dockerignore`, a dependency lock
@@ -43,6 +43,20 @@ implemented:
   27/27 script tests. **The pipeline ran for real in the container**, with
   real Planetary Computer downloads, incremental re-runs and the guard
   triggered by a real access failure ([OPERATIONS.md](OPERATIONS.md) §2.5).
+
+* **Phase 9 (secrets and security):**
+  * a credential inventory and rules;
+  * leak tests with real network attempts (no key printed by `firms`,
+    `statusmap`, `era5` or rclone);
+  * log redaction in the pipeline;
+  * gitleaks on the whole Git history, a tracked-credential-file check and
+    a workflow-policy check in CI (new job `security`);
+  * an image check for baked-in credentials;
+  * more `.gitignore` patterns;
+  * rotation and incident steps.
+
+  Every control was also tested against a deliberately broken case
+  ([SECURITY.md](SECURITY.md)).
 
 Not done:
 
@@ -84,6 +98,9 @@ cloud for real use.
 | Kubernetes manifests | `infra/kubernetes/` (`base/`, `kustomization.yaml`, `backfill-job.yaml`, `secret.example.yaml`, `test/`) | ✅ | Phase 7. Server dry run on Kubernetes 1.37; real Jobs on k3s: first run on empty storage, upload with a damaged file, loss of the PVC and restore, failure visible as `Failed`: **20/20**; `Forbid` scheduling verified; Pod Security `restricted` enforced. CI on Kind (with kubeconform). |
 | Daily pipeline | `infra/scripts/daily.sh`, `lib.sh` | ✅ | Phase 8. Independent steps, exit codes 0/3/1/75/143, JSON summary per run, cross-pod lock with heartbeat, empty-month guard, placeholders. 27/27 script tests; 22/22 cluster test (dry run in the pod). **Real run in the container**: Sentinel-2 image scores (139 images) ok; Sentinel-5P guard fired on a real access failure. FIRMS/CDS not run (no keys). |
 | Backfills | `infra/scripts/backfill.sh`, `infra/kubernetes/backfill-job.yaml` | ✅ | Phase 8. firms / s5p / images ranges; shares the lock and the guard with the daily run; tested with the fake CLI and in dry-run mode in Docker |
+| Secret scanning and workflow policy | `.gitleaks.toml`, `.github/scripts/check_workflow_policy.py`, CI job `security` | ✅ (local) | Phase 9. gitleaks: no leak in the history; 3/3 realistic fake secrets detected; policy: 7/7 deliberate violations caught. **First CI run pending** (with this PR). |
+| Log redaction | `infra/scripts/lib.sh` | ✅ | Phase 9. Secret values replaced by `***` in all run output; tested, and the test fails without the filter |
+| GitHub secret scanning / push protection | Repository settings | ❌ | Not confirmed as enabled; a repo admin turns it on ([SECURITY.md](SECURITY.md) §4) |
 | Failure notification | `ORBITCU_NOTIFY_URL` (Secret) | ✅ (local test only) | Posted to a local receiver in the tests; not tried against a real chat service |
 | Durable object storage (Azure Blob) | Azure resources | ⛔ | Needs team approval (uses Azure for Students credit) and an account owner |
 | Storage adapter | `infra/storage/` (`check_files.py`, `storage_sync.sh`, `rclone.conf.example`, `azure-lifecycle-policy.json`) | ✅ | Phase 6. End-to-end test against Azurite (Azure Blob emulator): **25/25 checks**, including loss and restore, no duplicates, versions kept, nothing deleted, damaged files never overwrite good copies, and a no-delete SAS. Two mutation tests prove the test catches regressions. 17 unit tests. Runs in CI. |
@@ -107,6 +124,7 @@ The infrastructure work did not change any application code.
 | G6 | Fusion, indices, copper estimate and trading have no CLI | They cannot be scheduled | Add commands as these modules mature |
 | G7 | No pinned dependencies in `pyproject.toml` | Local installs are not reproducible (the image is pinned since Phase 3) | CI records the resolved versions of each run (artifact `tests-py<version>`) |
 | G9 | **`s5p-batch` saves an empty month when no orbit file can be opened**, and exits 0. fsspec turns every open error (network, proxy, expired token) into `FileNotFoundError`, which `s5p_batch._with_retry` treats as "404, permanent". A finished month is then never downloaded again. **Seen for real** in Phase 8: 52/52 orbits "missing", an empty 2026-10 file, exit 0. | **Silent, permanent data gaps** after any network or access incident | Guarded on the infrastructure side by `daily.sh`/`backfill.sh` (empty file removed, step `partial`). Application fix, **tested** (the month is no longer saved; 76 tests pass), proposed to the code owners, **not applied**: see the patch below. |
+| G10 | `firms._get` catches only `ConnectionError`/`Timeout`; a rarer `requests` error could carry the URL, which contains `FIRMS_MAP_KEY` | A key in a traceback (not observed) | Catch `requests.RequestException` in `_get` (code owners); masked in automated runs by the log redaction ([SECURITY.md](SECURITY.md) S1) |
 | G8 | README said 24 tests, the report says 42, the real count is 55 | Confusing | README fixed; the LaTeX report still says 42 |
 
 ### Proposed fix for G9 (`src/orbitcu/ingest/s5p_batch.py`, function `ingest_month`)

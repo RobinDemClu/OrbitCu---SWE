@@ -401,3 +401,15 @@ Real runs in the OrbitCu image against Microsoft Planetary Computer
   it also caches the bad result.
 * R3 is now handled per step in `daily.sh` and was seen working on a real
   failure.
+
+## Addendum, 30 November 2026 (Phase 9: security)
+
+* The credential inventory is unchanged since §7: `FIRMS_MAP_KEY` and
+  `CDSAPI_KEY` are the only secrets read by the application. The new
+  analysis-script variables (`FIRMS_RAW`, `TCC_DIR`, `NOWCAST_EXTRA`, ...)
+  are paths and options.
+* The §7 concern about the FIRMS key in URLs was **tested**. On real network
+  failures the client never prints the URL; the team's code avoids it on
+  purpose. A narrower residual case is recorded as G10 / S1.
+* gitleaks found **no secret in the Git history** (97 non-merge commits; 93
+  have text changes).

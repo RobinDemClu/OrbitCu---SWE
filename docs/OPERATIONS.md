@@ -127,6 +127,10 @@ chat service.
   replaced files.
 * **SIGTERM** stops the running command (tini as PID 1). The interrupted step
   is recorded, the summary is written and the lock is released.
+* **Secrets never reach the logs.** All output of a run passes through a
+  filter that replaces the values of `FIRMS_MAP_KEY`, `CDSAPI_KEY`,
+  `ORBITCU_NOTIFY_URL` and `PC_SDK_SUBSCRIPTION_KEY` with `***` (Phase 9,
+  [SECURITY.md](SECURITY.md) §4).
 
 ### 2.4 Settings (ConfigMap `orbitcu-config`)
 
@@ -146,7 +150,7 @@ chat service.
 ### 2.5 Test results
 
 **Script tests** ([`infra/scripts/test_scripts.sh`](../infra/scripts/test_scripts.sh),
-with a fake `orbitcu`, inside the image, also in CI): **27/27**. They cover:
+with a fake `orbitcu`, inside the image, also in CI): **29/29** (27 in Phase 8, plus 2 for log redaction in Phase 9). They cover:
 
 * the dates: 2 December (refresh of November, image scores not due), 4
   January 2027 (image scores 2026–2027), 30 November;
