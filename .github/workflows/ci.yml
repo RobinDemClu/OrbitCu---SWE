@@ -99,3 +99,72 @@ jobs:
       # damaged files never overwrite good copies. No cloud account, no secret.
       - name: Storage round-trip test (Azurite)
         run: bash infra/storage/test_storage_roundtrip.sh orbitcu:ci
+
+  kubernetes:
+    name: Kubernetes manifests and cluster test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      KIND_VERSION: v0.33.0
+      KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install kind and kubeconform (pinned versions, checksums verified)
+        run: |
+          curl -sSfLo kind "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  kind" | sha256sum -c -
+          curl -sSfLo kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tgz" | sha256sum -c -
+          tar xzf kubeconform.tgz kubeconform
+          sudo install -m 0755 kind kubeconform /usr/local/bin/
+
+      - name: Render with kustomize and validate against the Kubernetes schemas
+        run: |
+          kubectl kustomize infra/kubernetes > rendered-prod.yaml
+          kubectl kustomize infra/kubernetes/test > rendered-test.yaml
+          kubeconform -strict -summary rendered-prod.yaml rendered-test.yaml \
+            infra/kubernetes/backfill-job.yaml infra/kubernetes/secret.example.yaml
+          bash -n infra/scripts/daily.sh
+          bash -n infra/kubernetes/test/test_cluster.sh
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the image for the cluster (not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: ghcr.io/robindemclu/orbitcu:dev
+          cache-from: type=gha
+
+      - name: Create a kind cluster and load the image
+        run: |
+          kind create cluster --name orbitcu-ci --wait 180s
+          kind load docker-image ghcr.io/robindemclu/orbitcu:dev --name orbitcu-ci
+          kubectl version
+
+      - name: Server-side dry run of the production manifests
+        run: |
+          kubectl apply -f infra/kubernetes/base/namespace.yaml
+          kubectl apply -k infra/kubernetes --dry-run=server
+          kubectl create -f infra/kubernetes/backfill-job.yaml --dry-run=server
+          kubectl delete namespace orbitcu --wait=true
+
+      # Real jobs on the cluster: first run on empty storage, upload with a damaged file,
+      # loss of the PVC and restore, a failure visible as a Failed Job (Azurite as storage).
+      - name: Cluster test (test overlay)
+        env:
+          KEEP_NAMESPACE: "1"     # keep resources for the diagnostics step below
+        run: bash infra/kubernetes/test/test_cluster.sh
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl -n orbitcu-test get all,pvc,events --sort-by=.lastTimestamp || true
+          kubectl -n orbitcu-test logs -l app.kubernetes.io/name=orbitcu --all-containers --tail=100 --prefix || true

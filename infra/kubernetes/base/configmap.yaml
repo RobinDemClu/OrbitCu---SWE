@@ -1,0 +1,22 @@
+# Non-secret settings. Keys (FIRMS_MAP_KEY, CDSAPI_KEY) are in the Secret
+# orbitcu-credentials, the storage credential in orbitcu-storage (docs/SECURITY.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orbitcu-config
+data:
+  # daily pipeline (infra/scripts/daily.sh)
+  ORBITCU_WORKDIR: /work
+  ORBITCU_STATUSMAP_MONTHS: "12"
+  ORBITCU_FIRMS_WORKERS: "4"
+  ORBITCU_S5P_WORKERS: "4"
+  ORBITCU_IMAGE_SCORES_WORKERS: "8"
+  ORBITCU_RUN_IMAGE_SCORES: "weekly"     # daily | weekly | never
+  ORBITCU_DRY_RUN: "0"                   # "1": print the CLI commands, run none
+  # durable storage (infra/storage/storage_sync.sh, docs/STORAGE.md)
+  RCLONE_CONFIG: /config/rclone.conf
+  RCLONE_REMOTE: "orbitcu-blob:orbitcu"
+  DATASET: "work"
+  LOCAL_DIR: /work
+  KEEP_VERSIONS: "0"                     # "0": no-delete SAS + Azure blob versioning; "1" otherwise
+  DRY_RUN: "0"                           # "1": storage upload/restore change nothing

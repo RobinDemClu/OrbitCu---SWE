@@ -138,12 +138,20 @@ This was tested ([DOCKER.md](DOCKER.md) §6).
 * `era5.py` uses `os.environ["CDSAPI_KEY"]`. A missing key raises `KeyError`
   with the variable **name** only, which is safe.
 
-## 6. Container and cluster hardening (planned, see the manifests)
+## 6. Container and cluster hardening (implemented, Phases 3 and 7)
 
-* Image (**implemented**, Phase 3): non-root UID 10001, no compilers, no secrets, tini as PID 1, pinned dependencies.
+* Image: non-root UID 10001, no compilers, no secrets, tini as PID 1, pinned dependencies.
 * Pods: `runAsNonRoot`, `allowPrivilegeEscalation: false`, all capabilities
   dropped, read-only root filesystem, `seccompProfile: RuntimeDefault`,
   `automountServiceAccountToken: false`.
+* Namespace `orbitcu` **enforces Pod Security `restricted`**. Kubernetes
+  rejects any pod that breaks the rules above. Tested: a privileged pod is
+  refused, and the OrbitCu pods are admitted ([KUBERNETES.md](KUBERNETES.md) §7).
+* `NetworkPolicy deny-all-ingress`: nothing can connect to the jobs. This is
+  enforced only by network plugins that support NetworkPolicies.
+* The storage Secret is mounted read-only, and only in the containers that
+  need it (`restore`, `upload`). The `pipeline` container receives only the
+  data-provider keys. The upload container mounts `/work` read-only.
 * Third-party images pinned to versions (`rclone/rclone:1.76.0`, Azurite `3.38.0` in tests); pin them by
   digest for stronger guarantees.
 * CI: no `pull_request_target`, no secrets in PR runs, actions pinned (SHA

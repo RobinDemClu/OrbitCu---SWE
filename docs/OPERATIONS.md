@@ -1,12 +1,15 @@
 # OrbitCu — Operations: Daily Run, Validation, Troubleshooting, Recovery
 
-> **Status:** the daily automation is **planned and not deployed**. Today,
-> every run is started by hand with the `orbitcu` CLI. The pipeline script
-> in §2 was tested in a locally built image in dry-run mode, with a missing
-> key and with SIGTERM. It has **never run against the real data APIs or on
-> a cluster**.
+> **Status (30 November 2026):** the CronJobs and the pipeline script exist
+> (Phase 7): [`infra/kubernetes/`](../infra/kubernetes/),
+> [`infra/scripts/daily.sh`](../infra/scripts/daily.sh). They were tested end
+> to end on a k3s cluster, and in CI on Kind, with the pipeline in **dry-run
+> mode** ([KUBERNETES.md](KUBERNETES.md) §7). They are **not deployed for
+> real use** anywhere yet, and the pipeline has **never run against the real
+> data APIs** from a container. Today the team still runs the CLI by hand.
+> Phase 8 covers real daily execution.
 
-## 1. Daily schedule (planned)
+## 1. Daily schedule
 
 | Time (UTC) | Object | What |
 |---|---|---|
@@ -19,86 +22,30 @@ timestamp in the data (`acquired_at`, `available_at`). Convert them to local
 time when reading `kubectl` output. For example, in Central Europe 06:30 UTC
 is 07:30 in winter and 08:30 in summer.
 
-## 2. Daily pipeline script (proposed `infra/scripts/daily.sh`)
+## 2. Daily pipeline script (`infra/scripts/daily.sh`)
 
-The script uses only existing commands with options verified against
+The script uses only existing CLI commands, with options verified against
 `--help`. It is sequential because the steps share storage and the code has
-no locking.
+no locking. It runs in the `pipeline` container of `orbitcu-daily`, from
+`/work`, and writes `logs/daily-<UTC time>.log` (uploaded with the data).
 
-```bash
-#!/usr/bin/env bash
-# OrbitCu daily pipeline. Calls only existing CLI commands.
-# Every step is incremental: finished months/years already on disk are skipped by the CLI.
-set -Eeuo pipefail
+| Order | Command (with defaults) | When |
+|---|---|---|
+| 1 | `orbitcu statusmap --start <previous month> --end <previous month> --refresh --firms-dir cache/firms_hist --out /tmp/refresh_status_map.html` | Days 1–5 of the month only |
+| 2 | `orbitcu statusmap --start <current month − 11> --end <current month> --firms-dir cache/firms_hist --out output/status_map.html --json output/status_map.json` | Every run |
+| 3 | `orbitcu s5p-batch --start <previous month> --end <current month> --out output` | Every run |
+| 4 | `orbitcu image-scores --start-year <year> --end-year <year> --out output/image_scores` (previous year too in January) | Mondays (`ORBITCU_RUN_IMAGE_SCORES=weekly`), or daily / never |
+| 5 | Log scan for `SKIPPED`, `RETRY LATER`, `could not be downloaded`, `orbits failed` → exit 3 | Every run |
 
-cd "${ORBITCU_WORKDIR:-/work}"
-mkdir -p logs output cache
-RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
-LOG="logs/daily-${RUN_ID}.log"
-exec > >(tee -a "$LOG") 2>&1
+Behaviour:
 
-child=0
-on_term() {
-  echo "[daily] termination signal received, stopping current step"
-  if [ "$child" -ne 0 ]; then kill -TERM "$child" 2>/dev/null || true; wait "$child" || true; fi
-  exit 143
-}
-trap on_term TERM INT
-
-run() {
-  echo "[daily] $(date -u +%H:%M:%S) + orbitcu $*"
-  if [ "${DRY_RUN:-0}" = "1" ]; then return 0; fi
-  orbitcu "$@" &
-  child=$!
-  local rc=0
-  wait "$child" || rc=$?
-  child=0
-  return "$rc"
-}
-
-month_start="$(date -u +%Y-%m-01)"
-cur="$(date -u +%Y-%m)"
-prev="$(date -u -d "${month_start} -1 month" +%Y-%m)"
-first="$(date -u -d "${month_start} -$(( ${ORBITCU_STATUSMAP_MONTHS:-12} - 1 )) month" +%Y-%m)"
-day="$(date -u +%-d)"
-dow="$(date -u +%u)"   # 1 = Monday
-year="$(date -u +%Y)"
-fw="${ORBITCU_FIRMS_WORKERS:-4}"
-
-echo "[daily] run ${RUN_ID}: current month ${cur}, previous ${prev}"
-
-# 1. VIIRS (FIRMS). statusmap never refreshes a past month once cached, so early in a
-#    month re-download the previous month to pick up its last hours.
-if [ "$day" -le 5 ]; then
-  run statusmap --start "$prev" --end "$prev" --refresh --firms-dir cache/firms_hist \
-      --out /tmp/refresh_status_map.html --workers "$fw"
-fi
-run statusmap --start "$first" --end "$cur" --firms-dir cache/firms_hist \
-    --out output/status_map.html --json output/status_map.json --workers "$fw"
-
-# 2. Sentinel-5P SO2 (unfinished months are redone, finished ones skipped)
-run s5p-batch --start "$prev" --end "$cur" --out output --workers "${ORBITCU_S5P_WORKERS:-4}"
-
-# 3. Sentinel-2 / Landsat heat scores: the current year is rescored on every call (costly)
-case "${ORBITCU_RUN_IMAGE_SCORES:-weekly}" in
-  daily) do_img=1 ;;
-  weekly) [ "$dow" = "1" ] && do_img=1 || do_img=0 ;;
-  *) do_img=0 ;;
-esac
-if [ "$do_img" = "1" ]; then
-  start_year="$year"
-  [ "$(date -u +%m)" = "01" ] && start_year=$(( year - 1 ))   # previous year is open until 31 Jan
-  run image-scores --start-year "$start_year" --end-year "$year" --out output/image_scores \
-      --workers "${ORBITCU_IMAGE_SCORES_WORKERS:-8}"
-fi
-
-# 4. Some commands print partial failures but exit 0: make them visible as a failed Job.
-if grep -Eq "SKIPPED|RETRY LATER|could not be downloaded|orbits failed" "$LOG"; then
-  echo "[daily] PARTIAL FAILURE: see lines above; the next run (or a Job retry) fills the gaps"
-  exit 3
-fi
-echo "[daily] $(date -u +%H:%M:%S) done"
-```
+* `set -Eeuo pipefail`: any failing command stops the run with its exit
+  code, and the Job retries.
+* SIGTERM (pod deletion, deadline) is forwarded to the running command; the
+  script exits with code 143.
+* `ORBITCU_DRY_RUN=1` prints the commands and runs none. It is used by the
+  test overlay. (Phase 2's draft called this `DRY_RUN`; it was renamed so
+  that it cannot be confused with the storage adapter's `DRY_RUN`.)
 
 ### Why each step is there, and what is left out
 
@@ -113,18 +60,21 @@ echo "[daily] $(date -u +%H:%M:%S) done"
 | **Not included:** `firms`, `s5p`, `optical`, `era5` | They overwrite per-window files or never refresh months (audit R5/R6). Use them by hand or in backfills. |
 | **Not included:** fusion, indices, copper estimate, trading, dashboard | No CLI command exists yet. Add them as script steps when they do. |
 
-### Test results of the script (27 November 2026, local image, no cluster)
+### Test results of the script
 
 * `bash -n`: syntax OK.
-* `DRY_RUN=1 ORBITCU_RUN_IMAGE_SCORES=daily`: printed `statusmap --start 2025-12
+* Phase 2 draft, then with `DRY_RUN=1` (now `ORBITCU_DRY_RUN=1`) and `ORBITCU_RUN_IMAGE_SCORES=daily`: printed `statusmap --start 2025-12
   --end 2026-11 ...`, `s5p-batch --start 2026-10 --end 2026-11 ...` and
   `image-scores --start-year 2026 --end-year 2026 ...`, then exit 0.
 * No `FIRMS_MAP_KEY`: `RuntimeError: FIRMS_MAP_KEY is not set`, script exit 1,
   and the log file was written to `logs/`.
 * `docker stop` during a step: "termination signal received", exit 143, with
   no wait for SIGKILL.
-* **Not tested:** the days 1–5 refresh branch (the test date was 27 November),
-  and real downloads.
+* On the k3s cluster (Phase 7), in dry-run mode inside the CronJob's pod
+  (non-root, read-only root filesystem, Pod Security `restricted`): Job
+  `Complete`, and the commands listed in `kubectl logs`.
+* **Not tested:** the days 1–5 refresh branch (the test dates were 27 and
+  30 November), and real downloads (Phase 8).
 
 ## 3. Routine operations
 
@@ -173,9 +123,14 @@ a team chat webhook).
 All three commands are resumable. If the Job hits its deadline or fails,
 create it again and it continues where it stopped.
 
-## 5. Validation plan (Phase 10, to run on Kind once implemented)
+## 5. Validation plan (Phase 10)
 
-None of these steps has been run yet. Record the results in
+The automated cluster test ([KUBERNETES.md](KUBERNETES.md) §7) and the
+storage test ([STORAGE.md](STORAGE.md) §10) already cover part of this plan
+**with test data and an emulator**: steps 2, 3, 4, 8, 10 and 11, a failure
+made visible with a wrong *storage* key (step 6 variant), and the `Forbid`
+scheduling. The steps below must still be run **with real downloads, real
+keys and the real storage account** once those exist. Record the results in
 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 | # | Test | How | Expected |

@@ -1,14 +1,14 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **29 November 2026** (branch `feature/phase6-storage`, stacked on
-> PR #16 (Phase 5), #15 (Phase 4), #14 (Phase 3) and #13 (Phase 2)).
+> Last updated: **30 November 2026** (branch `feature/phase7-kubernetes`, stacked on
+> PR #17 (Phase 6), #16 (Phase 5), #15 (Phase 4), #14 (Phase 3) and #13 (Phase 2)).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
 
 ## 1. Summary
 
-The **application** works and is run by hand. Four infrastructure parts are
+The **application** works and is run by hand. Five infrastructure parts are
 implemented:
 
 * **Phase 3 (Docker):** `Dockerfile`, `.dockerignore`, a dependency lock
@@ -26,10 +26,16 @@ implemented:
   verifies, against Azure Blob, S3 or a local disk. It is tested end to end
   against the Azure Blob emulator, in CI too ([STORAGE.md](STORAGE.md) §10).
   **The real Azure account is not created** (team approval needed).
+* **Phase 7 (Kubernetes):** `infra/kubernetes/` (namespace with Pod Security
+  `restricted`, NetworkPolicy, ConfigMap, PVC, the daily and upload
+  CronJobs, a backfill Job, a test overlay) and `infra/scripts/daily.sh`.
+  Tested on a real k3s v1.37 cluster: server dry run, an end-to-end test of
+  20/20 checks, and the `Forbid` scheduling. CI runs it on Kind. The pipeline
+  has only run in **dry-run mode** on a cluster ([KUBERNETES.md](KUBERNETES.md) §7).
 
-The rest (Kubernetes manifests, the cloud storage account, daily
-automation) is **designed and documented but not implemented**: there is no
-`infra/kubernetes/`, no `infra/scripts/` and no cloud resource. Nothing has been deployed to any cluster or cloud.
+Not done: **real daily runs** (Phase 8: real downloads from a container,
+backfill procedure, monitoring), the **cloud storage account**, and an
+**always-on machine** to run the CronJobs. No cloud resource exists. Nothing has been deployed to any cluster or cloud.
 
 ## 2. Existing functionality (verified)
 
@@ -58,8 +64,8 @@ automation) is **designed and documented but not implemented**: there is no
 | Image publishing workflow | `.github/workflows/docker-publish.yml`, `.github/scripts/check_release_version.py` | ✅ (not yet run for real) | Phase 5. Schema-valid, SHA-pinned; `packages: write` only on the publish job; publishes only after CI passes; verifies the pushed image by digest. Push path tested against a local registry. The PR runs a dry run. |
 | Published image | `ghcr.io/robindemclu/orbitcu:<sha>` | ❌ | Created by the first push to `main` after merge |
 | Package visibility public | GHCR package settings | ❌ | The owner (`RobinDemClu`) does it once after the first publish ([CI_CD.md](CI_CD.md) §4) |
-| Kubernetes manifests | `infra/kubernetes/*.yaml` | 🧪 | Structural checks passed; `kubectl kustomize`, kubeconform and `apply --dry-run=server` **not run** |
-| Daily pipeline script | `infra/scripts/daily.sh` | 🧪 | Dry run, missing-key and SIGTERM tests passed in the local image; no real API run |
+| Kubernetes manifests | `infra/kubernetes/` (`base/`, `kustomization.yaml`, `backfill-job.yaml`, `secret.example.yaml`, `test/`) | ✅ | Phase 7. Server dry run on Kubernetes 1.37; real Jobs on k3s: first run on empty storage, upload with a damaged file, loss of the PVC and restore, failure visible as `Failed`: **20/20**; `Forbid` scheduling verified; Pod Security `restricted` enforced. CI on Kind (with kubeconform). |
+| Daily pipeline script | `infra/scripts/daily.sh` | ✅ (dry run only) | Phase 7, first version. Ran inside the CronJob on a cluster in dry-run mode; missing-key and SIGTERM tests in Docker. **No real API run yet** (Phase 8). |
 | Durable object storage (Azure Blob) | Azure resources | ⛔ | Needs team approval (uses Azure for Students credit) and an account owner |
 | Storage adapter | `infra/storage/` (`check_files.py`, `storage_sync.sh`, `rclone.conf.example`, `azure-lifecycle-policy.json`) | ✅ | Phase 6. End-to-end test against Azurite (Azure Blob emulator): **25/25 checks**, including loss and restore, no duplicates, versions kept, nothing deleted, damaged files never overwrite good copies, and a no-delete SAS. Two mutation tests prove the test catches regressions. 17 unit tests. Runs in CI. |
 | Backup / second copy | – | ❌ | Not configured. Supported by the adapter (a second `RCLONE_REMOTE`, for example an external drive, [STORAGE.md](STORAGE.md) §11) |
@@ -94,10 +100,10 @@ The infrastructure work did not change any application code.
    GitHub run green). **Remaining:** a repo admin turns on branch protection on
    `main`, requiring the 4 CI checks. This matters more now, because every
    push to `main` publishes an image.
-4. Add `infra/kubernetes/` and `infra/scripts/daily.sh`, plus a
-   `k8s-manifests` job in `ci.yml` (kustomize build and kubeconform). Add
-   `COPY infra/scripts/ infra/scripts/` to the `Dockerfile` in the same change,
-   because the planned CronJob runs `/app/infra/scripts/daily.sh`.
+4. ~~Add `infra/kubernetes/`, `infra/scripts/daily.sh` and a Kubernetes CI
+   job~~ (done, Phase 7). **Remaining:** Phase 8, real daily runs: one real
+   pipeline run in a container with real keys, then a deployment on an
+   always-on machine.
 5. ~~Add `docker-publish.yml`~~ (done, Phase 5). **Remaining:** merge into
    `main` (this publishes the first image), check the "Publish image" run,
    make the package public, and optionally tag `v0.1.0` as the first release

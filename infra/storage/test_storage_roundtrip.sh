@@ -61,7 +61,11 @@ tree_hash() {  # checksum of all data files except logs, damaged and temporary f
 step "Start Azurite ($AZURITE_IMAGE) and create the container"
 docker run -d --name "$AZ" -e AZURITE_ACCOUNTS="$ACCOUNT:$ACCOUNT_KEY" "$AZURITE_IMAGE" azurite-blob --blobHost 0.0.0.0 --loose --skipApiVersionCheck > /dev/null
 for _ in $(seq 1 30); do rcl lsd orbitcu-blob: > /dev/null 2>&1 && break; sleep 1; done
+store restore > "$TMP/r0.log" 2>&1 && fail "restore against a missing container succeeded" \
+  || { grep -q "not found: create it first" "$TMP/r0.log" && pass "missing container: restore fails with a clear message" || fail "missing-container message"; }
 rcl mkdir orbitcu-blob:orbitcu
+store restore > /dev/null 2>&1 && [ -z "$(ls -A "$WORK")" ] && pass "first run: restore from an empty container succeeds and restores nothing" \
+  || fail "restore from an empty container"
 
 step "Create a small data set with the CLI's real layout"
 py - <<'EOF'

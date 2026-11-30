@@ -49,11 +49,14 @@ All commands and options are described in the report, section "Using the code".
 
 ## Infrastructure
 
-> **Status (29 November 2026): Docker image, CI and the image-publishing
-> workflow are implemented; the rest is designed and documented, not
-> implemented.** Runs are still started by hand. No image has been published
-> yet (the first one is published when the workflow reaches `main`), and
-> there is no Kubernetes manifest yet. See
+> **Status (30 November 2026): Docker image, CI, image publishing, the
+> durable-storage adapter and the Kubernetes manifests are implemented and
+> tested** (Kubernetes on a local k3s cluster and in CI on Kind, with the
+> pipeline in dry-run mode). **Nothing is deployed for real use yet:** that
+> needs an always-on machine, the Azure storage account and real keys (team
+> decisions). Runs are still started by hand, and no image has been
+> published yet (the first one is published when the workflow reaches
+> `main`). See
 > [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for what
 > exists, what was tested and what remains.
 
@@ -65,7 +68,7 @@ All commands and options are described in the report, section "Using the code".
 | CI (**implemented**) | [`ci.yml`](.github/workflows/ci.yml): pytest on Python 3.10/3.12/3.14 and a Docker build with smoke tests, on every PR and push to `developpement`/`main`; no secrets, SHA-pinned actions | [`docs/CI_CD.md`](docs/CI_CD.md) |
 | Image publishing (**implemented**) | [`docker-publish.yml`](.github/workflows/docker-publish.yml): push to `main` or tag `vX.Y.Z` → CI → GHCR, built-in `GITHUB_TOKEN` | [`docs/CI_CD.md`](docs/CI_CD.md) |
 | Container image | `ghcr.io/robindemclu/orbitcu:<commit-sha>` (immutable), `:X.Y.Z` for releases, `:main`; no `latest` (none published yet) | [`docs/CI_CD.md`](docs/CI_CD.md#image-naming-convention) |
-| Kubernetes and daily schedule | CronJob `orbitcu-daily` 06:30 UTC (`concurrencyPolicy: Forbid`), upload 12:00 UTC, manual backfill Job | [`docs/KUBERNETES.md`](docs/KUBERNETES.md) |
+| Kubernetes and daily schedule (**implemented**, not deployed) | [`infra/kubernetes/`](infra/kubernetes/): CronJob `orbitcu-daily` 06:30 UTC (`Forbid`, restore + [`daily.sh`](infra/scripts/daily.sh)), `orbitcu-upload` 12:00 UTC, manual backfill Job; Pod Security `restricted` | [`docs/KUBERNETES.md`](docs/KUBERNETES.md) |
 | Storage (**adapter implemented**, account not created) | [`infra/storage/`](infra/storage/): pre-upload check + inventory, copy-only upload with kept versions, restore, verify; Azure Blob (or S3 / local disk); tested against the Azure Blob emulator in CI | [`docs/STORAGE.md`](docs/STORAGE.md) |
 | Secrets | Kubernetes Secrets from git-ignored local files; no keys in CI or images | [`docs/SECURITY.md`](docs/SECURITY.md) |
 | Local set-up | Python, Docker, Kind | [`docs/ENVIRONMENT_SETUP.md`](docs/ENVIRONMENT_SETUP.md) |
@@ -84,12 +87,20 @@ Results land in `work/output/` and downloads in `work/cache/` (git-ignored).
 Windows PowerShell: use `"${PWD}/work:/work"`. More examples, exit codes and
 troubleshooting: [`docs/DOCKER.md`](docs/DOCKER.md).
 
-### Kubernetes (planned, not available yet)
+### Kubernetes
+
+Test it locally on Kind (no key, no cloud account; storage is an in-cluster
+emulator and the pipeline runs in dry-run mode):
 
 ```bash
-kubectl apply -k infra/kubernetes
-kubectl -n orbitcu create job --from=cronjob/orbitcu-daily orbitcu-daily-manual-1
+kind create cluster --name orbitcu-test
+docker build -t ghcr.io/robindemclu/orbitcu:dev .
+kind load docker-image ghcr.io/robindemclu/orbitcu:dev --name orbitcu-test
+bash infra/kubernetes/test/test_cluster.sh
 ```
+
+Deploying for real (Secrets, image tag, `kubectl apply -k infra/kubernetes`) is
+described in [`docs/KUBERNETES.md`](docs/KUBERNETES.md#4-deploy).
 
 Troubleshooting for common errors (missing keys, registry not found, scipy
 missing for the tests, FIRMS quota) is in

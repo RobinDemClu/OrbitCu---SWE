@@ -11,8 +11,10 @@
 > * **Not created:** the real Azure Storage account. It uses Azure for
 >   Students credit, so it needs team approval (§9). Until it exists, the
 >   downloads stay only on team laptops, which is **not backed up**.
-> * **Planned (Phase 7):** the Kubernetes jobs that run these tools every day
->   ([KUBERNETES.md](KUBERNETES.md)).
+> * **Kubernetes (Phase 7):** the CronJobs `orbitcu-daily` (restore) and
+>   `orbitcu-upload` (check + upload) run these tools. They were tested on a
+>   real cluster with an in-cluster Azurite, including the loss of the PVC
+>   ([KUBERNETES.md](KUBERNETES.md) §7).
 
 ## 1. What the CLI writes (verified in the code)
 
@@ -242,7 +244,7 @@ export RCLONE_CONFIG="$PWD/rclone.conf" RCLONE_REMOTE=orbitcu-blob:orbitcu LOCAL
 sh infra/storage/storage_sync.sh upload
 ```
 
-### In Kubernetes (Phase 7)
+### In Kubernetes
 
 Each day, before the pipeline, `restore` runs (a no-op when the PVC is
 intact). After the pipeline, `check_files.py` runs, then `upload`. See
@@ -356,11 +358,12 @@ bash infra/storage/test_storage_roundtrip.sh orbitcu:dev
 ```
 
 Each run creates a **throw-away Azurite account with a random key**, so no
-key is stored in the repository. Result in the authoring sandbox: **all 25
-checks passed.**
+key is stored in the repository. Result in the authoring sandbox: **all 27
+checks passed** (25 in Phase 6, plus 2 for the first run in Phase 7).
 
 | Step | What happens | Result |
 |---|---|---|
+| 0 | Restore when the container does not exist yet / exists but is empty (Phase 7) | Missing container: fails with "not found: create it first"; empty container: succeeds and restores nothing (first run) |
 | Set-up | 9 files with the CLI's layouts: 3 FIRMS months with `acquired_at`/`available_at`, a Sentinel-5P month, a real GeoTIFF clip, an image-score year, a status map, **1 truncated Parquet** and **1 unfinished `.tmp`** | Created |
 | 1 | `check_files.py` | Truncated file detected (`Parquet magic bytes not found in footer`) and excluded; inventory with tier, source, site and month |
 | 2 | `upload` | 9 objects (7 good data files + 2 storage logs); damaged and `.tmp` files not uploaded; `verify` OK |
@@ -399,7 +402,7 @@ publish.
 * Network outages in the middle of an upload. rclone copies each file
   completely or not at all, and a re-run completes the rest, but this was
   not simulated.
-* Kubernetes integration (Phase 7).
+* Kubernetes integration with the real Azure account (the cluster test used Azurite).
 
 ## 11. Recovery runbooks
 
