@@ -428,7 +428,7 @@ copy:
 
 | Where | Cost | How |
 |---|---|---|
-| A second Azure account or container in another region, or another provider (Cloudflare R2, Backblaze B2) | Low, check the provider | **Weekly `orbitcu-backup` CronJob** ([`backup-cronjob.yaml`](../infra/kubernetes/backup-cronjob.yaml), opt-in, Sundays 14:00 UTC). The remote is defined by rclone environment variables in the Secret `orbitcu-backup`. |
+| A second Azure account or container in another region, or another provider (Cloudflare R2, Backblaze B2) | Low, check the provider | **Weekly `orbitcu-backup` CronJob** ([`backup-cronjob.yaml`](../infra/kubernetes/backup-cronjob.yaml), opt-in, Sundays 15:30 UTC, after the latest possible end of that day's upload). The remote is defined by rclone environment variables in the Secret `orbitcu-backup`. |
 | An external drive kept by a team member | \$0 | On a laptop, monthly: `RCLONE_REMOTE=orbitcu-blob:orbitcu BACKUP_REMOTE=drive:/media/<you>/orbitcu-backup sh infra/storage/storage_sync.sh backup`, with a `[drive] type = local` remote in `rclone.conf` |
 
 Each backup run copies only new or changed files. It never deletes data,

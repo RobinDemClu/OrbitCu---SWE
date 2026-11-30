@@ -1,4 +1,7 @@
 # Daily upload of /work to durable storage (docs/STORAGE.md):
+#   0. wait    while a daily or backfill run holds the run lock (/work/.orbitcu.lock with a
+#              heartbeat younger than 15 min), so files are never uploaded half-written;
+#              gives up after 90 min (exit 75, Job Failed, reason in the log)
 #   1. check   check_files.py: damaged files -> exclude list (never uploaded over good copies),
 #              inventory CSV; also copies the storage adapter for the rclone container
 #   2. upload  storage_sync.sh upload: copy only, never deletes
@@ -44,6 +47,13 @@ spec:
                 - -c
                 - >-
                   cp /app/infra/storage/storage_sync.sh /tools/ &&
+                  i=0;
+                  while [ -d /work/.orbitcu.lock ] &&
+                  [ $(( $(date +%s) - $(cat /work/.orbitcu.lock/heartbeat 2>/dev/null || echo 0) )) -lt 900 ]; do
+                  if [ $i -ge 180 ]; then echo "a pipeline run has held the lock for 90 min: upload skipped"; exit 75; fi;
+                  [ $i -gt 0 ] || echo "WAITING: a pipeline run holds /work/.orbitcu.lock; the upload starts when it ends";
+                  i=$((i+1)); sleep 30;
+                  done &&
                   python /app/infra/storage/check_files.py /work
                   --exclude-out /work/logs/storage/exclude.txt
                   --inventory-out /work/logs/storage/inventory.csv

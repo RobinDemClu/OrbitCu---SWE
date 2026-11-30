@@ -18,7 +18,8 @@ metadata:
   labels:
     app.kubernetes.io/part-of: orbitcu
 spec:
-  schedule: "0 14 * * 0"            # Sundays 14:00 UTC, after that day's upload (12:00)
+  schedule: "30 15 * * 0"           # Sundays 15:30 UTC, after that day's upload at its latest
+                                    # (start by 13:00 + 2 h deadline = 15:00), so it never overlaps it
   timeZone: "Etc/UTC"
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 7200

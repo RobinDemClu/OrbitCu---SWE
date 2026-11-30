@@ -7,7 +7,7 @@
 >
 > * server-side dry run against the Kubernetes **1.37** API;
 > * an end-to-end test with real Jobs on a k3s v1.37.2 cluster, in a namespace
->   that enforces Pod Security `restricted` (22/22 checks in Phase 8, §7);
+>   that enforces Pod Security `restricted` (24/24 checks since Phase 12, §7);
 > * a scheduling test of `concurrencyPolicy: Forbid`.
 >
 > CI runs the same test on a Kind cluster for every pull request.
@@ -243,12 +243,13 @@ is part of the manifests. CI runs the same test on Kind (§8).
 | `backfill-job.yaml` and `secret.example.yaml`, server dry run | Accepted |
 | Pod Security `restricted` enforced | A privileged pod is **refused** in the namespace; all OrbitCu pods and the test Azurite are admitted |
 | kubeconform schema check | **Not run in the sandbox** (GHCR blocked); runs in CI |
-| **End-to-end test** (`test_cluster.sh`) | **22/22 checks passed** (20 in Phase 7, plus 2 in Phase 8) |
+| **End-to-end test** (`test_cluster.sh`) | **24/24 checks passed** (20 in Phase 7, 2 in Phase 8, 2 in Phase 12) |
 | – deployment | Test overlay applied in `orbitcu-test`, Pod Security label checked; Azurite running as non-root; both CronJobs: `Forbid`, the right schedule, `Etc/UTC` |
 | – 1. first daily run on empty storage and an empty PVC | Job `Complete` (tools → restore → pipeline); `kubectl logs` shows the dry-run commands; the pod runs as UID 10001 |
 | – 1. summary (Phase 8) | `logs/last-daily.json` on the PVC: status `ok`, 3 steps, 3 documented placeholders |
 | – 1b. lock across pods (Phase 8) | A lock with a fresh heartbeat, created by another pod: the daily Job **does not start the pipeline** (exit 75, `Failed`, "ANOTHER RUN IS ACTIVE" in its log) |
 | – 2. upload | With a status map, a good Parquet and a truncated Parquet on the PVC: Job `Complete`; the check step flags the truncated file; the upload copies the rest |
+| – 2b. upload and the run lock (Phase 12) | A lock with a fresh heartbeat held by another pod: the upload Job **waits** ("WAITING" in its `check` log, still running after 45 s); once the lock is released it completes |
 | – 3. loss of the PVC | CronJobs, Jobs and **PVC deleted**, manifests applied again, daily run on the new empty PVC: Job `Complete`, **all good files restored**, the damaged file not (it was never stored) |
 | – 4. failure visibility | Wrong storage key: Job **`Failed`** in `kubectl get jobs`; the cause is in the `restore` container's log |
 | **Scheduling with `Forbid`** (a copy of the CronJob every minute, with a job lasting 150 s) | Job of 03:33 ran 150 s; the 03:34 trigger was **skipped**; the missed 03:35 run started only **after** the first ended. **Never two active jobs.** |

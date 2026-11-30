@@ -107,6 +107,11 @@ chat service.
     taken over.
   * A backfill that has been running for 22 h but is alive is respected.
   * The lock is never uploaded or restored.
+  * The **upload** waits while a run holds the lock (fresh heartbeat), so a
+    file is never uploaded half-written; it gives up after 90 min (exit 75).
+    The weekly backup starts at 15:30 UTC on Sundays, after the latest
+    possible end of that day's upload (Phase 12,
+    [VALIDATION.md](VALIDATION.md) §8).
 * **Empty Sentinel-5P months (data-loss bug found in Phase 8).**
   1. fsspec reports *every* error when opening a file (network, proxy, expired
      token) as `FileNotFoundError`.
@@ -166,7 +171,7 @@ with a fake `orbitcu`, inside the image, also in CI): **29/29** (27 in Phase 8, 
 * `backfill.sh` (argument checks, ranges, map not overwritten, lock shared
   with daily).
 
-**Cluster test** ([KUBERNETES.md](KUBERNETES.md) §7): **22/22**, with the
+**Cluster test** ([KUBERNETES.md](KUBERNETES.md) §7): **22/22** at the time (24/24 since Phase 12), with the
 pipeline in dry-run mode inside the real CronJob pod. It includes the summary
 JSON on the PVC, and a lock held by another pod stopping the daily Job
 (exit 75, reason in its log).
@@ -223,7 +228,13 @@ one team member checks `kubectl -n orbitcu get jobs` every morning; a Job
 Backfills are **separate from the daily run**, which only looks at the last
 months. They run through [`backfill.sh`](../infra/scripts/backfill.sh), with
 the same lock, step report, summary JSON (`logs/runs/backfill-*.json`) and
-empty-month guard:
+empty-month guard.
+
+**When to start one:** not between 12:00 and 15:00 UTC, while the upload may
+run. The upload waits for a backfill that is already running, but a
+backfill started *during* an upload is not blocked by it
+([VALIDATION.md](VALIDATION.md) §8).
+
 
 | Source | Arguments | Runs |
 |---|---|---|

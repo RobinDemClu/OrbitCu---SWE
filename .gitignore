@@ -25,3 +25,16 @@ credentials.json
 /work/
 /logs/
 *.tmp
+
+# Raw satellite and climate files, wherever `--out` / `--data` points (Phase 12):
+# never in Git. Downloads belong in output/ or cache/ (ignored above) and in durable storage.
+*.tif
+*.tiff
+*.jp2
+*.nc
+*.grib
+*.grib2
+*.h5
+*.hdf
+*.SAFE/
+*.zarr/
