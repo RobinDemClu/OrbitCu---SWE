@@ -23,6 +23,9 @@ YEAR="${YEAR:-$(( $(date -u +%Y) - 1 ))}"
 FAIL_YEAR=$(( YEAR - 1 ))
 fails=0
 k() { $KUBECTL -n "$NS" "$@"; }
+# The Azure Blob emulator (Azurite) rejects server-side copies ("CannotVerifyCopySource") when it
+# is addressed by a DNS name, so the test endpoints use the Service ClusterIP. Real Azure is unaffected.
+azurite_ip() { k get svc "$1" -o jsonpath='{.spec.clusterIP}'; }
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
 step() { echo; echo "== $*"; }
@@ -150,8 +153,8 @@ if $KUBECTL get namespace "$NS" > /dev/null 2>&1; then $KUBECTL delete namespace
 $KUBECTL apply -k "$K8S_DIR/test" > /dev/null
 ACCOUNT=orbitcutest; KEY="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
 k create secret generic azurite-account --from-literal=AZURITE_ACCOUNTS="$ACCOUNT:$KEY" > /dev/null
-printf '[orbitcu-blob]\ntype = azureblob\naccount = %s\nkey = %s\nendpoint = http://azurite.%s.svc.cluster.local:10000/%s\n' \
-  "$ACCOUNT" "$KEY" "$NS" "$ACCOUNT" | k create secret generic orbitcu-storage --from-file=rclone.conf=/dev/stdin > /dev/null
+printf '[orbitcu-blob]\ntype = azureblob\naccount = %s\nkey = %s\nendpoint = http://%s:10000/%s\n' \
+  "$ACCOUNT" "$KEY" "$(azurite_ip azurite)" "$ACCOUNT" | k create secret generic orbitcu-storage --from-file=rclone.conf=/dev/stdin > /dev/null
 k create secret generic orbitcu-credentials --from-literal=FIRMS_MAP_KEY=dummy-not-a-key > /dev/null
 [ -n "${PROXY_CA_FILE:-}" ] && k create configmap proxy-ca --from-file=ca.crt=/dev/stdin < "$PROXY_CA_FILE" > /dev/null
 configure
@@ -268,17 +271,18 @@ spec:
 EOF
 BKEY="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
 k create secret generic azurite-backup-account --from-literal=AZURITE_ACCOUNTS="orbitcubackup:$BKEY" > /dev/null
-k create secret generic orbitcu-backup --from-literal=RCLONE_CONFIG_ORBITCU_BACKUP_TYPE=azureblob \
-  --from-literal=RCLONE_CONFIG_ORBITCU_BACKUP_ACCOUNT=orbitcubackup --from-literal=RCLONE_CONFIG_ORBITCU_BACKUP_KEY="$BKEY" \
-  --from-literal=RCLONE_CONFIG_ORBITCU_BACKUP_ENDPOINT="http://azurite-backup.$NS.svc.cluster.local:10000/orbitcubackup" > /dev/null
+k create secret generic orbitcu-backup --from-literal=RCLONE_CONFIG_BACKUP_TYPE=azureblob \
+  --from-literal=RCLONE_CONFIG_BACKUP_ACCOUNT=orbitcubackup --from-literal=RCLONE_CONFIG_BACKUP_KEY="$BKEY" \
+  --from-literal=RCLONE_CONFIG_BACKUP_ENDPOINT="http://$(azurite_ip azurite-backup):10000/orbitcubackup" > /dev/null
 k rollout status deployment/azurite-backup --timeout=180s > /dev/null
-rclone_run mk-b orbitcu-storage mkdir orbitcu-backup:orbitcu-backup > /dev/null || true
+rclone_run mk-b orbitcu-storage mkdir backup:orbitcu-backup > /dev/null || true
 manifest_json "$LOCAL_K8S_DIR/backup-cronjob.yaml" | edit_pod orbitcu-backup '{}' | k apply -f - > /dev/null
 k create job --from=cronjob/orbitcu-upload up-3 > /dev/null; wait_job up-3 300 > /dev/null
 k create job --from=cronjob/orbitcu-backup backup-1 > /dev/null
 r="$(wait_job backup-1 600)"; logb="$(k logs job/backup-1 2>&1 || true)"
 [ "$r" = Complete ] && grep -q "OK: the backup holds every stored file" <<< "$logb" \
-  && pass "backup CronJob: backup + verify-backup OK ($(grep -oE "objects in the backup: [^)]*\)" <<< "$logb"))" || fail "backup: $r"
+  && pass "backup CronJob: backup + verify-backup OK ($(grep -oE "objects in the backup: [^)]*\)" <<< "$logb"))" \
+  || { fail "backup: $r"; tail -n 15 <<< "$logb" | sed 's/^/      /'; }
 
 step "10. Disaster: primary storage AND PVC lost -> restore from the backup"
 rclone_run purge orbitcu-storage purge orbitcu-blob:orbitcu > /dev/null && pass "primary storage container destroyed" || fail "purge"
@@ -286,7 +290,8 @@ k delete cronjob orbitcu-daily orbitcu-upload > /dev/null; k delete job --all --
 k delete pvc orbitcu-work --wait=true > /dev/null && pass "PVC destroyed"
 $KUBECTL apply -k "$K8S_DIR/test" > /dev/null; configure
 manifest_json "$LOCAL_K8S_DIR/restore-from-backup-job.yaml" | edit_pod rfb '{}' | k apply -f - > /dev/null
-[ "$(wait_job rfb 600)" = Complete ] && pass "restore-from-backup Job Complete" || fail "restore from backup"
+[ "$(wait_job rfb 600)" = Complete ] && pass "restore-from-backup Job Complete" \
+  || { fail "restore from backup"; k logs job/rfb --all-containers 2>&1 | tail -n 15 | sed 's/^/      /'; }
 [ "$(awk -v f="$scores_file" '$1==f {print $3}' <<< "$(file_info 10)")" = "$rows1" ] && pass "real data back on the PVC from the backup" || fail "data not restored from backup"
 rclone_run mk-2 orbitcu-storage mkdir orbitcu-blob:orbitcu > /dev/null
 k create job --from=cronjob/orbitcu-upload up-4 > /dev/null

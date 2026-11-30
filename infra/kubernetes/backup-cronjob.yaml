@@ -3,9 +3,10 @@
 #
 #   1. Second storage: another Azure account/container, an S3-compatible bucket, ... The backup
 #      remote is defined by rclone environment variables in the Secret orbitcu-backup, e.g. a
-#      git-ignored file .env.backup with:
-#        RCLONE_CONFIG_ORBITCU_BACKUP_TYPE=azureblob
-#        RCLONE_CONFIG_ORBITCU_BACKUP_SAS_URL=https://<other-account>.blob.core.windows.net/orbitcu-backup?<sas>
+#      git-ignored file .env.backup with (the remote is named "backup": rclone remotes defined by
+#      environment variables cannot contain "-"):
+#        RCLONE_CONFIG_BACKUP_TYPE=azureblob
+#        RCLONE_CONFIG_BACKUP_SAS_URL=https://<other-account>.blob.core.windows.net/orbitcu-backup?<sas>
 #      kubectl -n orbitcu create secret generic orbitcu-backup --from-env-file=.env.backup
 #   2. kubectl -n orbitcu apply -f infra/kubernetes/backup-cronjob.yaml   (set the image tag first)
 #   3. Restore from the backup if the primary storage is lost: docs/STORAGE.md section 11.
@@ -68,7 +69,7 @@ spec:
                 - secretRef: {name: orbitcu-backup}
               env:
                 - {name: HOME, value: /tmp}
-                - {name: BACKUP_REMOTE, value: "orbitcu-backup:orbitcu-backup"}
+                - {name: BACKUP_REMOTE, value: "backup:orbitcu-backup"}
               volumeMounts:
                 - {name: tmp, mountPath: /tmp}
                 - {name: tools, mountPath: /tools, readOnly: true}

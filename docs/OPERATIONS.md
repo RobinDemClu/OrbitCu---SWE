@@ -258,29 +258,80 @@ On a laptop, the same backfill runs with Docker:
 docker run --rm --env-file .env -v "$PWD/work:/work" --entrypoint /usr/bin/tini orbitcu:dev -- /bin/bash /app/infra/scripts/backfill.sh s5p 2022-01 2026-10
 ```
 
-## 5. Validation plan (Phase 10)
+## 5. Validation (Phase 10)
 
-The automated cluster test ([KUBERNETES.md](KUBERNETES.md) §7) and the
-storage test ([STORAGE.md](STORAGE.md) §10) already cover part of this plan
-**with test data and an emulator**: steps 2, 3, 4, 8, 10 and 11, a failure
-made visible with a wrong *storage* key (step 6 variant), and the `Forbid`
-scheduling. The steps below must still be run **with real downloads, real
-keys and the real storage account** once those exist. Record the results in
-[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+### 5.1 How it was run
 
-| # | Test | How | Expected |
+[`infra/kubernetes/test/validate_phase10.sh`](../infra/kubernetes/test/validate_phase10.sh)
+runs the whole checklist on a real cluster, with **real satellite downloads**:
+
+* the production manifests through the test overlay (namespace
+  `orbitcu-test`, Pod Security `restricted`);
+* a real backfill Job of the Sentinel-2 image scores of one smelter
+  (`PL-GLOGOW`, 2025, then 2024) from Microsoft Planetary Computer, which
+  needs no key;
+* the Azure Blob emulator (Azurite 3.38.0) as the durable storage, and a
+  second Azurite as the backup storage.
+
+```bash
+bash infra/kubernetes/test/validate_phase10.sh          # about 10 minutes, needs internet
+```
+
+Options: `SITE`, `YEAR`, `KEEP_NAMESPACE=1`, and `PROXY_URL` /
+`PROXY_CA_FILE` behind an HTTPS proxy.
+
+### 5.2 Results (30 November 2026, k3s v1.37.2): 28/28 checks passed
+
+| # | Test | What was done | Result |
 |---|---|---|---|
-| 1 | Small download | Backfill Job with args `["statusmap","--start","2026-10","--end","2026-10","--out","output/status_map.html"]` | `cache/firms_hist/<site>/2026-10.parquet` for 29 sites |
-| 2 | Present in durable storage | Run the upload Job, then `rclone ls orbitcu-blob:orbitcu/work/current/cache/firms_hist/ \| wc -l` | 29 files |
-| 3 | Survives pod deletion | `kubectl -n orbitcu delete pod -l app.kubernetes.io/component=backfill`, then list the PVC (debug pod, §3) and Blob | Files still there |
-| 4 | Survives PVC loss | `kubectl -n orbitcu delete pvc orbitcu-work`, `kubectl apply -k infra/kubernetes`, run the daily Job | The restore log shows files copied; 29 files back on the PVC |
-| 5 | No duplicate download | Repeat test 1 | Log: `VIIRS history: everything already cached` |
-| 6 | Failure is visible | Recreate `orbitcu-credentials` with a wrong `FIRMS_MAP_KEY` and run the daily Job | Job `Failed` after 3 attempts; logs show the FIRMS error |
-| 7 | Recovery | Fix the Secret and rerun | Job `Complete`; gaps filled |
-| 8 | Logs accessible | `kubectl logs` during the TTL; `logs/` in Blob afterwards | Both readable |
-| 9 | No overlap | Start two manual Jobs from the CronJob at once | Note: `concurrencyPolicy` applies only to **scheduled** runs; manual `create job` is not blocked, so operators must not start two by hand |
-| 10 | No data deleted | `storage_sync.sh size` before and after tests 3–7 | Object count never decreases |
-| 11 | Schedule | `kubectl -n orbitcu get cronjob orbitcu-daily -o jsonpath='{.spec.schedule} {.spec.timeZone}'` | `30 6 * * * Etc/UTC` |
+| 1 | Download a small data set | Backfill Job, image scores of PL-GLOGOW for 2025 | ✅ 136 real Sentinel-2 images scored (88 hot, 39 clear, 0 failed); the Parquet file is on the PVC |
+| 2 | It is in persistent storage | Upload CronJob run as a Job | ✅ the file is in the durable copy |
+| 3 | Restart / delete the pod | Every pod and Job of the namespace deleted | ✅ |
+| 4 | The data still exists | Same file, same row count, same modification time on the PVC | ✅ |
+| 5 | Re-run the download | The same backfill again | ✅ finished in about 7 s, 2025 not scored again |
+| 6 | Duplicates avoided | The modification time of the file did not change | ✅ |
+| 7 | Simulated job failure | Backfill of 2024 with the network cut (unreachable proxy) | ✅ Job `Failed` after its retries; the cause (`APIError`) is in the log; no partial 2024 file kept |
+| 8 | Retry and recovery | The same Job with the network back | ✅ `Complete`; 2024 downloaded |
+| 9 | Logs accessible | `kubectl logs`, and the run summary in the storage | ✅ summary table in the log; `logs/last-backfill.json` in the durable copy |
+| 10 | Historical data never deleted | Object count of the storage after each upload | ✅ 0 → 8 → 15, never down |
+| 11 | Loss of the volume (pod / node) | PVC deleted, manifests re-applied, daily Job on the new empty PVC | ✅ restore step brought back the 2025 and 2024 files; 2025 was **not** downloaded again |
+| 12 | Backup to a second storage | `orbitcu-backup` CronJob run as a Job | ✅ `backup` + `verify-backup`: 20 objects in the backup, 20 in the primary |
+| 13 | Loss of the cluster storage **and** of the primary storage | Primary container purged, PVC deleted, `restore-from-backup-job.yaml` | ✅ data back on the PVC from the backup; the normal upload rebuilt a new primary; nothing downloaded again |
+
+The cluster test ([KUBERNETES.md](KUBERNETES.md) §7, 22/22) and the storage
+test ([STORAGE.md](STORAGE.md) §10, 37/37) passed in the same session.
+
+Problems the validation found, and fixed before the result above:
+
+* the backup remote was named `orbitcu-backup`, which rclone cannot read from
+  environment variables (no `-` allowed): renamed `backup`;
+* the backup asked the backup storage to copy straight from the primary
+  account: the data now goes through the pod ([STORAGE.md](STORAGE.md) §11.1);
+* the emulator refuses server-side copies when it is addressed by its DNS
+  name: the tests use the Service IP. This is a test-only limit; real Azure
+  is not affected.
+
+### 5.3 What it does not prove
+
+* **Real Azure and real keys.** The storage was the emulator. FIRMS and CDS
+  were not run (no keys). Re-run tests 1–13 by hand with the real account
+  after deployment.
+* **A real node failure.** The cluster has one node; the loss of a node was
+  simulated by deleting the volume, which is what a single-node k3s loses.
+* **The schedule itself.** Runs were started by hand from the CronJobs; the
+  `Forbid` scheduling was tested separately ([KUBERNETES.md](KUBERNETES.md) §7).
+* **Two manual Jobs at once.** `concurrencyPolicy` applies only to scheduled
+  runs. Two manual Jobs are kept apart by the run lock (the second exits with
+  code 75), tested in the cluster test.
+
+### 5.4 Recovery after losing a pod, a node or the cluster
+
+| Lost | What happens | What to do |
+|---|---|---|
+| A pod | The Job retries it (up to 3 attempts); the PVC is untouched | Nothing. If the Job is `Failed`, read its log and start it again (§3) |
+| The node or its disk (single node: the PVC) | The next daily run restores the missing files from the durable copy before running | Re-apply the manifests (`kubectl apply -k infra/kubernetes`) and start the daily Job (§6) |
+| The whole cluster | Same as above, on a new machine | Install k3s, re-create the Secrets, apply, start the daily Job ([KUBERNETES.md](KUBERNETES.md) §4) |
+| The durable copy | The backup holds the data | [STORAGE.md](STORAGE.md) §11.2: restore from the backup, then upload to a new primary |
 
 ## 6. Recovery runbooks
 

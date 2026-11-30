@@ -58,6 +58,21 @@ implemented:
   Every control was also tested against a deliberately broken case
   ([SECURITY.md](SECURITY.md)).
 
+* **Phase 10 (validation and backup):**
+  * a `backup` / `verify-backup` command in the storage adapter: copy-only
+    to a second, independent storage, refusing an empty primary;
+  * an opt-in weekly `orbitcu-backup` CronJob and a manual
+    `restore-from-backup` Job;
+  * `validate_phase10.sh`, the whole validation checklist on a real cluster
+    with **real Sentinel-2 downloads inside the pods: 28/28 passed**
+    (persistence, no re-download, failure and recovery, logs, nothing deleted,
+    loss of the PVC, backup, and loss of both the PVC and the primary storage);
+  * recovery runbooks for the loss of a pod, a node, the cluster or the
+    storage ([OPERATIONS.md](OPERATIONS.md) §5, [STORAGE.md](STORAGE.md) §11).
+
+  The validation found three bugs, fixed before the final run. **No backup
+  exists yet for real**: it needs the second storage (team decision).
+
 Not done:
 
 * nothing runs every day yet: there is no always-on machine, no cloud storage
@@ -98,16 +113,17 @@ cloud for real use.
 | Kubernetes manifests | `infra/kubernetes/` (`base/`, `kustomization.yaml`, `backfill-job.yaml`, `secret.example.yaml`, `test/`) | ✅ | Phase 7. Server dry run on Kubernetes 1.37; real Jobs on k3s: first run on empty storage, upload with a damaged file, loss of the PVC and restore, failure visible as `Failed`: **20/20**; `Forbid` scheduling verified; Pod Security `restricted` enforced. CI on Kind (with kubeconform). |
 | Daily pipeline | `infra/scripts/daily.sh`, `lib.sh` | ✅ | Phase 8. Independent steps, exit codes 0/3/1/75/143, JSON summary per run, cross-pod lock with heartbeat, empty-month guard, placeholders. 27/27 script tests; 22/22 cluster test (dry run in the pod). **Real run in the container**: Sentinel-2 image scores (139 images) ok; Sentinel-5P guard fired on a real access failure. FIRMS/CDS not run (no keys). |
 | Backfills | `infra/scripts/backfill.sh`, `infra/kubernetes/backfill-job.yaml` | ✅ | Phase 8. firms / s5p / images ranges; shares the lock and the guard with the daily run; tested with the fake CLI and in dry-run mode in Docker |
-| Secret scanning and workflow policy | `.gitleaks.toml`, `.github/scripts/check_workflow_policy.py`, CI job `security` | ✅ (local) | Phase 9. gitleaks: no leak in the history; 3/3 realistic fake secrets detected; policy: 7/7 deliberate violations caught. **First CI run pending** (with this PR). |
+| Secret scanning and workflow policy | `.gitleaks.toml`, `.github/scripts/check_workflow_policy.py`, CI job `security` | ✅ (local) | Phase 9. gitleaks: no leak in the history; 3/3 realistic fake secrets detected; policy: 7/7 deliberate violations caught. First CI run on GitHub (PR #20): passed. |
 | Log redaction | `infra/scripts/lib.sh` | ✅ | Phase 9. Secret values replaced by `***` in all run output; tested, and the test fails without the filter |
 | GitHub secret scanning / push protection | Repository settings | ❌ | Not confirmed as enabled; a repo admin turns it on ([SECURITY.md](SECURITY.md) §4) |
 | Failure notification | `ORBITCU_NOTIFY_URL` (Secret) | ✅ (local test only) | Posted to a local receiver in the tests; not tried against a real chat service |
 | Durable object storage (Azure Blob) | Azure resources | ⛔ | Needs team approval (uses Azure for Students credit) and an account owner |
 | Storage adapter | `infra/storage/` (`check_files.py`, `storage_sync.sh`, `rclone.conf.example`, `azure-lifecycle-policy.json`) | ✅ | Phase 6. End-to-end test against Azurite (Azure Blob emulator): **25/25 checks**, including loss and restore, no duplicates, versions kept, nothing deleted, damaged files never overwrite good copies, and a no-delete SAS. Two mutation tests prove the test catches regressions. 17 unit tests. Runs in CI. |
-| Backup / second copy | – | ❌ | Not configured. Supported by the adapter (a second `RCLONE_REMOTE`, for example an external drive, [STORAGE.md](STORAGE.md) §11) |
+| Backup tooling | `storage_sync.sh backup` / `verify-backup`, `infra/kubernetes/backup-cronjob.yaml`, `restore-from-backup-job.yaml` | ✅ | Phase 10. Storage test 37/37 (local-disk backup, disaster restore byte-identical); in the cluster, backup CronJob, then loss of PVC + primary restored from the backup ([STORAGE.md](STORAGE.md) §11) |
+| Backup / second copy (real) | Second storage | ⛔ | **Not configured**: needs a second storage account or an external drive (team decision) |
 | Always-on cluster for unattended runs | VM / k3s or AKS | ⛔ | Needs approval; Kind runs only while a laptop is on |
 | Monitoring / alerting | Job status, logs, JSON summaries, optional webhook | ✅ (partly) | No dashboard or metrics; the webhook needs a team chat URL |
-| Validation with real data and storage (Phase 10 plan) | – | ❌ (partly) | Automated tests cover most steps with an emulator; the real-account steps remain ([OPERATIONS.md](OPERATIONS.md) §5) |
+| Phase 10 validation | `infra/kubernetes/test/validate_phase10.sh` | ✅ (emulated storage) | **28/28 on k3s with real Sentinel-2 downloads** in the pods; storage = Azure Blob emulator. Remains: the same checks with the real Azure account after deployment ([OPERATIONS.md](OPERATIONS.md) §5) |
 
 ## 4. Gaps in the application that limit automation
 
@@ -178,9 +194,10 @@ owners.
    (`check_files.py` prints it), then upload the existing laptop data once with
    `storage_sync.sh upload`. Check Azure blob versioning on one test file if
    set-up 1 (`KEEP_VERSIONS=0`) is chosen.
-7. Run the Phase 10 validation on Kind ([OPERATIONS.md](OPERATIONS.md) §5)
-   and record the results here.
+7. ~~Run the Phase 10 validation~~ (done, 28/28 with an emulated storage).
+   **Remaining:** repeat it with the real Azure account, and choose the
+   second storage for the backup ([OPERATIONS.md](OPERATIONS.md) §5).
 8. Team decision: an always-on host for unattended daily runs.
 9. With the code owners: G1–G3, then add `so2-copper` to the daily script.
-10. Later: Argo Workflows once several dependent jobs exist; a backup copy;
+10. Later: Argo Workflows once several dependent jobs exist;
     a dashboard of the run summaries (`logs/runs/*.json`).

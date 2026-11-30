@@ -253,13 +253,11 @@ is part of the manifests. CI runs the same test on Kind (§8).
 | – 4. failure visibility | Wrong storage key: Job **`Failed`** in `kubectl get jobs`; the cause is in the `restore` container's log |
 | **Scheduling with `Forbid`** (a copy of the CronJob every minute, with a job lasting 150 s) | Job of 03:33 ran 150 s; the 03:34 trigger was **skipped**; the missed 03:35 run started only **after** the first ended. **Never two active jobs.** |
 | Two consecutive test runs, with a marker object in the production namespace `orbitcu` | 20/20 both times (Phase 7); the marker is untouched; `orbitcu-test` is removed at the end |
-| Problems found and fixed while testing | (0) The first test version used the production namespace and deleted it at the end: running it on a real cluster would have erased the deployment → separate namespace `orbitcu-test`; a second run started while the namespace was still terminating → wait for the deletion. (1) Kustomize "cycle detected" → `base/` + overlay layout. (2) Restore with a missing storage container failed with a vague rclone error → clear message; an existing empty container restores nothing and succeeds (both now in the storage test). (3) Azurite behind a service DNS name needs `--disableProductStyleUrl` (test overlay only). |
+| Problems found and fixed while testing | (0) The first test version used the production namespace and deleted it at the end: running it on a real cluster would have erased the deployment → separate namespace `orbitcu-test`; a second run started while the namespace was still terminating → wait for the deletion. (1) Kustomize "cycle detected" → `base/` + overlay layout. (2) Restore with a missing storage container failed with a vague rclone error → clear message; an existing empty container restores nothing and succeeds (both now in the storage test). (3) Azurite behind a service DNS name needs `--disableProductStyleUrl` (test overlay only). (4) Phase 10: Azurite refuses server-side copies (a replaced file kept in `versions/`) when addressed by its DNS name (`CannotVerifyCopySource`) → the tests put the Service IP in the endpoint (test only; real Azure is unaffected). |
+| **Phase 10 validation with real data** (`validate_phase10.sh`) | **28/28 checks passed**: real Sentinel-2 downloads inside the pods, persistence, no re-download, a network failure and its recovery, logs, nothing deleted, loss of the PVC, the backup CronJob, and the loss of both the PVC and the primary storage restored from the backup ([OPERATIONS.md](OPERATIONS.md) §5) |
 
 **Not tested:**
 
-* Real downloads inside the cluster pods (the pods had no route to the
-  providers). Real downloads were tested in the container instead
-  ([OPERATIONS.md](OPERATIONS.md) §2.5).
 * AKS or any cloud cluster.
 * Multi-node scheduling.
 * Resource limits under real load.
