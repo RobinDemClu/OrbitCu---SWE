@@ -37,10 +37,13 @@ infra/
       cronjob-upload.yaml     orbitcu-upload 12:00 UTC: check, upload
     backfill-job.yaml         manual one-off Job running backfill.sh (never scheduled, not in the kustomization)
     secret.example.yaml       placeholders only (not in the kustomization)
+    backup-cronjob.yaml       OPTIONAL weekly backup to a second storage (Phase 10, not in the kustomization)
+    restore-from-backup-job.yaml  MANUAL disaster recovery from the backup (Phase 10, not in the kustomization)
     test/
       kustomization.yaml      TEST overlay (namespace orbitcu-test): base + Azurite + dry run + local image
       azurite.yaml            in-cluster Azure Blob emulator (tests only)
       test_cluster.sh         end-to-end test on a real cluster (namespace orbitcu-test)
+      validate_phase10.sh     Phase 10 validation with REAL satellite data, backup and disaster recovery
   scripts/
     daily.sh                  the pipeline: incremental orbitcu CLI commands, sequential
   storage/                    durable-storage adapter (docs/STORAGE.md)

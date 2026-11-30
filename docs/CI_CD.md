@@ -88,7 +88,8 @@ whether a failure depends on the Python version.
    durable-storage adapter end to end: upload, loss of the local copy and
    restore, no duplicates, kept versions, nothing deleted, damaged files
    excluded, a no-delete SAS, the first run on empty storage and the run lock
-   never stored. 28 checks, no cloud account, no secret
+   never stored, and the backup to a second storage followed by the loss of
+   the whole primary (Phase 10). 37 checks, no cloud account, no secret
    ([STORAGE.md](STORAGE.md) §10). Because `docker-publish.yml` calls
    `ci.yml`, an image is never published if the storage test fails.
 4. Run [`test_scripts.sh`](../infra/scripts/test_scripts.sh) (Phase 8): the

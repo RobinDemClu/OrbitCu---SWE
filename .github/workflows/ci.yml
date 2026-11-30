@@ -134,7 +134,8 @@ jobs:
           kubectl kustomize infra/kubernetes > rendered-prod.yaml
           kubectl kustomize infra/kubernetes/test > rendered-test.yaml
           kubeconform -strict -summary rendered-prod.yaml rendered-test.yaml \
-            infra/kubernetes/backfill-job.yaml infra/kubernetes/secret.example.yaml
+            infra/kubernetes/backfill-job.yaml infra/kubernetes/secret.example.yaml \
+            infra/kubernetes/backup-cronjob.yaml infra/kubernetes/restore-from-backup-job.yaml
           for f in infra/scripts/*.sh; do bash -n "$f"; done
           bash -n infra/kubernetes/test/test_cluster.sh
 
@@ -160,6 +161,8 @@ jobs:
           kubectl apply -f infra/kubernetes/base/namespace.yaml
           kubectl apply -k infra/kubernetes --dry-run=server
           kubectl create -f infra/kubernetes/backfill-job.yaml --dry-run=server
+          kubectl apply -f infra/kubernetes/backup-cronjob.yaml --dry-run=server
+          kubectl create -f infra/kubernetes/restore-from-backup-job.yaml --dry-run=server
           kubectl delete namespace orbitcu --wait=true
 
       # Real jobs on the cluster: first run on empty storage, upload with a damaged file,

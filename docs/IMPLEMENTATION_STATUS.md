@@ -1,14 +1,14 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **30 November 2026** (branch `feature/phase9-security`, stacked on
-> PR #19 (Phase 8), #18, #17, #16, #15, #14 and #13).
+> Last updated: **30 November 2026** (branch `feature/phase10-validation-backup`, stacked on
+> PR #20 (Phase 9), #19, #18, #17, #16, #15, #14 and #13).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
 
 ## 1. Summary
 
-The **application** works and is run by hand. Seven infrastructure parts are
+The **application** works and is run by hand. Eight infrastructure parts are
 implemented:
 
 * **Phase 3 (Docker):** `Dockerfile`, `.dockerignore`, a dependency lock
