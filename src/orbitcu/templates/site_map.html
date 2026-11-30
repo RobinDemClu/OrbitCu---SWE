@@ -252,6 +252,13 @@ details.ctx summary::before { content: "▸"; margin-right: 8px; font-size: 0.9r
 .mbars { display: grid; gap: 3px; } .mb { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; align-items: center; }
 .mb .bar { height: 10px; background: var(--plate); position: relative; display: block; } .mb .bar span { position: absolute; left: 0; top: 0; bottom: 0; }
 .mb .m { font-family: var(--font-data); font-size: 0.78rem; text-align: right; }
+.regions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+@media (max-width: 860px) { .regions { grid-template-columns: 1fr; } }
+.rg { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rg .rh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.rg .rh b { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 1rem; }
+.rg .rv { font-family: var(--font-data); font-size: 1.15rem; font-weight: 500; }
+.rg .rs { font-size: 0.74rem; color: var(--muted); }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -324,6 +331,11 @@ details.ctx summary::before { content: "▸"; margin-right: 8px; font-size: 0.9r
           <div class="chart" id="chinaChart"></div>
           <div class="keys"><span><span class="swl" style="border-color:var(--est)"></span>Satellite: share of Chinese capacity running</span><span><span class="swl" style="border-color:var(--rep)"></span>NBS refined copper vs its 12-month median</span></div>
         </div>
+      </div>
+      <div class="frame pad">
+        <h3 class="sec-title"><span class="n">W3</span>Regional indices</h3>
+        <p class="hint">Share of each region's capacity running, among the smelters whose status is known that week (thin line: weekly; thick line: 4-week average). The grey band at the bottom is the share of the region's capacity with a known status: where it is low, the index rests on few plants. Weeks where less than a quarter of the capacity is known are left blank. Click a chart to move the week.</p>
+        <div class="regions" id="regions"></div>
       </div>
     </div>
   </section>
@@ -672,7 +684,24 @@ function renderOverview() {
     return `<div class="row" data-id="${s.id}" tabindex="0" role="button" aria-label="${esc(s.name)}, ${ST[c].label}"><span class="dot ${ST[c].cls}"></span><span class="nm">${esc(s.name)} <span>· ${esc(s.country)}</span></span><span class="cap">${s.capacity_kt ? fr(s.capacity_kt) : "n/a"}</span>${stripSvg(s, from, i, 8)}</div>`; }).join("") || `<p class="empty" style="padding:12px 16px">No smelter matches the filters.</p>`;
   document.getElementById("fcount").textContent = `${vis.length} of ${sites.length} smelters`;
   document.getElementById("maptag").textContent = `Natural Earth · VIIRS 375 m · week ending ${fdate(W[i])}`;
-  worldChart(); chinaChart();
+  worldChart(); chinaChart(); regionCharts();
+}
+const REGCOL = { "China": "--c1", "Asia excl. China": "--c2", "Europe & Russia": "--c7", "Americas & Africa": "--c3" };
+function regionCharts() {
+  const R = DATA.regions || {}, box = document.getElementById("regions"), names = Object.keys(R);
+  if (!names.length) { box.innerHTML = `<p class="empty">No data.</p>`; return; }
+  const i = state.w;
+  box.innerHTML = names.map((r, k) => { const v = R[r], sh = v.share[i], cv = v.cov[i];
+    return `<div class="rg"><div class="rh"><b>${esc(r)}</b><span class="rv">${sh == null ? "–" : fr(sh * 100) + " %"}</span><span class="rs">running · week ending ${fdate(W[i])} · status known for ${fr((cv || 0) * 100)} % of ${fr(v.total)} kt/yr</span></div>
+      <div class="rs">${v.sites.map(id => esc(byId[id]?.name || id)).join(", ")}</div><div class="chart" id="rg${k}"></div></div>`; }).join("");
+  names.forEach((r, k) => { const v = R[r];
+    const sm = v.share.map((x, j) => { const w = v.share.slice(Math.max(0, j - 3), j + 1).filter(z => z != null); return w.length >= 2 ? d3.mean(w) * 100 : null; });
+    const el = document.getElementById("rg" + k);
+    lineChart(el, { x: W, W0: 640, h: 190, yMin: 0, yMax: 105, cursor: i, onPick: j => setWeek(j),
+      band: { lo: v.cov.map(() => 0), hi: v.cov.map(c => (c || 0) * 25), color: "--unk" },
+      series: [{ name: "weekly", color: REGCOL[r], v: v.share.map(x => x == null ? null : x * 100), w: 0.8 }, { name: "4-week average", color: REGCOL[r], v: sm, w: 2.4 }],
+      yFmt: (x, t) => fr(x) + (t ? " %" : ""), tipExtra: j => `<div>status known for ${fr((v.cov[j] || 0) * 100)} % of capacity</div>` });
+  });
 }
 document.getElementById("list").addEventListener("click", e => { const r = e.target.closest(".row"); if (r) openSite(r.dataset.id); });
 document.getElementById("list").addEventListener("keydown", e => { const r = e.target.closest(".row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openSite(r.dataset.id); } });
@@ -771,7 +800,7 @@ function renderSite() {
     <div class="facts">
       <div class="idhead">
         <div style="min-width:0"><span class="code">${s.id}</span><h2>${esc(s.name)}</h2><div class="meta"><span class="cc">${s.id.slice(0, 2)}</span> ${esc(s.country)} · ${esc(s.operator)}</div></div>
-        <div class="stbadge" style="--sc:var(${ST[c].v})"><span class="big"><span class="dot ${ST[c].cls}"></span>${ST[c].label}</span><span class="code">${fdate(W[i])}${s.r[i] != null ? ` · ratio ${fr(s.r[i], 2)}` : ""}</span>${ev ? `<span class="code">stopped since ${fdate(ev.start)}</span>` : ""}</div>
+        <div class="stbadge" style="--sc:var(${ST[c].v})"><span class="big"><span class="dot ${ST[c].cls}"></span>${ST[c].label}</span><span class="code">${fdate(W[i])}${s.r[i] != null ? ` · ratio ${fr(s.r[i], 2)}` : ""}</span>${ev ? `<span class="code">stopped since ${fdate(ev.start)}</span>` : ""}${s.surprise ? `<span class="code">${spText(s, i)}</span>` : ""}</div>
       </div>
       <div class="tiles">
         <div class="tile"><div class="lbl">Capacity</div><div class="v">${s.capacity_kt ? fr(s.capacity_kt) : "–"}<small> kt/yr</small></div>
@@ -818,11 +847,14 @@ function renderActivity(pane, s) {
   const stopRows = s.events.slice().reverse().map(e => `<tr class="${wIndex(e.start) <= state.w && wIndex(e.end) >= state.w ? "cur" : ""}"><td><span class="tag t-${e.event}">${EV[e.event] || e.event}</span></td><td class="m">${fdate(e.start)}</td><td class="m">${fdate(e.seen)}</td><td class="m num">${e.weeks} wk</td><td class="m num">${e.min_r != null ? fr(e.min_r, 2) : "–"}</td></tr>`).join("");
   pane.innerHTML = `<p class="hint">Black line: activity ratio (this week vs the same weeks of the 3 previous years; 1 = usual, below 0.6 = stopped). Coloured band: weekly status. Red zones: dated stops. Click the chart to move the week.</p>
     <div class="chart" id="actChart"></div>
-    <div class="keys"><span><span class="swl" style="border-color:var(--ink)"></span>Activity ratio</span><span><span class="swd" style="border-color:var(--stop)"></span>Stop threshold 0.6</span><span><span class="sw" style="background:var(--run)"></span>Running</span><span><span class="sw" style="background:var(--stop)"></span>Stopped</span><span><span class="sw" style="background:var(--unk)"></span>Unknown</span></div>
+    <div class="keys"><span><span class="swl" style="border-color:var(--ink)"></span>Activity ratio</span><span><span class="swd" style="border-color:var(--stop)"></span>Stop threshold 0.6</span><span><span class="sw" style="background:var(--run)"></span>Running</span><span><span class="sw" style="background:var(--stop)"></span>Stopped</span><span><span class="sw" style="background:var(--unk)"></span>Unknown</span><span style="color:var(--stop)">▼ lower than usual</span><span style="color:var(--rep)">▲ higher than usual</span></div>
+    <p class="hint" style="margin-top:6px">Triangles: weekly output signal ("VIIRS, else hot images" detector). VIIRS decides when it sees the plant (ratio below 0.6 or above 1.3); otherwise the share of hot Sentinel-2/Landsat images over the last 8 weeks against the year before (below 0.75 or above 1.33). Faded triangles: decided by images.</p>
     <h3 class="sec-title" style="margin-top:16px"><span class="n">EV</span>Dated stops and restarts</h3>
     ${stopRows ? `<div class="scroll"><table class="t"><thead><tr><th>Event</th><th>Estimated start</th><th>Seen on</th><th class="num">Length</th><th class="num">Lowest ratio</th></tr></thead><tbody>${stopRows}</tbody></table></div>` : `<p class="empty">No dated stop or restart${s.status.includes("r") ? "" : ": VIIRS does not see this plant well enough"}.</p>`}`;
   activityChart(document.getElementById("actChart"), s);
 }
+const SP = { d: "lower than usual", u: "higher than usual", n: "usual level", x: "no reading" };
+function spText(s, i) { if (!s.surprise) return ""; const c = s.surprise[i]; const l = c.toLowerCase(); return `weekly signal: ${SP[l]}${l !== "x" ? ` (${c === l ? "VIIRS" : "images"})` : ""}`; }
 function activityChart(el, s) {
   const W0 = 1000, h = 200, m = { l: 40, r: 8, t: 8, b: 36 }, iw = W0 - m.l - m.r, ih = h - m.t - m.b, bw = iw / NW;
   const X = i => m.l + (i + 0.5) / NW * iw, Y = v => m.t + ih - Math.min(v, 2) / 2 * ih;
@@ -834,6 +866,7 @@ function activityChart(el, s) {
   o += `<path d="${d}" fill="none" stroke="${css("--ink")}" stroke-width="1.6" stroke-linejoin="round"></path>`;
   const sy = m.t + ih + 4;
   for (let i = 0; i < NW; i++) o += `<rect x="${(X(i) - bw / 2).toFixed(2)}" y="${sy}" width="${(bw + 0.1).toFixed(2)}" height="9" fill="${css(ST[stAt(s, i)].v)}"></rect>`;
+  if (s.surprise) for (let i = 0; i < NW; i++) { const c = s.surprise[i].toLowerCase(); if (c === "d" || c === "u") o += `<path d="${c === "d" ? `M${X(i) - 2.5},${m.t + 2} L${X(i) + 2.5},${m.t + 2} L${X(i)},${m.t + 7}` : `M${X(i) - 2.5},${m.t + 7} L${X(i) + 2.5},${m.t + 7} L${X(i)},${m.t + 2}`} Z" fill="${css(c === "d" ? "--stop" : "--rep")}" opacity="${s.surprise[i] === c ? 1 : 0.55}"></path>`; }
   let ly = null; W.forEach((w, i) => { const yy = w.slice(0, 4); if (yy !== ly) { if (i) o += `<text class="ax" x="${X(i)}" y="${h - 6}">${yy}</text>`; ly = yy; } });
   o += `<line x1="${X(state.w)}" x2="${X(state.w)}" y1="${m.t}" y2="${sy + 9}" stroke="${css("--ink")}" stroke-width="2"></line>`;
   o += `<line class="xh" x1="0" x2="0" y1="${m.t}" y2="${sy + 9}" stroke="${css("--muted")}" stroke-dasharray="2 2" visibility="hidden"></line><rect class="lc-hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih + 13}" fill="transparent" style="cursor:pointer"></rect>`;
@@ -841,7 +874,7 @@ function activityChart(el, s) {
   const sv = el.querySelector("svg"), hit = el.querySelector(".lc-hit"), xh = el.querySelector(".xh");
   const idx = e => { const r = sv.getBoundingClientRect(); return Math.max(0, Math.min(NW - 1, Math.floor(((e.clientX - r.left) / r.width * W0 - m.l) / iw * NW))); };
   hit.addEventListener("pointermove", e => { const i = idx(e); xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
-    const st = stAt(s, i), ev = activeStop(s, i); showTip(`<b>Week ending ${fdate(W[i])}</b><div class="r"><span class="sw" style="background:${css(ST[st].v)}"></span>${ST[st].label}${s.r[i] != null ? ` · ratio ${fr(s.r[i], 2)}` : ""}</div>${ev ? `stop dated ${fdate(ev.start)}` : ""}`, e); });
+    const st = stAt(s, i), ev = activeStop(s, i); showTip(`<b>Week ending ${fdate(W[i])}</b><div class="r"><span class="sw" style="background:${css(ST[st].v)}"></span>${ST[st].label}${s.r[i] != null ? ` · ratio ${fr(s.r[i], 2)}` : ""}</div>${ev ? `stop dated ${fdate(ev.start)}<br>` : ""}${spText(s, i)}`, e); });
   hit.addEventListener("pointerleave", () => { xh.setAttribute("visibility", "hidden"); tip.hidden = true; });
   hit.addEventListener("click", e => setWeek(idx(e)));
 }
@@ -888,12 +921,44 @@ function outputChart(el, s) {
 }
 
 const ym = s => +s.slice(0, 4) * 12 + +s.slice(5, 7) - 1;
+const IMG0 = Date.UTC(2018, 0, 1), dayIso = d => new Date(IMG0 + d * 864e5).toISOString().slice(0, 10);
+let imgRange = "3y";
 function renderImages(pane, s) {
-  if (!s.images.length) { pane.innerHTML = `<p class="empty">No usable image.</p>`; return; }
-  pane.innerHTML = `<p class="hint">Share of clear Sentinel-2 and Landsat images with a confirmed hot spot (TAI &gt; 3 and B12 − B11 &gt; 0.40), per month. Lighter bars: fewer than 3 images that month. ${s.img_cov ? `${fr(s.img_cov.n)} images in total, ${fr(s.img_cov.clear * 100)} % clear.` : ""}</p><div class="chart" id="imgChart"></div>
-    <div class="keys"><span><span class="sw" style="background:var(--est)"></span>Hot images, % of clear images</span></div>`;
+  if (!s.images.length && !s.shots) { pane.innerHTML = `<p class="empty">No usable image.</p>`; return; }
+  const sh = s.shots;
+  pane.innerHTML = `${sh ? `<h3 class="sec-title"><span class="n">D</span>Every image, day by day</h3>
+    <p class="hint">One mark per usable Sentinel-2 (circle) or Landsat (triangle) image. Height: heat score, the excess of short-wave infrared over the background in the plant area (0 = no hot spot). Copper marks: hot spot confirmed; grey marks on the baseline: clear view, no hot spot; hollow marks: partly cloudy image.</p>
+    <div class="filters" style="padding:0 0 6px"><div class="chips" id="imgRange"></div><span class="code" id="imgCount"></span></div>
+    <div class="chart" id="shotChart"></div>
+    <div class="keys"><span><span class="sw" style="background:var(--est);border-radius:50%"></span>Hot spot, Sentinel-2</span><span>▲ Landsat</span><span><span class="sw" style="background:var(--unk);border-radius:50%"></span>No hot spot</span></div>
+    <h3 class="sec-title" style="margin-top:16px"><span class="n">L</span>Latest images</h3><div class="scroll"><table class="t" id="shotTable"></table></div>` : ""}
+    <h3 class="sec-title" style="margin-top:16px"><span class="n">M</span>Monthly share of hot images</h3>
+    <p class="hint">Share of clear images with a confirmed hot spot (TAI &gt; 3 and B12 − B11 &gt; 0.40), per month. Lighter bars: fewer than 3 images that month. ${s.img_cov ? `${fr(s.img_cov.n)} images in total, ${fr(s.img_cov.clear * 100)} % clear.` : ""}</p><div class="chart" id="imgChart"></div>`;
+  if (sh) {
+    document.getElementById("imgRange").innerHTML = [["1y", "1 year", 365], ["3y", "3 years", 1095], ["all", "All", 0]].map(([k, l]) => `<button class="chip" data-r="${k}" aria-pressed="${imgRange === k}">${l}</button>`).join("");
+    document.querySelectorAll("#imgRange .chip").forEach(b => b.addEventListener("click", () => { imgRange = b.dataset.r; renderImages(pane, s); }));
+    const dEnd = sh.d[sh.d.length - 1], span = { "1y": 365, "3y": 1095, all: 0 }[imgRange], d0 = span ? dEnd - span : sh.d[0];
+    const idx = sh.d.map((d, k) => k).filter(k => sh.d[k] >= d0);
+    document.getElementById("imgCount").textContent = `${idx.length} images · ${idx.filter(k => sh.h[k]).length} with a hot spot`;
+    const W0 = 1000, h = 220, m = { l: 40, r: 10, t: 10, b: 22 }, iw = W0 - m.l - m.r, ih = h - m.t - m.b;
+    const X = d => m.l + (d - d0) / ((dEnd - d0) || 1) * iw, f = v => Math.log10(1 + v), top = f(Math.max(20, d3.max(idx, k => sh.x[k] || 0))), Y = v => m.t + ih - f(v) / top * (ih - 8) - 4;
+    let o = "";
+    [0, 1, 3, 10, 30, 100].filter(v => f(v) <= top).forEach(v => o += `<line x1="${m.l}" x2="${m.l + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--grid")}"></line><text class="ax" x="${m.l - 6}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`);
+    const yrs = []; for (let y = 2018; y <= 2027; y++) { const d = (Date.UTC(y, 0, 1) - IMG0) / 864e5; if (d > d0 && d < dEnd) yrs.push([d, y]); }
+    yrs.forEach(([d, y]) => o += `<line x1="${X(d)}" x2="${X(d)}" y1="${m.t}" y2="${m.t + ih}" stroke="${css("--grid")}"></line><text class="ax" x="${X(d) + 3}" y="${h - 6}">${y}</text>`);
+    const cur = (Date.parse(W[state.w]) - IMG0) / 864e5; if (cur >= d0 && cur <= dEnd) o += `<line x1="${X(cur)}" x2="${X(cur)}" y1="${m.t}" y2="${m.t + ih}" stroke="${css("--ink")}" stroke-width="1.5"></line>`;
+    const est = css("--est"), unk = css("--unk");
+    idx.forEach(k => { const x = X(sh.d[k]), y = Y(sh.h[k] ? sh.x[k] : 0), col = sh.h[k] ? est : unk, fill = sh.c[k] ? col : "none", r = 3.2;
+      const tipT = `<b>${fdate(dayIso(sh.d[k]))}</b> · ${sh.s[k] ? "Landsat" : "Sentinel-2"}${sh.c[k] ? "" : " (partly cloudy)"}<br>${sh.h[k] ? `hot spot · score ${fr(sh.x[k], 1)} · ${fr(sh.a[k], 2)} ha hot` : "no hot spot"}`;
+      o += sh.s[k] ? `<path d="M${x},${y - r - 0.6} L${x + r},${y + r * 0.8} L${x - r},${y + r * 0.8} Z" fill="${fill}" stroke="${col}" stroke-width="1.1" data-tip="${tipT}"></path>`
+        : `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${col}" stroke-width="1.1" data-tip="${tipT}"></circle>`; });
+    document.getElementById("shotChart").innerHTML = `<svg viewBox="0 0 ${W0} ${h}" role="img" aria-label="Heat score of every image">${o}</svg>`;
+    const last = sh.d.map((d, k) => k).slice(-10).reverse();
+    document.getElementById("shotTable").innerHTML = `<thead><tr><th>Date</th><th>Satellite</th><th>View</th><th>Hot spot</th><th class="num">Heat score</th><th class="num">Hot area</th></tr></thead><tbody>${last.map(k => `<tr><td class="m">${fdate(dayIso(sh.d[k]))}</td><td>${sh.s[k] ? "Landsat" : "Sentinel-2"}</td><td>${sh.c[k] ? "clear" : "partly cloudy"}</td><td>${sh.h[k] ? `<span class="ok">yes</span>` : `<span style="color:var(--muted)">no</span>`}</td><td class="m num">${sh.h[k] ? fr(sh.x[k], 1) : "–"}</td><td class="m num">${sh.h[k] ? fr(sh.a[k], 2) + " ha" : "–"}</td></tr>`).join("")}</tbody>`;
+  }
+  if (!s.images.length) { document.getElementById("imgChart").innerHTML = `<p class="empty">No clear image.</p>`; return; }
   const el = document.getElementById("imgChart"), m0 = ym(s.images[0].m), m1 = ym(s.images[s.images.length - 1].m), n = m1 - m0 + 1;
-  const W0 = 1000, h = 200, m = { l: 40, r: 8, t: 8, b: 22 }, iw = W0 - m.l - m.r, ih = h - m.t - m.b, bw = iw / n;
+  const W0 = 1000, h = 180, m = { l: 40, r: 8, t: 8, b: 22 }, iw = W0 - m.l - m.r, ih = h - m.t - m.b, bw = iw / n;
   const X = i => m.l + (i - m0) * bw, Y = v => m.t + ih - v * ih;
   let o = "";
   [0, 0.25, 0.5, 0.75, 1].forEach(v => o += `<line x1="${m.l}" x2="${m.l + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--grid")}"></line><text class="ax" x="${m.l - 6}" y="${Y(v) + 3}" text-anchor="end">${fr(v * 100)}%</text>`);

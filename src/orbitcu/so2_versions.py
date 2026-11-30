@@ -24,6 +24,24 @@ Rule fixed in advance: a gain is applied only when its 90 % interval excludes 1;
 1. The v2.7.0 upgrade (Dec 2024) cannot be measured this way (both streams switched on the
 same day after a month without data); it is left at 1 and flagged.
 
+December 2024 (v2.7.0), measured another way (Nov 2026, data/so2/version_correction/
+dec2024_norilsk): a difference-in-differences on 0.05 deg cells of all site boxes, comparing
+September-November with the following March-May against the same windows in the other
+years (checked on the steps measured by overlap: v2.5 0.89 vs 0.99, v2.6.1 1.15 vs 1.09,
+v2.8 1.73 vs 1.19, so it is unbiased but about three times less precise). Result: weak
+enhancements (0.2-0.9 DU above the box median) fell to about half (x0.51 and x0.38, other
+years x0.77-1.06), stronger ones did not move (x0.87 against x0.54-0.97), and the strong
+plume of Sarcheshmeh shows no step (emission ratio 0.85 against 0.77-1.39 in other years).
+The upgrade therefore mostly removed weak, partly spurious enhancements; it is not a single
+multiplicative factor. Rule: no factor; for weak sources a comparison across
+``BREAK_2024`` is not trusted (``straddles_break``), strong sources (median emission
+above ``STRONG_KT``) are compared as usual.
+
+Norilsk: no upgrade can be measured on Norilsk alone (the November 2025 upgrade fell in the
+polar night; one overlapping orbit in 2022). Gains do not depend much on latitude (v2.8:
+1.30 below 25 deg, 1.18 at 25-35 deg, 1.25 above 35 deg), so the average step is kept; with
+the 35 deg+ value Norilsk's 2026 rise would be about +30 % instead of +37 %.
+
 Columns are put on the scale of the reference version (default v2.8.0) by multiplying by
 the product of the gains between the pixel's version and the reference. Because the
 emission fit has its own background term, only the multiplicative part matters for the
@@ -47,6 +65,15 @@ VERSIONS = {
     "030001": (46989, 47047, 1.032, 0.956, 1.139),
 }
 ORDER = list(VERSIONS)
+BREAK_2024 = pd.Timestamp("2024-12-18")   # v2.7.0, both streams; weak enhancements halved
+STRONG_KT = 50.0                          # kt SO2/yr: above this the 2024 break is ignored
+
+
+def straddles_break(a: pd.Period, b: pd.Period) -> bool:
+    """True when months ``a`` and ``b`` lie on different sides of the December 2024
+    upgrade (December 2024 itself counts as after; the data gap ends on the 18th)."""
+    cut = pd.Period(BREAK_2024, "M")
+    return (a >= cut) != (b >= cut)
 REFERENCE = "020800"
 
 
