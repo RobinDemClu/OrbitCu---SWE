@@ -1,7 +1,7 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **30 November 2026** (branch `feature/phase10-validation-backup`, stacked on
-> PR #20 (Phase 9), #19, #18, #17, #16, #15, #14 and #13).
+> Last updated: **30 November 2026** (branch `feature/phase11-project-organization`, stacked on
+> PR #21 (Phase 10), #20, #19, #18, #17, #16, #15, #14 and #13).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
@@ -72,6 +72,12 @@ implemented:
 
   The validation found three bugs, fixed before the final run. **No backup
   exists yet for real**: it needs the second storage (team decision).
+
+Phase 11 organised the documentation: a step-by-step
+[deployment.md](deployment.md), an index of the documents
+([docs/README.md](README.md)), and a README with one section per topic. The
+files the specification lists already existed from the earlier phases, so none
+was duplicated.
 
 Not done:
 
