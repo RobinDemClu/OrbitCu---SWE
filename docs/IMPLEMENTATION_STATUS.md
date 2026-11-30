@@ -1,7 +1,7 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **30 November 2026** (branch `feature/phase11-project-organization`, stacked on
-> PR #21 (Phase 10), #20, #19, #18, #17, #16, #15, #14 and #13).
+> Last updated: **30 November 2026** (branch `feature/phase12-validation`, stacked on
+> PR #22 (Phase 11), #21, #20, #19, #18, #17, #16, #15, #14 and #13).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
@@ -30,7 +30,7 @@ implemented:
   `restricted`, NetworkPolicy, ConfigMap, PVC, the daily and upload
   CronJobs, a backfill Job, a test overlay) and `infra/scripts/daily.sh`.
   Tested on a real k3s v1.37 cluster: server dry run, an end-to-end test of
-  22/22 checks, and the `Forbid` scheduling. CI runs it on Kind
+  22/22 checks (24/24 since Phase 12), and the `Forbid` scheduling. CI runs it on Kind
   ([KUBERNETES.md](KUBERNETES.md) §7).
 * **Phase 8 (daily automation):** `infra/scripts/daily.sh`, `backfill.sh` and
   `lib.sh`, with:
@@ -78,6 +78,13 @@ Phase 11 organised the documentation: a step-by-step
 ([docs/README.md](README.md)), and a README with one section per topic. The
 files the specification lists already existed from the earlier phases, so none
 was duplicated.
+
+Phase 12 ran the whole validation list again on the final code
+([VALIDATION.md](VALIDATION.md)): every suite passed, from the 76 unit tests
+to the 28 checks with real data in Kubernetes. It fixed three problems: the
+upload now waits for a running backfill, the weekly backup no longer
+overlaps a late upload, and raw satellite files are git-ignored wherever
+they are written.
 
 Not done:
 

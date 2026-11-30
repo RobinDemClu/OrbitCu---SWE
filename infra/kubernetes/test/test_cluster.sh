@@ -152,6 +152,19 @@ r="$(wait_job upload-1 300)"; [ "$r" = Complete ] && pass "Job upload-1 Complete
 k logs job/upload-1 -c check 2>&1 | grep -q "DAMAGED    cache/firms_hist/PL-GLOGOW/2026-09.parquet" && pass "check step flags the truncated file" || fail "check step"
 k logs job/upload-1 -c upload 2>&1 | grep -Eq "objects in current copy: before 0, after [1-9]" && pass "upload step copied the data" || fail "upload step"
 
+step "2b. The upload waits while a pipeline run holds the lock"
+k delete job hold-lock --ignore-not-found > /dev/null
+run_job hold-lock "cd /work && mkdir .orbitcu.lock && printf 'run_id=OTHER\\nkind=backfill\\nstarted_epoch=%s\\n' \$(date +%s) > .orbitcu.lock/owner && date +%s > .orbitcu.lock/heartbeat"
+[ "$(wait_job hold-lock 120)" = Complete ] || fail "could not create the test lock"
+k create job --from=cronjob/orbitcu-upload upload-locked > /dev/null
+r="$(wait_job upload-locked 45)"
+[ "$r" = Timeout ] && k logs job/upload-locked -c check 2>&1 | grep -q "WAITING: a pipeline run holds" \
+  && pass "upload waits while another run holds the lock (nothing uploaded half-written)" || fail "upload did not wait for the lock: $r"
+k delete job remove-lock --ignore-not-found > /dev/null
+run_job remove-lock "rm -rf /work/.orbitcu.lock"
+[ "$(wait_job remove-lock 120)" = Complete ] || fail "could not remove the test lock"
+r="$(wait_job upload-locked 180)"; [ "$r" = Complete ] && pass "lock released: the waiting upload completes" || fail "upload after the lock: $r"
+
 step "3. Lose the PVC (node / volume lost), redeploy, daily run restores it"
 before="$(work_files | grep -v 2026-09 || true)"
 k delete cronjob orbitcu-daily orbitcu-upload > /dev/null

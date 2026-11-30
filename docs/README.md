@@ -12,6 +12,7 @@ tested from what is planned. The overall status is in
 |---|---|
 | Deploy OrbitCu, step by step | [deployment.md](deployment.md) |
 | Know what is implemented, tested, missing | [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) |
+| See the final validation (Phase 12): every check and its result | [VALIDATION.md](VALIDATION.md) |
 | Understand the design and its decisions | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | See what the infrastructure is built on (audit of the code) | [INFRASTRUCTURE_AUDIT.md](INFRASTRUCTURE_AUDIT.md) |
 | Set up Python, Docker or Kind on a laptop | [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) |
