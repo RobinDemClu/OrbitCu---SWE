@@ -396,7 +396,9 @@ def so2_ratio(so2: pd.DataFrame, site_id: str, p0: pd.Period, p1: pd.Period,
     calendar months one year earlier (only months present in both years).  This cancels the
     season (Norilsk is dark from October to February) and slow changes in the background.
     mode="trailing": mean rate divided by the median of the ref_months before p0.
-    Only months available at the decision time with a significant fit (t >= min_t) count."""
+    Only months available at the decision time with a significant fit (t >= min_t) count.
+    For weak sources (median rate below so2_versions.STRONG_KT) months on the other side
+    of the December 2024 processor upgrade are not used as reference."""
     d = so2[(so2["site_id"] == site_id) & (so2["t_stat"] >= min_t)].copy()
     if d.empty:
         return np.nan
@@ -405,14 +407,19 @@ def so2_ratio(so2: pd.DataFrame, site_id: str, p0: pd.Period, p1: pd.Period,
     e = pd.Series(d["E_kt_yr"].to_numpy(), index=pd.PeriodIndex(d["period"], freq="M"))
     e = e[~e.index.duplicated()]
     months = pd.period_range(p0, p1, freq="M")
+    from .so2_versions import STRONG_KT, straddles_break
+    weak = not (e.median() >= STRONG_KT)
     if mode == "yoy":
-        pairs = [(m, m - 12) for m in months if m in e.index and (m - 12) in e.index]
+        pairs = [(m, m - 12) for m in months if m in e.index and (m - 12) in e.index
+                 and not (weak and straddles_break(m, m - 12))]
         if len(pairs) < min_cur:
             return np.nan
         prev = np.mean([e[b] for _, b in pairs])
         return float(np.mean([e[a] for a, _ in pairs]) / prev) if prev > 0 else np.nan
     cur = e[(e.index >= p0) & (e.index <= p1)]
     ref = e[(e.index >= p0 - ref_months) & (e.index < p0)]
+    if weak:   # weak source: the reference must be on the same side of the Dec 2024 upgrade
+        ref = ref[[not straddles_break(m, p0) for m in ref.index]]
     if len(cur) < min_cur or len(ref) < min_ref or ref.median() <= 0:
         return np.nan
     return float(cur.mean() / ref.median())

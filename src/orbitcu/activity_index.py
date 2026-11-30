@@ -194,3 +194,67 @@ def match_known(events: pd.DataFrame, known: pd.DataFrame, tol_days: int = 45) -
             rows.append({**k._asdict(), "seen": False, "sat_event": None, "seen_date": pd.NaT,
                          "days_after_start": np.nan})
     return pd.DataFrame(rows)
+
+
+# Surprise flag fixed in advance (production.surprise_flags test, Nov 2026): VIIRS ratio
+# below 0.6 or above 1.3; when VIIRS cannot see the site, the image hot share ratio below
+# 0.75 or above 1.33.
+SURPRISE_VIIRS = (0.6, 1.3)
+SURPRISE_IMG = (0.75, 1.33)
+
+
+def image_hot_share_weekly(scores: pd.DataFrame, weeks: pd.DatetimeIndex, window_days: int = WINDOW_DAYS,
+                           ref_days: int = 365, min_cur: int = 3, min_ref: int = 12,
+                           min_ref_share: float = 0.2) -> pd.DataFrame:
+    """Point-in-time image hot share of one site at each week end.
+
+    Usable image = hot seen (any quality) or cold seen on a clear image. Window: images
+    acquired in the ``window_days`` before the week end and published by then; reference:
+    the ``ref_days`` before the window. Ratio NaN when there are too few images or the
+    site is hot on fewer than ``min_ref_share`` of its reference images (not visible)."""
+    s = scores.copy()
+    for c in ("hot_seen", "cold_seen"):
+        s[c] = s[c].astype("boolean").fillna(False).astype(bool)
+    s = s[s["hot_seen"] | s["cold_seen"]]
+    acq = pd.to_datetime(s["acquired_at"], utc=True, format="mixed").dt.tz_localize(None).to_numpy()
+    av = pd.to_datetime(s["available_at"], utc=True, format="mixed", errors="coerce").dt.tz_localize(None).to_numpy()
+    hot = s["hot_seen"].to_numpy()
+    rows = []
+    for w in weeks:
+        end = np.datetime64(w + pd.Timedelta(days=1))
+        known = av < end
+        c0 = np.datetime64(w - pd.Timedelta(days=window_days - 1))
+        r0 = c0 - np.timedelta64(ref_days, "D")
+        cur = known & (acq >= c0) & (acq < end)
+        ref = known & (acq >= r0) & (acq < c0)
+        n_c, n_r = int(cur.sum()), int(ref.sum())
+        a_c = hot[cur].mean() if n_c else np.nan
+        a_r = hot[ref].mean() if n_r else np.nan
+        ok = n_c >= min_cur and n_r >= min_ref and a_r >= min_ref_share
+        rows.append((w, n_c, a_c, a_r, a_c / a_r if ok else np.nan))
+    return pd.DataFrame(rows, columns=["week_end", "img_n", "img_share", "img_ref", "img_r"])
+
+
+def weekly_surprise(status: pd.DataFrame, scores: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Add the surprise flag to ``weekly_status`` output: "VIIRS, else hot images".
+
+    ``surprise`` is "down", "up" or "none" (and "unknown" when neither source sees the
+    site); ``surprise_source`` says which source decided."""
+    out = []
+    for sid, st in status.groupby("site_id"):
+        st = st.sort_values("week_end").copy()
+        if scores is not None and not scores.empty and (scores["site_id"] == sid).any():
+            im = image_hot_share_weekly(scores[scores["site_id"] == sid], pd.DatetimeIndex(st["week_end"]))
+            st = st.merge(im, on="week_end", how="left")
+        else:
+            st["img_n"], st["img_share"], st["img_ref"], st["img_r"] = 0, np.nan, np.nan, np.nan
+        v = st["r"].where(st["visible"].astype(bool))
+        lo_v, hi_v = SURPRISE_VIIRS
+        lo_i, hi_i = SURPRISE_IMG
+        f_v = np.where(v < lo_v, "down", np.where(v > hi_v, "up", "none"))
+        f_i = np.where(st["img_r"] < lo_i, "down", np.where(st["img_r"] > hi_i, "up", "none"))
+        use_v, use_i = v.notna().to_numpy(), st["img_r"].notna().to_numpy()
+        st["surprise"] = np.where(use_v, f_v, np.where(use_i, f_i, "unknown"))
+        st["surprise_source"] = np.where(use_v, "viirs", np.where(use_i, "images", ""))
+        out.append(st)
+    return pd.concat(out, ignore_index=True)
