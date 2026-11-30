@@ -71,7 +71,7 @@ All commands and options are described in the report, section "Using the code".
 | Container image | `ghcr.io/robindemclu/orbitcu:<commit-sha>` (immutable), `:X.Y.Z` for releases, `:main`; no `latest` (none published yet) | [`docs/CI_CD.md`](docs/CI_CD.md#image-naming-convention) |
 | Kubernetes and daily automation (**implemented**, not deployed) | [`infra/kubernetes/`](infra/kubernetes/): CronJob `orbitcu-daily` 06:30 UTC (`Forbid`, restore + [`daily.sh`](infra/scripts/daily.sh): independent steps, run lock, JSON summaries, optional failure webhook), `orbitcu-upload` 12:00 UTC, [`backfill.sh`](infra/scripts/backfill.sh) Job; Pod Security `restricted` | [`docs/KUBERNETES.md`](docs/KUBERNETES.md) |
 | Storage (**adapter implemented**, account not created) | [`infra/storage/`](infra/storage/): pre-upload check + inventory, copy-only upload with kept versions, restore, verify; Azure Blob (or S3 / local disk); tested against the Azure Blob emulator in CI | [`docs/STORAGE.md`](docs/STORAGE.md) |
-| Secrets | Kubernetes Secrets from git-ignored local files; no keys in CI or images | [`docs/SECURITY.md`](docs/SECURITY.md) |
+| Secrets and security (**implemented**) | Keys only at run time (env file / Kubernetes Secrets), none in Git, images, CI or logs; gitleaks on the whole history and a workflow-policy check in CI; log redaction; Pod Security `restricted` | [`docs/SECURITY.md`](docs/SECURITY.md) |
 | Local set-up | Python, Docker, Kind | [`docs/ENVIRONMENT_SETUP.md`](docs/ENVIRONMENT_SETUP.md) |
 | Operations | Daily script, runbooks, validation plan, troubleshooting | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
 

@@ -1,0 +1,18 @@
+# Secret scanning configuration (gitleaks, run in CI: .github/workflows/ci.yml, job "security").
+# All default rules apply. The only exceptions are the FAKE values the tests and templates use on
+# purpose; they are matched by value, not by file, so a real secret added to a test is still found.
+title = "OrbitCu gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Placeholders and fake test values (docs/SECURITY.md)"
+regexTarget = "match"
+regexes = [
+  '''fake0''',              # test_scripts.sh redaction test
+  '''LEAKTEST''',           # leak tests
+  '''dummy-not-a-key''',    # cluster and smoke tests
+  '''replace-with-''',      # .env.example, secret.example.yaml
+  '''FIRMS_MAP_KEY= ''',    # tests that unset the key
+]

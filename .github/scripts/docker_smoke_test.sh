@@ -65,6 +65,12 @@ found="$(docker run --rm --entrypoint sh "$IMAGE" -c \
   'find /app /work /home -xdev \( -name "*.tif" -o -name "*.nc" -o -name "*.parquet" -o -name ".env" -o -name ".env.*" -o -name rclone.conf \) 2>/dev/null' || true)"
 if [ -z "$found" ]; then pass "no data or secret files in /app, /work, /home"; else bad "unexpected files: $found"; fi
 
+# 8b. No credential baked into the image: no KEY/TOKEN/SECRET/PASSWORD variable, no such value in
+#     the layer history (GPG_KEY is the base image's public Python release-signing key)
+envs="$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" | cut -d= -f1 | grep -iE 'key|token|secret|passw' | grep -vx GPG_KEY || true)"
+hist="$(docker history --no-trunc --format '{{.CreatedBy}}' "$IMAGE" | grep -iE '(key|token|secret|passw)[a-z_]*=' | grep -v 'GPG_KEY=' || true)"
+if [ -z "$envs" ] && [ -z "$hist" ]; then pass "no credential in the image environment or layer history"; else bad "credential-like settings in the image: $envs $hist"; fi
+
 # 9. Test suite against the image's pinned dependency versions (pytest in a throwaway container)
 if [ "${RUN_PYTEST_IN_IMAGE:-1}" = "1" ]; then
   if docker run --rm -u 0 -v "$PWD/tests:/app/tests:ro" --entrypoint sh "$IMAGE" -c \

@@ -174,3 +174,37 @@ jobs:
         run: |
           kubectl -n orbitcu-test get all,pvc,events --sort-by=.lastTimestamp || true
           kubectl -n orbitcu-test logs -l app.kubernetes.io/name=orbitcu --all-containers --tail=100 --prefix || true
+
+  security:
+    name: Secret scanning and workflow policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0              # the whole history: a secret removed later is still in Git
+          persist-credentials: false
+
+      - name: Install gitleaks (pinned version, checksum verified)
+        run: |
+          curl -sSfLo gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks && sudo install -m 0755 gitleaks /usr/local/bin/ && rm -f gitleaks gitleaks.tgz
+
+      # --redact: a finding is reported without printing the secret itself in the CI log
+      - name: Scan the whole Git history for secrets
+        run: gitleaks git . --config .gitleaks.toml --redact --no-banner --exit-code 1
+
+      - name: No credential or key file is tracked
+        run: |
+          bad="$(git ls-files | grep -iE '\.(pem|key|p12|pfx|jks|tfstate|kubeconfig)$|(^|/)(\.env|\.env\..*|rclone\.conf|kubeconfig|id_rsa.*|id_ed25519.*|credentials\.json|.*service-account.*\.json)$' | grep -v '^\.env\.example$' || true)"
+          if [ -n "$bad" ]; then echo "::error::credential-like files are tracked by Git:"; echo "$bad"; exit 1; fi
+          echo "no credential file tracked"
+
+      - name: Workflow security policy
+        run: |
+          python3 -m pip install --quiet --user pyyaml==6.0.3
+          python3 .github/scripts/check_workflow_policy.py .github/workflows/*.yml

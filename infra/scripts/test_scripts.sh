@@ -31,6 +31,8 @@ case "$mode" in
     echo "2026-11-30 04:32:33,690 WARNING $end: $n/52 orbit files listed but missing from storage (404), skipped"
     echo "$end: 0 pixels -> output/s5p_batch/$end.parquet" ;;
   sleep) sleep 60 ;;
+  leak) echo "Max retries exceeded with url: /api/area/csv/$FIRMS_MAP_KEY/VIIRS_SNPP_NRT (simulated error)"
+        echo "posting to $ORBITCU_NOTIFY_URL failed; token part: ${CDSAPI_KEY#*:}" ;;
 esac
 EOF
 chmod +x "$T/bin/orbitcu"
@@ -141,6 +143,14 @@ check "no notification for a successful run (ORBITCU_NOTIFY_ON=failure by defaul
 ORBITCU_TODAY=2026-11-11 ORBITCU_NOTIFY_ON=always ORBITCU_NOTIFY_URL=http://127.0.0.1:1/unreachable run daily.sh
 check "unreachable webhook (ORBITCU_NOTIFY_ON=always): warning only, the run result is unchanged (exit 0)" '[ $RC -eq 0 ] && grep -q "notification failed (ignored)" "$W/out.txt"'
 kill "$hook" 2> /dev/null
+
+SECRET1=fake0firms0key0for0redaction0test; SECRET2=4242:fake0cds0token0for0redaction; SECRET3=https://chat.example/hook/fake0webhook0token0
+FIRMS_MAP_KEY=$SECRET1 CDSAPI_KEY=$SECRET2 ORBITCU_NOTIFY_URL=$SECRET3 ORBITCU_NOTIFY_ON=never STUB_statusmap=leak ORBITCU_TODAY=2026-11-11 run daily.sh
+sleep 1
+check "a command that prints secrets: values replaced by *** in the output and in logs/daily-*.log" \
+  'grep -q "csv/\*\*\*/VIIRS" "$W/out.txt" && ! grep -rqE "fake0firms0key|fake0cds0token|fake0webhook0token" "$W/out.txt" "$W/logs" \
+   && grep -q "token part: \*\*\*" "$W"/logs/daily-*.log'
+check "redaction keeps the run working: same status and summary as without it" '[ $RC -eq 0 ] && [ "$(field status)" = ok ]'
 
 echo "== backfill.sh"
 run backfill.sh s5p 2026-13 2026-10

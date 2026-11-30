@@ -23,6 +23,28 @@ finished=0
 
 utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
+# Every line of the run's output (terminal, kubectl logs, logs/*.log uploaded to storage) goes
+# through this filter: the values of the known secrets are replaced by ***. Defence in depth: the
+# CLI already avoids printing them (tested, docs/SECURITY.md), this also covers unexpected errors.
+SECRET_VARS="FIRMS_MAP_KEY CDSAPI_KEY ORBITCU_NOTIFY_URL PC_SDK_SUBSCRIPTION_KEY"
+redact_stream() {
+  SECRET_VARS="$SECRET_VARS" python -u -c '
+import os, sys
+vals = set()
+for name in os.environ["SECRET_VARS"].split():
+    v = os.environ.get(name, "")
+    if len(v) >= 6:
+        vals.add(v)
+        vals.update(p for p in v.split(":") if len(p) >= 6)   # "uid:key" style tokens
+vals = sorted(vals, key=len, reverse=True)
+for line in iter(sys.stdin.readline, ""):
+    for v in vals:
+        line = line.replace(v, "***")
+    sys.stdout.write(line)
+    sys.stdout.flush()
+'
+}
+
 init_run() {  # init_run KIND
   RUN_KIND="$1"
   cd "${ORBITCU_WORKDIR:-/work}"
@@ -32,7 +54,7 @@ init_run() {  # init_run KIND
   RUN_START_EPOCH="$(date +%s)"
   LOG="logs/${RUN_KIND}-${RUN_ID}.log"
   STEP_DIR="$(mktemp -d)"
-  exec > >(tee -a "$LOG") 2>&1
+  exec > >(redact_stream | tee -a "$LOG") 2>&1
   trap on_term TERM INT
   trap on_exit EXIT
   TODAY="${ORBITCU_TODAY:-$(date -u +%Y-%m-%d)}"
