@@ -377,3 +377,27 @@ unpinned).
   cluster. Manual `kubectl create job` runs are not covered.
 * R3 (exit code 0 on partial failure) is handled by `daily.sh`'s log scan.
   This has not been exercised with real failures yet (Phase 8).
+
+## Addendum, 30 November 2026 (Phase 8: first real runs)
+
+Real runs in the OrbitCu image against Microsoft Planetary Computer
+(Glogów smelter; network access granted for that host only):
+
+* **Incremental behaviour confirmed with real data.** `optical` downloaded
+  17 Sentinel-2 clips in 25 s; the same command again took 4 s and
+  downloaded 0 of them. The no-look-ahead fields are filled from the
+  provider timestamp (`pit_basis = provider_timestamp:s2:generation_time`).
+* **First volume and memory figures.** About 0.17 MB per GeoTIFF clip. Peak
+  memory about 220 MB for `image-scores` and 200 MB for `optical`. 139
+  Sentinel-2 plus 31 Landsat images scored for one site and year in about
+  40 s.
+* **New finding, G9 (a data-loss risk).** When the Sentinel-5P orbit file
+  host cannot be reached, `s5p-batch` saves an **empty** month file and exits
+  0. Every open error becomes `FileNotFoundError` in fsspec, and
+  `s5p_batch` treats that as a permanent 404. A finished month is never
+  downloaded again. It is guarded in `daily.sh`/`backfill.sh`, and a tested
+  4-line fix is proposed in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+  This is the same class of problem as R3 (exit 0 on partial failure), but
+  it also caches the bad result.
+* R3 is now handled per step in `daily.sh` and was seen working on a real
+  failure.

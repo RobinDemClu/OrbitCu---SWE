@@ -100,6 +100,12 @@ jobs:
       - name: Storage round-trip test (Azurite)
         run: bash infra/storage/test_storage_roundtrip.sh orbitcu:ci
 
+      # daily.sh / backfill.sh / lib.sh with a fake orbitcu command: dates (month start, January,
+      # Mondays), independent steps, partial failures, the empty Sentinel-5P month guard, the run
+      # lock (heartbeat, abandoned lock), SIGTERM, the notification webhook, backfill arguments.
+      - name: Pipeline script tests
+        run: docker run --rm -v "$PWD/infra/scripts:/app/infra/scripts:ro" --entrypoint bash orbitcu:ci /app/infra/scripts/test_scripts.sh
+
   kubernetes:
     name: Kubernetes manifests and cluster test
     runs-on: ubuntu-24.04
@@ -129,7 +135,7 @@ jobs:
           kubectl kustomize infra/kubernetes/test > rendered-test.yaml
           kubeconform -strict -summary rendered-prod.yaml rendered-test.yaml \
             infra/kubernetes/backfill-job.yaml infra/kubernetes/secret.example.yaml
-          bash -n infra/scripts/daily.sh
+          for f in infra/scripts/*.sh; do bash -n "$f"; done
           bash -n infra/kubernetes/test/test_cluster.sh
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

@@ -7,7 +7,7 @@
 >
 > * server-side dry run against the Kubernetes **1.37** API;
 > * an end-to-end test with real Jobs on a k3s v1.37.2 cluster, in a namespace
->   that enforces Pod Security `restricted` (20/20 checks, §7);
+>   that enforces Pod Security `restricted` (22/22 checks in Phase 8, §7);
 > * a scheduling test of `concurrencyPolicy: Forbid`.
 >
 > CI runs the same test on a Kind cluster for every pull request.
@@ -15,8 +15,10 @@
 > **Not done:** a deployment for real use. That needs an always-on machine,
 > the Azure storage account and real keys (team decisions, see
 > [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)). The pipeline has only
-> run in **dry-run mode** on the cluster, because the authoring sandbox
-> cannot reach the satellite data APIs. Phase 8 covers the real daily runs.
+> run in **dry-run mode** on the cluster, because the cluster pods could not
+> reach the data providers. The same pipeline ran **for real in the
+> container** (Planetary Computer downloads) in Phase 8
+> ([OPERATIONS.md](OPERATIONS.md) §2.5).
 
 ## 1. Layout
 
@@ -33,7 +35,7 @@ infra/
       storage.yaml            PVC orbitcu-work (working copy of /work)
       cronjob-daily.yaml      orbitcu-daily  06:30 UTC: tools, restore, pipeline
       cronjob-upload.yaml     orbitcu-upload 12:00 UTC: check, upload
-    backfill-job.yaml         manual one-off Job (never scheduled, not in the kustomization)
+    backfill-job.yaml         manual one-off Job running backfill.sh (never scheduled, not in the kustomization)
     secret.example.yaml       placeholders only (not in the kustomization)
     test/
       kustomization.yaml      TEST overlay (namespace orbitcu-test): base + Azurite + dry run + local image
@@ -82,7 +84,7 @@ read files outside its folder.
 | `restartPolicy` | `Never` | A failed attempt keeps its pod and logs; the Job starts a new pod |
 | `ttlSecondsAfterFinished` | 14 days | Job objects and their `kubectl logs` stay available for two weeks. Older logs are in durable storage (`work/current/logs/`). |
 | `successfulJobsHistoryLimit` / `failedJobsHistoryLimit` | 7 / 7 | One week of history in `kubectl get jobs` |
-| Requests / limits | See the files | First estimates, **not measured** on real downloads. Adjust after the first real runs (`kubectl top pod` needs metrics-server). `s5p-batch` starts worker **processes**: memory grows with `ORBITCU_S5P_WORKERS`. |
+| Requests / limits | See the files | Pipeline: request 1 Gi, limit 4 Gi. Measured in Phase 8 on real downloads: `image-scores` and `optical` peak at **about 220 MB**, so the limit is generous for them. `s5p-batch` (worker **processes** with a 96 MB HDF5 cache each; memory grows with `ORBITCU_S5P_WORKERS`) is **not measured**: check it on the first real runs (`kubectl top pod` needs metrics-server). |
 | Pod security | UID/GID 10001, `runAsNonRoot`, no privilege escalation, all capabilities dropped, read-only root filesystem, `RuntimeDefault` seccomp, no service-account token | Least privilege. The namespace **enforces** Pod Security `restricted`, so Kubernetes rejects any pod that breaks these rules (tested: a privileged pod is refused). |
 | `NetworkPolicy deny-all-ingress` | All pods | Nothing listens. Egress stays open, because the data providers and storage are on the internet. The policy only works if the cluster's network plugin enforces NetworkPolicies. k3s does (it was used in the tests); for Kind or AKS, check the network plugin. |
 | PVC `orbitcu-work` | 20 Gi, `ReadWriteOnce`, default StorageClass | A working copy only. Size it with `check_files.py`'s total. |
@@ -92,18 +94,14 @@ ConfigMap `orbitcu-config` (all strings):
 
 | Key | Default | Read by |
 |---|---|---|
-| `ORBITCU_WORKDIR` | `/work` | `daily.sh` |
-| `ORBITCU_STATUSMAP_MONTHS` | `12` | `daily.sh` (months shown in the status map) |
-| `ORBITCU_FIRMS_WORKERS` / `ORBITCU_S5P_WORKERS` / `ORBITCU_IMAGE_SCORES_WORKERS` | `4` / `4` / `8` | `daily.sh` → CLI `--workers` |
-| `ORBITCU_RUN_IMAGE_SCORES` | `weekly` | `daily.sh`: `daily`, `weekly` (Mondays) or `never` |
-| `ORBITCU_DRY_RUN` | `0` | `daily.sh`: `1` prints the commands and runs none |
+| `ORBITCU_*` (steps, sites, sensors, workers, image-score schedule, lock, notification, dry run) | see [OPERATIONS.md](OPERATIONS.md) §2.4 | `daily.sh`, `backfill.sh` |
 | `RCLONE_CONFIG`, `RCLONE_REMOTE`, `DATASET`, `LOCAL_DIR` | `/config/rclone.conf`, `orbitcu-blob:orbitcu`, `work`, `/work` | `storage_sync.sh` |
 | `KEEP_VERSIONS` | `0` | `storage_sync.sh`: `0` for a SAS without delete permission plus Azure blob versioning; `1` otherwise ([STORAGE.md](STORAGE.md) §9) |
 | `DRY_RUN` | `0` | `storage_sync.sh` (storage dry run; separate from `ORBITCU_DRY_RUN`) |
 
 Secrets (never in Git; created by hand, see [SECURITY.md](SECURITY.md)):
-`orbitcu-credentials` (`FIRMS_MAP_KEY`, `CDSAPI_KEY`) and `orbitcu-storage`
-(key `rclone.conf`).
+`orbitcu-credentials` (`FIRMS_MAP_KEY`, `CDSAPI_KEY`, optionally
+`ORBITCU_NOTIFY_URL`) and `orbitcu-storage` (key `rclone.conf`).
 
 ## 4. Deploy
 
@@ -242,19 +240,23 @@ is part of the manifests. CI runs the same test on Kind (§8).
 | `backfill-job.yaml` and `secret.example.yaml`, server dry run | Accepted |
 | Pod Security `restricted` enforced | A privileged pod is **refused** in the namespace; all OrbitCu pods and the test Azurite are admitted |
 | kubeconform schema check | **Not run in the sandbox** (GHCR blocked); runs in CI |
-| **End-to-end test** (`test_cluster.sh`) | **20/20 checks passed** |
+| **End-to-end test** (`test_cluster.sh`) | **22/22 checks passed** (20 in Phase 7, plus 2 in Phase 8) |
 | – deployment | Test overlay applied in `orbitcu-test`, Pod Security label checked; Azurite running as non-root; both CronJobs: `Forbid`, the right schedule, `Etc/UTC` |
 | – 1. first daily run on empty storage and an empty PVC | Job `Complete` (tools → restore → pipeline); `kubectl logs` shows the dry-run commands; the pod runs as UID 10001 |
+| – 1. summary (Phase 8) | `logs/last-daily.json` on the PVC: status `ok`, 3 steps, 3 documented placeholders |
+| – 1b. lock across pods (Phase 8) | A lock with a fresh heartbeat, created by another pod: the daily Job **does not start the pipeline** (exit 75, `Failed`, "ANOTHER RUN IS ACTIVE" in its log) |
 | – 2. upload | With a status map, a good Parquet and a truncated Parquet on the PVC: Job `Complete`; the check step flags the truncated file; the upload copies the rest |
 | – 3. loss of the PVC | CronJobs, Jobs and **PVC deleted**, manifests applied again, daily run on the new empty PVC: Job `Complete`, **all good files restored**, the damaged file not (it was never stored) |
 | – 4. failure visibility | Wrong storage key: Job **`Failed`** in `kubectl get jobs`; the cause is in the `restore` container's log |
 | **Scheduling with `Forbid`** (a copy of the CronJob every minute, with a job lasting 150 s) | Job of 03:33 ran 150 s; the 03:34 trigger was **skipped**; the missed 03:35 run started only **after** the first ended. **Never two active jobs.** |
-| Two consecutive test runs, with a marker object in the production namespace `orbitcu` | 20/20 both times; the marker is untouched; `orbitcu-test` is removed at the end |
+| Two consecutive test runs, with a marker object in the production namespace `orbitcu` | 20/20 both times (Phase 7); the marker is untouched; `orbitcu-test` is removed at the end |
 | Problems found and fixed while testing | (0) The first test version used the production namespace and deleted it at the end: running it on a real cluster would have erased the deployment → separate namespace `orbitcu-test`; a second run started while the namespace was still terminating → wait for the deletion. (1) Kustomize "cycle detected" → `base/` + overlay layout. (2) Restore with a missing storage container failed with a vague rclone error → clear message; an existing empty container restores nothing and succeeds (both now in the storage test). (3) Azurite behind a service DNS name needs `--disableProductStyleUrl` (test overlay only). |
 
 **Not tested:**
 
-* Real downloads in the pipeline (dry run only; Phase 8).
+* Real downloads inside the cluster pods (the pods had no route to the
+  providers). Real downloads were tested in the container instead
+  ([OPERATIONS.md](OPERATIONS.md) §2.5).
 * AKS or any cloud cluster.
 * Multi-node scheduling.
 * Resource limits under real load.

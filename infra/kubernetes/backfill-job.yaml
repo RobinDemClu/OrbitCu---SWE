@@ -1,7 +1,8 @@
-# Manual historical backfill (docs/OPERATIONS.md). NOT in kustomization.yaml: it never runs
-# on a schedule. Edit the image tag and args, then:
+# Manual historical backfill (docs/OPERATIONS.md section 4). NOT in kustomization.yaml: it never
+# runs on a schedule. Edit the image tag and args, then:
 #   kubectl -n orbitcu create -f infra/kubernetes/backfill-job.yaml
-# Suspend orbitcu-daily first: both use the same PVC and the CLI has no locking.
+# backfill.sh takes the same lock as the daily run: if one holds it, the other exits with code 75
+# instead of writing the same files. Resumable: create it again after a failure.
 # Afterwards, start an upload: kubectl -n orbitcu create job --from=cronjob/orbitcu-upload upload-after-backfill
 apiVersion: batch/v1
 kind: Job
@@ -35,11 +36,11 @@ spec:
         - name: backfill
           image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
           imagePullPolicy: IfNotPresent
-          # Example: Sentinel-5P months 2022-01..2026-10 (resumable: finished months are skipped).
-          # Others: ["image-scores", "--start-year", "2018", "--end-year", "2025", "--out", "output/image_scores"]
-          #         ["statusmap", "--start", "2019-01", "--end", "2026-10", "--out", "output/status_map.html"]
-          args: ["s5p-batch", "--start", "2022-01", "--end", "2026-10", "--out", "output", "--workers", "4"]
+          command: ["/usr/bin/tini", "--", "/bin/bash", "/app/infra/scripts/backfill.sh"]
+          # <source> <start> <end>:  s5p 2022-01 2026-10  |  firms 2019-01 2026-10  |  images 2018 2025
+          args: ["s5p", "2022-01", "2026-10"]
           envFrom:
+            - configMapRef: {name: orbitcu-config}
             - secretRef: {name: orbitcu-credentials}
           env:
             - {name: HOME, value: /tmp}

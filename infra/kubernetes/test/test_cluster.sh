@@ -116,11 +116,30 @@ step "1. First daily run (empty storage, empty PVC)"
 k create job --from=cronjob/orbitcu-daily daily-1 > /dev/null
 r="$(wait_job daily-1 300)"; [ "$r" = Complete ] && pass "Job daily-1 Complete (tools, restore, pipeline)" || fail "daily-1: $r"
 logs="$(k logs job/daily-1 -c pipeline 2>&1 || true)"
-grep -q "+ orbitcu statusmap" <<< "$logs" && grep -q "+ orbitcu s5p-batch" <<< "$logs" \
-  && pass "pipeline logs readable with kubectl logs (dry run lists statusmap, s5p-batch)" || fail "pipeline logs"
+grep -q "step firms: orbitcu statusmap" <<< "$logs" && grep -q "step s5p: orbitcu s5p-batch" <<< "$logs" \
+  && grep -q "result: ok (exit code 0)" <<< "$logs" \
+  && pass "pipeline logs readable with kubectl logs (dry run: steps listed, run summary)" || fail "pipeline logs"
 k logs job/daily-1 -c restore 2>&1 | grep -q "restore orbitcu-blob:orbitcu/work/current" && pass "restore step ran" || fail "restore logs"
 pod="$(k get pods -l job-name=daily-1 -o jsonpath='{.items[0].metadata.name}')"
 [ "$(k get pod "$pod" -o jsonpath='{.spec.securityContext.runAsUser}')" = "10001" ] && pass "pod runs as UID 10001, admitted by Pod Security 'restricted'" || fail "pod security"
+
+k delete job show-summary --ignore-not-found > /dev/null
+run_job show-summary "python -c \"import json; s=json.load(open('/work/logs/last-daily.json')); print('SUMMARY', s['status'], s['dry_run'], len(s['steps']), len(s['not_automated']))\""
+[ "$(wait_job show-summary 120)" = Complete ] && k logs job/show-summary | grep -q "SUMMARY ok True 3 3" \
+  && pass "run summary logs/last-daily.json on the PVC: status ok, 3 steps, 3 documented placeholders" || fail "run summary on the PVC"
+
+step "1b. The run lock works across pods"
+k delete job hold-lock --ignore-not-found > /dev/null
+run_job hold-lock "cd /work && mkdir .orbitcu.lock && printf 'run_id=OTHER\\nkind=backfill\\nstarted_epoch=%s\\n' \$(date +%s) > .orbitcu.lock/owner && date +%s > .orbitcu.lock/heartbeat"
+[ "$(wait_job hold-lock 120)" = Complete ] || fail "could not create the test lock"
+k create job --from=cronjob/orbitcu-daily daily-locked > /dev/null
+k patch job daily-locked --type=json -p '[{"op":"replace","path":"/spec/backoffLimit","value":0}]' > /dev/null 2>&1 || true
+r="$(wait_job daily-locked 300)"
+[ "$r" = Failed ] && k logs job/daily-locked -c pipeline 2>&1 | grep -q "ANOTHER RUN IS ACTIVE" \
+  && pass "a lock held by another pod: daily Job does not start the pipeline (exit 75, Failed, reason in logs)" || fail "lock across pods: $r"
+k delete job remove-lock --ignore-not-found > /dev/null
+run_job remove-lock "rm -rf /work/.orbitcu.lock"
+[ "$(wait_job remove-lock 120)" = Complete ] || fail "could not remove the test lock"
 
 step "2. Data produced on the PVC, then the upload CronJob"
 run_job seed "cd /work && orbitcu statusmap --no-download --start 2026-10 --end 2026-10 > /dev/null && mkdir -p cache/firms_hist/PL-GLOGOW && python -c \"import pandas as pd; pd.DataFrame({'a': [1]}).to_parquet('cache/firms_hist/PL-GLOGOW/2026-10.parquet')\" && head -c 100 cache/firms_hist/PL-GLOGOW/2026-10.parquet > cache/firms_hist/PL-GLOGOW/2026-09.parquet"

@@ -131,7 +131,7 @@ or on any Linux or macOS machine with rclone installed.
 
 | Command | What it does | Can it delete or overwrite durable data? |
 |---|---|---|
-| `upload` | `rclone copy --checksum` from the local folder to `<dataset>/current/`. It skips `*.tmp`, `*.part` and the files in `exclude.txt`. | **Never deletes data.** A file it replaces is first **moved to `<dataset>/versions/<UTC time>/`** (with `KEEP_VERSIONS=0`: overwritten in place, see §9). It fails with exit code 4 if the object count went down. It writes `<dataset>/history/upload-<time>.json` (counts before and after). |
+| `upload` | `rclone copy --checksum` from the local folder to `<dataset>/current/`. It skips `*.tmp`, `*.part`, the run lock `.orbitcu.lock/` and the files in `exclude.txt`. | **Never deletes data.** A file it replaces is first **moved to `<dataset>/versions/<UTC time>/`** (with `KEEP_VERSIONS=0`: overwritten in place, see §9). It fails with exit code 4 if the object count went down. It writes `<dataset>/history/upload-<time>.json` (counts before and after). |
 | `restore` | `rclone copy --ignore-existing` from `<dataset>/current/` to the local folder | No. It also never overwrites a local file. |
 | `verify` | `rclone check --one-way --checksum`: every local file (except excluded ones) must be in storage with the same MD5 | No (read-only) |
 | `size` | Object count and size of `current/` and `versions/` | No |
@@ -358,8 +358,9 @@ bash infra/storage/test_storage_roundtrip.sh orbitcu:dev
 ```
 
 Each run creates a **throw-away Azurite account with a random key**, so no
-key is stored in the repository. Result in the authoring sandbox: **all 27
-checks passed** (25 in Phase 6, plus 2 for the first run in Phase 7).
+key is stored in the repository. Result in the authoring sandbox: **all 28
+checks passed** (25 in Phase 6, plus 2 for the first run in Phase 7, plus 1 in
+Phase 8: the run lock `.orbitcu.lock/` of `daily.sh` is never uploaded).
 
 | Step | What happens | Result |
 |---|---|---|
@@ -384,7 +385,7 @@ The test was also checked **against broken versions of the adapter**
 * The damaged-file exclusion disabled: 4 checks failed (damaged file
   uploaded, good copy overwritten, ...).
 
-Unit tests: `tests/test_storage_check.py`, **17 tests** (path
+Unit tests: `tests/test_storage_check.py`, **18 tests** (path
 classification for every layout in §1, damaged and empty files, read-only
 behaviour, rclone pattern escaping). They run with the rest of the suite (72
 tests in total), on 3 Python versions and inside the image.

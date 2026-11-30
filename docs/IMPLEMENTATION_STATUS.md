@@ -1,14 +1,14 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **30 November 2026** (branch `feature/phase7-kubernetes`, stacked on
-> PR #17 (Phase 6), #16 (Phase 5), #15 (Phase 4), #14 (Phase 3) and #13 (Phase 2)).
+> Last updated: **30 November 2026** (branch `feature/phase8-daily-automation`, stacked on
+> PR #18 (Phase 7), #17, #16, #15, #14 and #13).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
 
 ## 1. Summary
 
-The **application** works and is run by hand. Five infrastructure parts are
+The **application** works and is run by hand. Six infrastructure parts are
 implemented:
 
 * **Phase 3 (Docker):** `Dockerfile`, `.dockerignore`, a dependency lock
@@ -30,19 +30,36 @@ implemented:
   `restricted`, NetworkPolicy, ConfigMap, PVC, the daily and upload
   CronJobs, a backfill Job, a test overlay) and `infra/scripts/daily.sh`.
   Tested on a real k3s v1.37 cluster: server dry run, an end-to-end test of
-  20/20 checks, and the `Forbid` scheduling. CI runs it on Kind. The pipeline
-  has only run in **dry-run mode** on a cluster ([KUBERNETES.md](KUBERNETES.md) §7).
+  22/22 checks, and the `Forbid` scheduling. CI runs it on Kind
+  ([KUBERNETES.md](KUBERNETES.md) §7).
+* **Phase 8 (daily automation):** `infra/scripts/daily.sh`, `backfill.sh` and
+  `lib.sh`, with:
+  * independent steps per source, and exit codes and a JSON summary per run;
+  * a cross-pod lock with a heartbeat;
+  * a guard against empty Sentinel-5P months;
+  * an optional failure webhook;
+  * documented placeholders for what cannot be automated yet.
 
-Not done: **real daily runs** (Phase 8: real downloads from a container,
-backfill procedure, monitoring), the **cloud storage account**, and an
-**always-on machine** to run the CronJobs. No cloud resource exists. Nothing has been deployed to any cluster or cloud.
+  27/27 script tests. **The pipeline ran for real in the container**, with
+  real Planetary Computer downloads, incremental re-runs and the guard
+  triggered by a real access failure ([OPERATIONS.md](OPERATIONS.md) §2.5).
+
+Not done:
+
+* nothing runs every day yet: there is no always-on machine, no cloud storage
+  account, and the team's keys are not configured;
+* FIRMS, CDS and Sentinel-5P downloads were not exercised for real (no keys,
+  or the host was unreachable from the sandbox).
+
+No cloud resource exists, and nothing has been deployed to any cluster or
+cloud for real use.
 
 ## 2. Existing functionality (verified)
 
 | Item | Status | Evidence |
 |---|---|---|
 | `orbitcu` CLI: `firms`, `optical`, `s5p`, `s5p-batch`, `era5`, `statusmap`, `sitemap` (new on `developpement`), `image-scores`, `so2-copper` | ✅ | `--help` of every command; [INFRASTRUCTURE_AUDIT.md](INFRASTRUCTURE_AUDIT.md) §4 |
-| Unit tests | ✅ 55 passed | `pytest` on Python 3.13.18 with all extras, and inside the Docker image (Python 3.12, pinned versions) |
+| Unit tests | ✅ 76 passed (58 application + 18 storage) | `pytest` on Python 3.13.18 with all extras, and inside the Docker image (Python 3.12, pinned versions) |
 | Incremental, resumable downloads (`statusmap` FIRMS cache, `s5p-batch`, `image-scores`) | ✅ (code reading) | Audit §5 |
 | No-look-ahead metadata (`acquired_at`, `available_at`, `pit_basis`) | ✅ (code reading) | `src/orbitcu/ingest/pit.py` |
 | Smelter registry (29 sites) | ✅ | `data/registry/smelter_sites.csv` |
@@ -65,13 +82,15 @@ backfill procedure, monitoring), the **cloud storage account**, and an
 | Published image | `ghcr.io/robindemclu/orbitcu:<sha>` | ❌ | Created by the first push to `main` after merge |
 | Package visibility public | GHCR package settings | ❌ | The owner (`RobinDemClu`) does it once after the first publish ([CI_CD.md](CI_CD.md) §4) |
 | Kubernetes manifests | `infra/kubernetes/` (`base/`, `kustomization.yaml`, `backfill-job.yaml`, `secret.example.yaml`, `test/`) | ✅ | Phase 7. Server dry run on Kubernetes 1.37; real Jobs on k3s: first run on empty storage, upload with a damaged file, loss of the PVC and restore, failure visible as `Failed`: **20/20**; `Forbid` scheduling verified; Pod Security `restricted` enforced. CI on Kind (with kubeconform). |
-| Daily pipeline script | `infra/scripts/daily.sh` | ✅ (dry run only) | Phase 7, first version. Ran inside the CronJob on a cluster in dry-run mode; missing-key and SIGTERM tests in Docker. **No real API run yet** (Phase 8). |
+| Daily pipeline | `infra/scripts/daily.sh`, `lib.sh` | ✅ | Phase 8. Independent steps, exit codes 0/3/1/75/143, JSON summary per run, cross-pod lock with heartbeat, empty-month guard, placeholders. 27/27 script tests; 22/22 cluster test (dry run in the pod). **Real run in the container**: Sentinel-2 image scores (139 images) ok; Sentinel-5P guard fired on a real access failure. FIRMS/CDS not run (no keys). |
+| Backfills | `infra/scripts/backfill.sh`, `infra/kubernetes/backfill-job.yaml` | ✅ | Phase 8. firms / s5p / images ranges; shares the lock and the guard with the daily run; tested with the fake CLI and in dry-run mode in Docker |
+| Failure notification | `ORBITCU_NOTIFY_URL` (Secret) | ✅ (local test only) | Posted to a local receiver in the tests; not tried against a real chat service |
 | Durable object storage (Azure Blob) | Azure resources | ⛔ | Needs team approval (uses Azure for Students credit) and an account owner |
 | Storage adapter | `infra/storage/` (`check_files.py`, `storage_sync.sh`, `rclone.conf.example`, `azure-lifecycle-policy.json`) | ✅ | Phase 6. End-to-end test against Azurite (Azure Blob emulator): **25/25 checks**, including loss and restore, no duplicates, versions kept, nothing deleted, damaged files never overwrite good copies, and a no-delete SAS. Two mutation tests prove the test catches regressions. 17 unit tests. Runs in CI. |
 | Backup / second copy | – | ❌ | Not configured. Supported by the adapter (a second `RCLONE_REMOTE`, for example an external drive, [STORAGE.md](STORAGE.md) §11) |
 | Always-on cluster for unattended runs | VM / k3s or AKS | ⛔ | Needs approval; Kind runs only while a laptop is on |
-| Monitoring / alerting | – | ❌ | Manual `kubectl get jobs` check for now |
-| Validation on Kind (Phase 10 plan) | – | ❌ | [OPERATIONS.md](OPERATIONS.md) §5 |
+| Monitoring / alerting | Job status, logs, JSON summaries, optional webhook | ✅ (partly) | No dashboard or metrics; the webhook needs a team chat URL |
+| Validation with real data and storage (Phase 10 plan) | – | ❌ (partly) | Automated tests cover most steps with an emulator; the real-account steps remain ([OPERATIONS.md](OPERATIONS.md) §5) |
 
 ## 4. Gaps in the application that limit automation
 
@@ -87,7 +106,30 @@ The infrastructure work did not change any application code.
 | G5 | Registry path tied to `__file__` (`REPO_ROOT`) | Forces an editable install | Optional `ORBITCU_REGISTRY_DIR` override |
 | G6 | Fusion, indices, copper estimate and trading have no CLI | They cannot be scheduled | Add commands as these modules mature |
 | G7 | No pinned dependencies in `pyproject.toml` | Local installs are not reproducible (the image is pinned since Phase 3) | CI records the resolved versions of each run (artifact `tests-py<version>`) |
+| G9 | **`s5p-batch` saves an empty month when no orbit file can be opened**, and exits 0. fsspec turns every open error (network, proxy, expired token) into `FileNotFoundError`, which `s5p_batch._with_retry` treats as "404, permanent". A finished month is then never downloaded again. **Seen for real** in Phase 8: 52/52 orbits "missing", an empty 2026-10 file, exit 0. | **Silent, permanent data gaps** after any network or access incident | Guarded on the infrastructure side by `daily.sh`/`backfill.sh` (empty file removed, step `partial`). Application fix, **tested** (the month is no longer saved; 76 tests pass), proposed to the code owners, **not applied**: see the patch below. |
 | G8 | README said 24 tests, the report says 42, the real count is 55 | Confusing | README fixed; the LaTeX report still says 42 |
+
+### Proposed fix for G9 (`src/orbitcu/ingest/s5p_batch.py`, function `ingest_month`)
+
+```diff
+     if failed:
+         # never cache an incomplete month: it would be skipped on the next run
+         raise RuntimeError(f"{month}: {failed}/{len(jobs)} orbits failed; month not saved, rerun to retry")
++    if missing and missing == len(jobs):
++        # fsspec reports every open error (network, proxy, expired token) as FileNotFoundError:
++        # when no orbit at all could be opened, do not cache an empty month as complete
++        raise RuntimeError(f"{month}: none of the {len(jobs)} orbit files could be opened; month not saved, rerun to retry")
+     if missing:
+         log.warning("%s: %d/%d orbit files listed but missing from storage (404), skipped",
+                     month, missing, len(jobs))
+```
+
+Tested on 30 November 2026, with the orbit host unreachable: the CLI printed
+`SKIPPED 2026-10: RuntimeError: 2026-10: none of the 52 orbit files could be
+opened; month not saved, rerun to retry`, no file was written, and the 76
+tests passed. A more complete fix would separate real 404s from other errors
+(`FileNotFoundError.__cause__`); that is a decision for the Sentinel-5P code
+owners.
 
 ## 5. Next steps (in order)
 
@@ -101,9 +143,13 @@ The infrastructure work did not change any application code.
    `main`, requiring the 4 CI checks. This matters more now, because every
    push to `main` publishes an image.
 4. ~~Add `infra/kubernetes/`, `infra/scripts/daily.sh` and a Kubernetes CI
-   job~~ (done, Phase 7). **Remaining:** Phase 8, real daily runs: one real
-   pipeline run in a container with real keys, then a deployment on an
-   always-on machine.
+   job~~ (done, Phase 7), ~~daily automation~~ (done, Phase 8).
+   **Remaining:**
+   * one real run with the team's FIRMS key, on a laptop:
+     `docker run --rm --env-file .env -v "$PWD/work:/work" --entrypoint /usr/bin/tini orbitcu:dev -- /bin/bash /app/infra/scripts/daily.sh`;
+   * measure `s5p-batch` memory on the first real runs;
+   * set `ORBITCU_NOTIFY_URL` to a team chat webhook;
+   * apply the G9 fix (code owners).
 5. ~~Add `docker-publish.yml`~~ (done, Phase 5). **Remaining:** merge into
    `main` (this publishes the first image), check the "Publish image" run,
    make the package public, and optionally tag `v0.1.0` as the first release
@@ -119,4 +165,4 @@ The infrastructure work did not change any application code.
 8. Team decision: an always-on host for unattended daily runs.
 9. With the code owners: G1–G3, then add `so2-copper` to the daily script.
 10. Later: Argo Workflows once several dependent jobs exist; a backup copy;
-    failure notifications.
+    a dashboard of the run summaries (`logs/runs/*.json`).

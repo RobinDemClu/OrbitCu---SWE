@@ -61,7 +61,7 @@ LAYOUT = [(re.compile(p), tier, src) for p, tier, src in LAYOUT]
 
 TIFF_MAGIC = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 NETCDF_MAGIC = (b"CDF\x01", b"CDF\x02", b"\x89HDF\r\n\x1a\n")
-SKIP_DIRS = {".git", "__pycache__", ".pytest_cache"}
+SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", ".orbitcu.lock"}  # lock of daily.sh/backfill.sh
 FIELDS = ["path", "tier", "source", "site_id", "period", "bytes", "mtime_utc", "status", "problem"]
 
 

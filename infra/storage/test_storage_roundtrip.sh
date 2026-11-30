@@ -157,6 +157,12 @@ rm "$WORK/cache/firms_hist/PL-GLOGOW/2026-09.parquet"; store restore > /dev/null
 [ "$(md5sum < "$WORK/cache/firms_hist/PL-GLOGOW/2026-09.parquet" | cut -d' ' -f1)" = "$good_md5" ] \
   && pass "repair: delete the damaged file, restore brings the good copy back" || fail "repair by restore"
 
+step "7b. The run lock of daily.sh is never stored"
+mkdir -p "$WORK/.orbitcu.lock"; echo "run_id=test" > "$WORK/.orbitcu.lock/owner"
+store upload > /dev/null 2>&1
+rcl lsf -R orbitcu-blob:orbitcu/work/current | grep -q "orbitcu.lock" && fail "the run lock was uploaded" || pass "the run lock (.orbitcu.lock/) is not uploaded"
+rm -rf "$WORK/.orbitcu.lock"
+
 step "8. Upload history and dry run"
 [ "$(rcl lsf orbitcu-blob:orbitcu/work/history | wc -l)" -ge 4 ] && pass "one history record per upload" || fail "history records"
 before="$(remote_count)"; touch "$WORK/output/new-file.csv"

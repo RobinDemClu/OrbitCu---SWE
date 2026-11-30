@@ -50,7 +50,8 @@ dry=""
 [ "$DRY_RUN" = "1" ] && dry="--dry-run"
 
 # rclone filter options shared by upload and verify
-set -- --exclude "*.tmp" --exclude "*.part"
+# .orbitcu.lock/ = the run lock of daily.sh/backfill.sh: never stored, never restored
+set -- --exclude "*.tmp" --exclude "*.part" --exclude "/.orbitcu.lock/**"
 if [ -s "$EXCLUDE_FILE" ]; then
   set -- "$@" --exclude-from "$EXCLUDE_FILE"
   log "skipping $(wc -l < "$EXCLUDE_FILE" | tr -d ' ') damaged file(s) listed in $EXCLUDE_FILE"

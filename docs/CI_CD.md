@@ -87,9 +87,15 @@ whether a failure depends on the Python version.
    (Phase 6). It starts Azurite, the local Azure Blob emulator, and checks the
    durable-storage adapter end to end: upload, loss of the local copy and
    restore, no duplicates, kept versions, nothing deleted, damaged files
-   excluded, and a no-delete SAS. 25 checks, no cloud account, no secret
+   excluded, a no-delete SAS, the first run on empty storage and the run lock
+   never stored. 28 checks, no cloud account, no secret
    ([STORAGE.md](STORAGE.md) §10). Because `docker-publish.yml` calls
    `ci.yml`, an image is never published if the storage test fails.
+4. Run [`test_scripts.sh`](../infra/scripts/test_scripts.sh) (Phase 8): the
+   daily and backfill scripts with a fake `orbitcu` command. It covers dates,
+   independent steps, partial failures, the empty-month guard, the lock,
+   SIGTERM and the webhook: 27 checks
+   ([OPERATIONS.md](OPERATIONS.md) §2.5).
 
 This job also checks, on a normal network, the `apt-get install libexpat1
 tini` line that could not run in the authoring sandbox

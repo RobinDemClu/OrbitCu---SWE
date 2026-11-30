@@ -44,3 +44,4 @@ data/trading/
 # the Kubernetes manifests are not needed inside the image.
 infra/kubernetes/
 infra/storage/test_*.sh
+infra/scripts/test_*.sh

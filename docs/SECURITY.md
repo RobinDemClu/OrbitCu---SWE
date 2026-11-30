@@ -11,6 +11,7 @@
 | `FIRMS_MAP_KEY` | `src/orbitcu/ingest/firms.py` (`_key()`) | NASA FIRMS API, 5000 transactions / 10 min | Kubernetes Secret `orbitcu-credentials` |
 | `CDSAPI_KEY` | `src/orbitcu/ingest/era5.py` | Copernicus CDS account | Kubernetes Secret `orbitcu-credentials` |
 | `CDSAPI_URL` | `src/orbitcu/ingest/era5.py` | Not secret (endpoint) | Optional, ConfigMap |
+| `ORBITCU_NOTIFY_URL` (optional) | `infra/scripts/lib.sh` (failure webhook) | A chat webhook URL; it usually **contains a token**, so treat it as a secret | Kubernetes Secret `orbitcu-credentials` (never the ConfigMap) |
 | `PC_SDK_SUBSCRIPTION_KEY` | `planetary-computer` library | Optional; OrbitCu works anonymously | Not used |
 | Storage credential (Azure SAS URL, or S3 key pair) | rclone, through `infra/storage/storage_sync.sh` | Blob container `orbitcu` | Kubernetes Secret `orbitcu-storage` (`rclone.conf`) |
 | `GITHUB_TOKEN` | GitHub Actions: `ci.yml` read-only (`contents: read`); `docker-publish.yml` job `publish` adds `packages: write` to push to GHCR | Built-in, per run, expires with the job | Provided by GitHub; nothing to store |

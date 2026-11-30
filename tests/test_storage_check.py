@@ -92,3 +92,11 @@ def test_no_damage_gives_empty_exclude_list(tmp_path):
 
 def test_rclone_pattern_escapes_glob_characters():
     assert cf.rclone_pattern("output/a[1]/b*c?.tif") == r"/output/a\[1\]/b\*c\?.tif"
+
+
+def test_run_lock_is_not_inventoried(tmp_path):
+    (tmp_path / ".orbitcu.lock").mkdir()
+    (tmp_path / ".orbitcu.lock" / "owner").write_text("run_id=x\n")
+    inv = tmp_path / "inv.csv"
+    assert cf.main([str(tmp_path), "--inventory-out", str(inv)]) == 0
+    assert ".orbitcu.lock" not in inv.read_text()
