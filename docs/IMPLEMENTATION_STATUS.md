@@ -1,7 +1,7 @@
 # OrbitCu — Infrastructure Implementation Status
 
-> Last updated: **30 November 2026** (branch `feature/phase12-validation`, stacked on
-> PR #22 (Phase 11), #21, #20, #19, #18, #17, #16, #15, #14 and #13).
+> Last updated: **30 November 2026** (branch `feature/phase13-final-report`, stacked on
+> PR #23 (Phase 12), #22, #21, #20, #19, #18, #17, #16, #15, #14 and #13).
 > Legend: ✅ exists and verified · 🧪 designed and tested locally, not
 > committed · 📝 designed (documented only) · ⛔ blocked / needs a decision
 > · ❌ not started.
@@ -180,14 +180,15 @@ owners.
 
 ## 5. Next steps (in order)
 
-1. **Review and merge this documentation PR** into `developpement`.
+1. **Review and merge the stacked infrastructure PRs** (#13 to #23 and the
+   Phase 13 report) into `developpement`, in order. The consolidated next
+   steps are in [FINAL_REPORT.md](FINAL_REPORT.md) §15.
 2. ~~Add `Dockerfile`, `.dockerignore`, `.env.example` and the `.gitignore`
-   additions~~ (done, Phase 3). **Remaining:** build once on a team laptop to
-   confirm the `apt-get install libexpat1 tini` line (`docker build -t
-   orbitcu:dev .`).
+   additions~~ (done, Phase 3). The unmodified `Dockerfile`, with its
+   `apt-get` line, is built by CI on every pull request.
 3. ~~Add `.github/workflows/ci.yml`; check Python 3.10~~ (done, Phase 4; first
    GitHub run green). **Remaining:** a repo admin turns on branch protection on
-   `main`, requiring the 4 CI checks. This matters more now, because every
+   `main`, requiring the CI checks (3 × pytest, Docker, Kubernetes, Security). This matters more now, because every
    push to `main` publishes an image.
 4. ~~Add `infra/kubernetes/`, `infra/scripts/daily.sh` and a Kubernetes CI
    job~~ (done, Phase 7), ~~daily automation~~ (done, Phase 8).
