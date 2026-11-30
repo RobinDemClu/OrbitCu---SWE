@@ -149,26 +149,17 @@ A CronJob on Kind only runs while the laptop is on. Unattended daily
 execution therefore needs an always-on host (a VM). Provisioning one is a
 **paid / credit-consuming action and needs team approval**.
 
-## 4. Daily data flow (planned)
+## 4. Daily data flow
 
 1. **Restore:** `infra/storage/storage_sync.sh restore` copies down only the
    files missing from the PVC (from `orbitcu/work/current/`), which is a no-op
    when the PVC is intact.
-2. **Pipeline** (`infra/scripts/daily.sh`, sequential, `set -euo pipefail`),
-   run from `/work`:
-   1. `orbitcu statusmap --start <M-11> --end <current month> --firms-dir cache/firms_hist --out output/status_map.html`:
-      FIRMS months not yet cached, plus the current month. `statusmap`
-      downloads the current month again on every run, but **never refreshes a
-      past month that is already cached**. On days 1–5 of a month the script
-      therefore first runs
-      `orbitcu statusmap --start <previous month> --end <previous month> --refresh --out /tmp/refresh.html`,
-      so that the previous month's last hours are not lost.
-   2. `orbitcu s5p-batch --start <previous month> --end <current month> --out output`:
-      unfinished months only.
-   3. `orbitcu image-scores --start-year <current year> --end-year <current year> --out output/image_scores`:
-      the current year (see the cost note, audit R9; it may be weekly).
-   4. Log scan: fail the job if the output contains `SKIPPED`,
-      `RETRY LATER` or `could not be downloaded` (audit R3).
+2. **Pipeline** (`infra/scripts/daily.sh`, implemented in Phase 8), run from
+   `/work`. It takes a run lock, then runs independent steps, each one an
+   existing CLI command: `statusmap` (FIRMS, with a refresh of the previous
+   month on days 1–5), `s5p-batch` (previous and current month) and
+   `image-scores` (weekly). It writes a summary per run, and exits non-zero
+   on any failed or partial step. Details: [OPERATIONS.md](OPERATIONS.md) §2.
 3. **Upload** (CronJob `orbitcu-upload`): `infra/storage/check_files.py`
    excludes damaged files and writes the inventory, then
    `storage_sync.sh upload` copies new and changed files only. It never

@@ -1,95 +1,205 @@
-# OrbitCu — Operations: Daily Run, Validation, Troubleshooting, Recovery
+# OrbitCu — Operations: Daily Run, Backfills, Validation, Troubleshooting, Recovery
 
-> **Status (30 November 2026):** the CronJobs and the pipeline script exist
-> (Phase 7): [`infra/kubernetes/`](../infra/kubernetes/),
-> [`infra/scripts/daily.sh`](../infra/scripts/daily.sh). They were tested end
-> to end on a k3s cluster, and in CI on Kind, with the pipeline in **dry-run
-> mode** ([KUBERNETES.md](KUBERNETES.md) §7). They are **not deployed for
-> real use** anywhere yet, and the pipeline has **never run against the real
-> data APIs** from a container. Today the team still runs the CLI by hand.
-> Phase 8 covers real daily execution.
+> **Status (30 November 2026, Phase 8):** the daily automation is
+> implemented and tested.
+>
+> * **Code:** [`infra/scripts/daily.sh`](../infra/scripts/daily.sh),
+>   [`backfill.sh`](../infra/scripts/backfill.sh) and
+>   [`lib.sh`](../infra/scripts/lib.sh), run by the CronJobs in
+>   [`infra/kubernetes/`](../infra/kubernetes/).
+> * **Real downloads:** the daily pipeline **ran in the container against the
+>   real Microsoft Planetary Computer API** (Sentinel-2/Landsat clips and image
+>   scores). See §2.4 for the results.
+> * **Not exercised for real:** NASA FIRMS and Copernicus CDS (they need the
+>   team's keys), and Sentinel-5P downloads (its file host was not reachable
+>   from the authoring sandbox). That last case turned into a useful test of
+>   the failure path, which revealed and guarded a real data-loss bug (§2.3).
+> * **Not deployed:** nothing runs every day yet, because that needs an
+>   always-on cluster, the storage account and the keys
+>   ([IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)).
 
 ## 1. Daily schedule
 
 | Time (UTC) | Object | What |
 |---|---|---|
-| 06:30 | CronJob `orbitcu-daily` | Restore missing files from Blob, then run `infra/scripts/daily.sh` (4 h limit, up to 3 attempts) |
-| 12:00 | CronJob `orbitcu-upload` | `check_files.py`, then `storage_sync.sh upload` from `/work` to Blob (copy-only, keeps replaced files) |
-| On demand | Job from `backfill-job.yaml` | Historical backfill (never scheduled) |
+| 06:30 | CronJob `orbitcu-daily` | Restore missing files from durable storage, then `daily.sh` (4 h limit, up to 3 attempts) |
+| 12:00 | CronJob `orbitcu-upload` | `check_files.py`, then `storage_sync.sh upload` (copy-only, keeps replaced files) |
+| On demand | Job from `backfill-job.yaml` → `backfill.sh` | Historical backfill, never scheduled |
 
 All times are UTC (`timeZone: Etc/UTC`), the same time base as every
-timestamp in the data (`acquired_at`, `available_at`). Convert them to local
-time when reading `kubectl` output. For example, in Central Europe 06:30 UTC
-is 07:30 in winter and 08:30 in summer.
+timestamp in the data (`acquired_at`, `available_at`). In Central Europe,
+06:30 UTC is 07:30 in winter and 08:30 in summer.
 
-## 2. Daily pipeline script (`infra/scripts/daily.sh`)
+## 2. The daily pipeline
 
-The script uses only existing CLI commands, with options verified against
-`--help`. It is sequential because the steps share storage and the code has
-no locking. It runs in the `pipeline` container of `orbitcu-daily`, from
-`/work`, and writes `logs/daily-<UTC time>.log` (uploaded with the data).
+### 2.1 What a run does
 
-| Order | Command (with defaults) | When |
+`daily.sh` runs **only existing `orbitcu` CLI commands**, one after the
+other, because they share `/work` and the CLI has no locking. Each source is
+an **independent step**: when one fails (an expired key, a provider outage),
+the others still run and their data is still saved. Every command is
+incremental, because the CLI skips finished months and years already on
+disk, so a retry or a re-run is cheap.
+
+| Step | Command (defaults) | When | Downloads only |
+|---|---|---|---|
+| `firms-refresh` | `statusmap --start <previous month> --end <previous month> --refresh ...` | Days 1–5 of the month | The previous month again (it is never refreshed once cached otherwise) |
+| `firms` | `statusmap --start <current − 11> --end <current> --firms-dir cache/firms_hist --out output/status_map.html --json output/status_map.json` | Every run | Months not on disk, plus the current month |
+| `s5p` | `s5p-batch --start <previous month> --end <current month> --out output` | Every run | Months not finished (until 5 days after their end) |
+| `images` | `image-scores --start-year <year> --end-year <year> --sensors sentinel2 landsat --out output/image_scores` (previous year too in January) | Mondays (`weekly`), or `daily` / `never` | The current year (each call rescores the whole year) |
+
+Documented placeholders: every run prints, and records in its summary, what
+is **not automated yet**:
+
+* `so2-copper`: needs `output/era5_ts/`, which no CLI command produces (gap G1).
+* `era5`: never refreshes a downloaded month (audit R6).
+* Fusion, activity index, copper estimate, trading: no CLI command yet.
+
+Nothing pretends to run them.
+
+### 2.2 Results, exit codes and where to look
+
+| Exit code | Run status | Meaning | Kubernetes |
+|---|---|---|---|
+| 0 | `ok` | Every step succeeded | Job `Complete` |
+| 3 | `partial` | A command finished but reported gaps (`SKIPPED`, `RETRY LATER`, `could not be downloaded`, `orbits failed`), or the empty-month guard fired. The next run fills them in. | Job `Failed` → retried (`backoffLimit: 2`) |
+| 1 | `failed` | A step failed (command error, or a missing key for a step that should run) | Job `Failed` → retried |
+| 75 | `locked` | Another run (daily or backfill) is writing `/work`; nothing was started | Job `Failed` → retried later |
+| 143 | `interrupted` | SIGTERM (pod deleted, deadline reached); the current command was stopped cleanly | Job `Failed` |
+
+Each run leaves three traces:
+
+1. **The Kubernetes Job status**: `kubectl -n orbitcu get jobs`.
+2. **The log**: `kubectl logs job/<name> -c pipeline` for 14 days, and
+   `logs/daily-<UTC time>.log` in `/work`, uploaded to durable storage.
+3. **A machine-readable summary**: `logs/runs/daily-<UTC time>.json` and
+   `logs/last-daily.json`. It holds the status, exit code, one entry per step
+   (status, exit code, seconds, reason, exact command) and the list of steps
+   that are not automated. It is uploaded with the data, so the history of
+   every run is kept.
+
+The log ends with a summary table, for example (real run, 30 November 2026):
+
+```
+[daily] ---- summary of run 20261130T044104Z ----
+[daily]   s5p      partial         22s  every orbit file was unreachable for month(s) 2026-10 2026-11; the empty month file(s) were removed so the next run retries them
+[daily]   images   ok              29s
+[daily] result: partial (exit code 3)
+```
+
+**Optional notification.** Add `ORBITCU_NOTIFY_URL` (a chat webhook URL; it
+usually contains a token, so it goes in the Secret `orbitcu-credentials`, not
+in the ConfigMap). Each failed, partial, locked or interrupted run then
+posts `{"text": "OrbitCu daily run <id>: failed (exit 1). firms=ok s5p=failed ..."}`.
+Set `ORBITCU_NOTIFY_ON=always` to also be told about successful runs. A
+notification that cannot be sent prints a warning and never changes the
+result. This was tested against a local receiver only, not against a real
+chat service.
+
+### 2.3 Safety mechanisms
+
+* **One writer at a time.** `concurrencyPolicy: Forbid` prevents overlapping
+  *scheduled* runs. In addition, `daily.sh` and `backfill.sh` take a **lock
+  in `/work`** (`.orbitcu.lock/`). It covers manual Jobs and backfills,
+  across pods (tested on the cluster).
+  * The owner refreshes a heartbeat every 60 s. A lock without a heartbeat
+    for 15 min (`ORBITCU_LOCK_STALE_S`), for example after a killed pod, is
+    taken over.
+  * A backfill that has been running for 22 h but is alive is respected.
+  * The lock is never uploaded or restored.
+* **Empty Sentinel-5P months (data-loss bug found in Phase 8).**
+  1. fsspec reports *every* error when opening a file (network, proxy, expired
+     token) as `FileNotFoundError`.
+  2. `s5p_batch` treats that as "404, permanently missing".
+  3. When the orbit host cannot be reached, `s5p-batch` therefore **saves an
+     empty month and exits 0**. Once the month is finished, it would never
+     be downloaded again. This was observed for real: 52/52 orbits
+     "missing", an empty 2026-10 file, exit 0.
+
+  `daily.sh` and `backfill.sh` guard against it. When *all* orbits of a
+  month were reported missing and the file written by this run has 0 rows,
+  they delete that file, so the next run retries it, and mark the step
+  `partial`. Partial misses, such as 3/52, can be real archive gaps and are
+  kept. The proper fix belongs in the application; a 4-line patch, tested,
+  is given in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) (gap G9).
+* **No overwrite of good data by bad data.** Damaged files are excluded from
+  the upload ([STORAGE.md](STORAGE.md)). Uploads never delete, and they keep
+  replaced files.
+* **SIGTERM** stops the running command (tini as PID 1). The interrupted step
+  is recorded, the summary is written and the lock is released.
+
+### 2.4 Settings (ConfigMap `orbitcu-config`)
+
+| Key | Default | Effect |
 |---|---|---|
-| 1 | `orbitcu statusmap --start <previous month> --end <previous month> --refresh --firms-dir cache/firms_hist --out /tmp/refresh_status_map.html` | Days 1–5 of the month only |
-| 2 | `orbitcu statusmap --start <current month − 11> --end <current month> --firms-dir cache/firms_hist --out output/status_map.html --json output/status_map.json` | Every run |
-| 3 | `orbitcu s5p-batch --start <previous month> --end <current month> --out output` | Every run |
-| 4 | `orbitcu image-scores --start-year <year> --end-year <year> --out output/image_scores` (previous year too in January) | Mondays (`ORBITCU_RUN_IMAGE_SCORES=weekly`), or daily / never |
-| 5 | Log scan for `SKIPPED`, `RETRY LATER`, `could not be downloaded`, `orbits failed` → exit 3 | Every run |
+| `ORBITCU_STEPS` | `firms s5p images` | Steps of the daily run. Drop `firms` if no FIRMS key exists yet, instead of failing every day. |
+| `ORBITCU_SITES` | empty (all 29) | Site ids for `s5p-batch` and `image-scores` (`statusmap` has no `--sites` option) |
+| `ORBITCU_STATUSMAP_MONTHS` | `12` | Window of the status map |
+| `ORBITCU_RUN_IMAGE_SCORES` | `weekly` | `daily`, `weekly` (Mondays) or `never` |
+| `ORBITCU_IMAGE_SCORES_SENSORS` | `sentinel2 landsat` | Sensors scored |
+| `ORBITCU_FIRMS_WORKERS` / `ORBITCU_S5P_WORKERS` / `ORBITCU_IMAGE_SCORES_WORKERS` | `4` / `4` / `8` | Parallel requests (FIRMS quota: 5000 per 10 min per key) |
+| `ORBITCU_LOCK_STALE_S` | `900` | Seconds without a heartbeat after which a lock is abandoned |
+| `ORBITCU_NOTIFY_ON` | `failure` | `failure` or `always` (with `ORBITCU_NOTIFY_URL` in the Secret) |
+| `ORBITCU_DRY_RUN` | `0` | `1`: print the commands, run none |
+| `ORBITCU_TODAY` | (not set) | **Tests only**: pretend today is `YYYY-MM-DD` |
 
-Behaviour:
+### 2.5 Test results
 
-* `set -Eeuo pipefail`: any failing command stops the run with its exit
-  code, and the Job retries.
-* SIGTERM (pod deletion, deadline) is forwarded to the running command; the
-  script exits with code 143.
-* `ORBITCU_DRY_RUN=1` prints the commands and runs none. It is used by the
-  test overlay. (Phase 2's draft called this `DRY_RUN`; it was renamed so
-  that it cannot be confused with the storage adapter's `DRY_RUN`.)
+**Script tests** ([`infra/scripts/test_scripts.sh`](../infra/scripts/test_scripts.sh),
+with a fake `orbitcu`, inside the image, also in CI): **27/27**. They cover:
 
-### Why each step is there, and what is left out
+* the dates: 2 December (refresh of November, image scores not due), 4
+  January 2027 (image scores 2026–2027), 30 November;
+* `ORBITCU_SITES`;
+* a missing FIRMS key (the other steps still run, exit 1);
+* partial failures with exit code 0 (status map, `SKIPPED`), giving exit 3;
+* a crashing step;
+* the empty-month guard (all missing: removed; 3/52: kept);
+* the lock (active, alive 22-hour backfill, abandoned, heartbeat);
+* SIGTERM (exit 143, lock released);
+* the webhook (posted on failure, silent on success, unreachable webhook
+  ignored);
+* `backfill.sh` (argument checks, ranges, map not overwritten, lock shared
+  with daily).
 
-| Step | Reason |
+**Cluster test** ([KUBERNETES.md](KUBERNETES.md) §7): **22/22**, with the
+pipeline in dry-run mode inside the real CronJob pod. It includes the summary
+JSON on the PVC, and a lock held by another pod stopping the daily Job
+(exit 75, reason in its log).
+
+**Real runs** (authoring sandbox, OrbitCu image, real Microsoft Planetary
+Computer API, Glogów smelter, 30 November 2026):
+
+| Run | Result |
 |---|---|
-| `statusmap` with a 12-month window ending in the current month | Incremental FIRMS cache (`cache/firms_hist`). Only missing months and the current month are downloaded. It also rebuilds the FINAL status map. |
-| `statusmap --refresh` on the previous month (days 1–5) | `statusmap` skips any **past** month already on disk. Without this step, the previous month would keep the copy taken on its last day and miss its final hours. |
-| `s5p-batch` previous and current month | `s5p-batch` redoes a month until 5 days after its end, which covers late OFFL products. |
-| `image-scores` weekly | Each call re-scores the **whole current year**: cost grows through the year (audit R9). Set `ORBITCU_RUN_IMAGE_SCORES=daily` if the team accepts the cost. |
-| Log scan → exit 3 | `s5p-batch`, `statusmap` and `image-scores` print partial failures but exit 0 (audit R3). Exit 3 makes the Job fail, so the failure is visible and retried. |
-| **Not included:** `so2-copper` | Needs `output/era5_ts/`, which no CLI command creates (audit R7). |
-| **Not included:** `firms`, `s5p`, `optical`, `era5` | They overwrite per-window files or never refresh months (audit R5/R6). Use them by hand or in backfills. |
-| **Not included:** fusion, indices, copper estimate, trading, dashboard | No CLI command exists yet. Add them as script steps when they do. |
+| `optical --sensor sentinel2 --sites PL-GLOGOW --start 2026-11-01 --end 2026-11-29` | 17 scenes, 17 GeoTIFF clips and the manifest in 25 s; 0 errors. Every row has `available_at` ≥ `acquired_at`, from the provider timestamp (`pit_basis = provider_timestamp:s2:generation_time`). |
+| Same command again | 4 s, **0 of 17 clips downloaded again** (incremental) |
+| `check_files.py --deep` on these files | 18 files, 3.1 MB, all valid. **About 0.17 MB per clip**: the first real volume measure. |
+| `daily.sh` with `ORBITCU_STEPS="s5p images"`, `ORBITCU_SITES=PL-GLOGOW`, image scores daily, Sentinel-2 | Exit 3, `partial` in 52 s. **images ok**: 139 Sentinel-2 images of 2026 scored (90 hot, 54 clear, 0 failed) in 27 s. **s5p partial**: the orbit file host was blocked by the sandbox, and the guard removed the two empty months (2026-10, 2026-11). |
+| `image-scores` Landsat 2026 / `optical` Landsat 2 months | 31 images in 12 s / 6 scenes in 5 s; **peak memory about 220 MB / 200 MB** |
 
-### Test results of the script
-
-* `bash -n`: syntax OK.
-* Phase 2 draft, then with `DRY_RUN=1` (now `ORBITCU_DRY_RUN=1`) and `ORBITCU_RUN_IMAGE_SCORES=daily`: printed `statusmap --start 2025-12
-  --end 2026-11 ...`, `s5p-batch --start 2026-10 --end 2026-11 ...` and
-  `image-scores --start-year 2026 --end-year 2026 ...`, then exit 0.
-* No `FIRMS_MAP_KEY`: `RuntimeError: FIRMS_MAP_KEY is not set`, script exit 1,
-  and the log file was written to `logs/`.
-* `docker stop` during a step: "termination signal received", exit 143, with
-  no wait for SIGKILL.
-* On the k3s cluster (Phase 7), in dry-run mode inside the CronJob's pod
-  (non-root, read-only root filesystem, Pod Security `restricted`): Job
-  `Complete`, and the commands listed in `kubectl logs`.
-* **Not tested:** the days 1–5 refresh branch (the test dates were 27 and
-  30 November), and real downloads (Phase 8).
+Estimates from these numbers, **not measured at full scale**: one weekly
+image-score run for 29 sites × 2 sensors (about 170 images per site and year)
+is about 5,000 images, which is roughly 15–30 minutes at the measured rate,
+well inside the 4 h deadline. Memory of `s5p-batch` (worker processes with a
+96 MB HDF5 cache each) is **not measured**: watch it on the first real runs.
 
 ## 3. Routine operations
 
 | Task | Command |
 |---|---|
 | Status of schedules and runs | `kubectl -n orbitcu get cronjobs,jobs,pods` |
-| Logs of the last daily run | `kubectl -n orbitcu logs job/<job-name> -c pipeline` |
+| Result of the last run, per step | `kubectl -n orbitcu logs job/<job-name> -c pipeline \| tail -8` (summary table), or `logs/last-daily.json` |
+| Full log of a run | `kubectl -n orbitcu logs job/<job-name> -c pipeline` |
 | Logs of the restore step | `kubectl -n orbitcu logs job/<job-name> -c restore` |
 | Why a pod failed | `kubectl -n orbitcu describe pod <pod>` |
-| Run the pipeline now | `kubectl -n orbitcu create job --from=cronjob/orbitcu-daily manual-$(date +%s)` |
+| Run the pipeline now | `kubectl -n orbitcu create job --from=cronjob/orbitcu-daily manual-$(date +%s)` (the lock protects against an overlap) |
 | Upload now | `kubectl -n orbitcu create job --from=cronjob/orbitcu-upload upload-$(date +%s)` |
-| Pause the schedule | `kubectl -n orbitcu patch cronjob orbitcu-daily -p '{"spec":{"suspend":true}}'` |
-| Old logs (after the Job TTL) | `rclone ls orbitcu-blob:orbitcu/work/current/logs/` (logs are uploaded with the data) |
+| Pause / resume the schedule | `kubectl -n orbitcu patch cronjob orbitcu-daily -p '{"spec":{"suspend":true}}'` (`false` to resume) |
+| Run only some steps (for example, no FIRMS key yet) | Set `ORBITCU_STEPS: "s5p images"` in `base/configmap.yaml`, then `kubectl apply -k infra/kubernetes` |
+| Old logs and run summaries (after the Job TTL) | `rclone ls orbitcu-blob:orbitcu/work/current/logs/` |
 | Disk use on the PVC | Debug pod (below) |
-| Deploy a new image | [CI_CD.md](CI_CD.md), §6 |
+| Deploy a new image | [CI_CD.md](CI_CD.md) §8 |
 
 Debug pod that mounts the PVC and prints its usage. Run it only when no Job
 is running, because the PVC is `ReadWriteOnce`. Change the `command` to
@@ -99,29 +209,50 @@ is running, because the PVC is `ReadWriteOnce`. Change the `command` to
 kubectl -n orbitcu run pvc-debug --rm -it --restart=Never --image=busybox:1.36 --overrides='{"spec":{"securityContext":{"runAsUser":10001},"volumes":[{"name":"w","persistentVolumeClaim":{"claimName":"orbitcu-work"}}],"containers":[{"name":"pvc-debug","image":"busybox:1.36","command":["du","-sh","/work/output","/work/cache"],"volumeMounts":[{"name":"w","mountPath":"/work"}]}]}}'
 ```
 
-**Monitoring:** there is no alerting yet. Minimum routine: one team member
-checks `kubectl get jobs` every morning. A later improvement could be a
-failure notification (for example a small CronJob that posts failed Jobs to
-a team chat webhook).
+**Monitoring routine:** turn on `ORBITCU_NOTIFY_URL` with a team chat
+webhook, so that failures are reported without anyone looking. Without it,
+one team member checks `kubectl -n orbitcu get jobs` every morning; a Job
+`Failed` three times in a row is worth a look at its summary table.
 
 ## 4. Historical backfills
 
-1. Suspend `orbitcu-daily` (the two jobs share the PVC and the code has no
-   locking).
-2. Edit the `args` in `infra/kubernetes/backfill-job.yaml`, for example
-   `s5p-batch --start 2022-01 --end 2026-10`, or `image-scores --start-year
-   2018 --end-year 2025`, or `statusmap --start 2019-01 --end 2026-10`.
-3. Create the Job:
+Backfills are **separate from the daily run**, which only looks at the last
+months. They run through [`backfill.sh`](../infra/scripts/backfill.sh), with
+the same lock, step report, summary JSON (`logs/runs/backfill-*.json`) and
+empty-month guard:
+
+| Source | Arguments | Runs |
+|---|---|---|
+| VIIRS (FIRMS) | `firms 2019-01 2026-10` | `statusmap --start 2019-01 --end 2026-10 --firms-dir cache/firms_hist --out /tmp/backfill_status_map.html` (the daily status map is not overwritten) |
+| Sentinel-5P | `s5p 2022-01 2026-10` | `s5p-batch --start 2022-01 --end 2026-10 --out output` |
+| Image scores | `images 2018 2025` | `image-scores --start-year 2018 --end-year 2025 --out output/image_scores` |
+
+`ORBITCU_SITES` and `ORBITCU_IMAGE_SCORES_SENSORS` restrict a backfill to a
+few sites or one sensor.
+
+1. Edit the image tag and `args` in `infra/kubernetes/backfill-job.yaml`.
+2. Create the Job:
 
    ```bash
    kubectl -n orbitcu create -f infra/kubernetes/backfill-job.yaml
    ```
 
-4. Follow the logs, then run the upload Job by hand, then resume the daily
-   CronJob.
+3. Follow it: `kubectl -n orbitcu logs -f job/<orbitcu-backfill-xxxxx>`.
+4. When it ends, upload:
+   `kubectl -n orbitcu create job --from=cronjob/orbitcu-upload upload-after-backfill`.
 
-All three commands are resumable. If the Job hits its deadline or fails,
-create it again and it continues where it stopped.
+You do not need to suspend the daily CronJob any more: whichever run starts
+second exits with code 75 and is retried later. A backfill that is still
+running at 06:30 makes that day's daily run fail with "ANOTHER RUN IS ACTIVE";
+the next day's run catches up. All three sources are **resumable**. After a
+failure or a deadline, create the Job again and finished months or years
+are skipped.
+
+On a laptop, the same backfill runs with Docker:
+
+```bash
+docker run --rm --env-file .env -v "$PWD/work:/work" --entrypoint /usr/bin/tini orbitcu:dev -- /bin/bash /app/infra/scripts/backfill.sh s5p 2022-01 2026-10
+```
 
 ## 5. Validation plan (Phase 10)
 
@@ -203,4 +334,9 @@ Versions).
 | `OOMKilled` | Memory limit too low (`s5p-batch` worker processes) | Lower `ORBITCU_S5P_WORKERS` or raise the limit |
 | `statusmap --open` does nothing in a container | No browser in a container | Open `output/status_map.html` on the host |
 | Permission denied on `/work` with `docker run -v` (Linux) | Container UID 10001 | `chown 10001:10001 work` or `--user "$(id -u):$(id -g)"` |
+| Job `Failed`, log ends with `result: partial (exit code 3)` | A command reported gaps but finished (FIRMS quota, a provider outage, unfinished orbits) | Nothing to do: the Job retries, and the next daily run fills the gaps. Look at the summary table for the step and reason. |
+| `step s5p: GUARD removed empty month file(s) ...` | No orbit file of that month could be opened (network, proxy, expired provider token); `s5p-batch` saved an empty month | Already handled: the file was removed and the next run retries. If it repeats every day, check the network access to the Sentinel-5P file host. The application fix is gap G9. |
+| `ANOTHER RUN IS ACTIVE on this data`, exit 75 | A backfill or a manual run holds `/work` | Wait for it; the Job retries. If no run is active (a node was lost), the lock is taken over automatically 15 min after its last heartbeat. |
+| `step firms: failed (FIRMS_MAP_KEY is not set ...)` | Key missing in the Secret | Add it ([SECURITY.md](SECURITY.md)), or remove `firms` from `ORBITCU_STEPS` until you have one |
+| `Zombie processes will not be re-parented to Tini` | The container was started with `docker run --init`; the image already has tini as PID 1 | Harmless, but drop `--init` |
 | CronJob never fires on Kind | Laptop asleep or Docker stopped; with `startingDeadlineSeconds: 3600` late runs are skipped | Start a manual Job; for unattended runs use an always-on host |
