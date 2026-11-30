@@ -212,6 +212,40 @@ docker run --rm --network "container:$AZ" -e RCLONE_CONFIG=/conf/sas.conf -v "$T
   deletefile orbitcu-blob:orbitcu/sas/current/output/new-file.csv > /dev/null 2>&1 \
   && fail "a no-delete SAS could delete a blob" || pass "a direct delete is refused with this SAS"
 
+step "11. Second copy (backup) on another storage, then loss of the whole primary storage"
+mkdir -p "$TMP/backup"
+printf '[orbitcu-backup]\ntype = local\n' >> "$TMP/conf/rclone.conf"
+bk() {  # storage_sync.sh with a backup remote = a local folder (stands for an external drive)
+  docker run --rm --network "container:$AZ" --user "$UID_GID" -e HOME=/tmp \
+    -e RCLONE_CONFIG=/conf/rclone.conf -e RCLONE_REMOTE="${PRIMARY:-orbitcu-blob:orbitcu}" \
+    -e BACKUP_REMOTE=orbitcu-backup:/backup -e LOCAL_DIR=/work \
+    -v "$TMP/conf:/conf" -v "$WORK:/work" -v "$TMP/backup:/backup" -v "$REPO/infra/storage:/storage:ro" \
+    --entrypoint sh "$RCLONE_IMAGE" /storage/storage_sync.sh "$@"
+}
+rc=0; PRIMARY=orbitcu-blob:no-such-container bk backup > "$TMP/b0.log" 2>&1 || rc=$?
+[ "$rc" -eq 5 ] && grep -q "empty or unreachable" "$TMP/b0.log" \
+  && pass "backup from an unreachable/empty primary is refused (exit 5), never a silent empty backup" || fail "backup from a bad primary: exit $rc"
+docker run --rm -e RCLONE_REMOTE=orbitcu-blob:orbitcu -e BACKUP_REMOTE=orbitcu-blob:orbitcu -v "$REPO/infra/storage:/storage:ro" \
+  --entrypoint sh "$RCLONE_IMAGE" /storage/storage_sync.sh backup > /dev/null 2>&1 \
+  && fail "backup onto the primary itself accepted" || pass "backup onto the primary itself refused"
+primary="$(remote_count)"
+bk backup > "$TMP/b1.log" 2>&1 && pass "backup to the second storage" || fail "backup run"
+nb="$(find "$TMP/backup/work/current" -type f | wc -l)"
+[ "$nb" = "$primary" ] && pass "backup holds all $nb stored files" || fail "backup holds $nb files, primary $primary"
+bk verify-backup > /dev/null 2>&1 && pass "verify-backup: same files, same checksums" || fail "verify-backup"
+rcl deletefile orbitcu-blob:orbitcu/work/current/output/status_map.html
+bk backup > /dev/null 2>&1
+[ -f "$TMP/backup/work/current/output/status_map.html" ] && pass "a file deleted by mistake in the primary is still in the backup" || fail "backup lost a file"
+ls "$TMP/backup/work/history/" | grep -q "^backup-" && pass "backup history record written" || fail "backup history"
+step "11b. Disaster: the primary container AND the local copy are lost; restore from the backup"
+expected_tree="$(cd "$TMP/backup/work/current" && find . -type f ! -path './logs/*' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+rcl purge orbitcu-blob:orbitcu
+docker run --rm -v "$WORK:/work" --entrypoint sh "$RCLONE_IMAGE" -c 'rm -rf /work/* /work/.[!.]* 2>/dev/null || true'
+[ "$(rcl lsd orbitcu-blob: 2>/dev/null | grep -c orbitcu)" = 0 ] && [ -z "$(ls -A "$WORK")" ] && pass "primary container and local copy destroyed" || fail "disaster set-up"
+PRIMARY=orbitcu-backup:/backup bk restore > /dev/null 2>&1
+got="$(cd "$WORK" && find . -type f ! -path './logs/*' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+[ "$got" = "$expected_tree" ] && pass "restore from the backup: every file back, byte-identical" || fail "restore from the backup differs"
+
 echo
 if [ "$fails" -ne 0 ]; then echo "Storage round-trip test: $fails check(s) FAILED"; exit 1; fi
 echo "Storage round-trip test: all checks passed"

@@ -6,6 +6,11 @@
 #   storage_sync.sh verify     check that every local file is in durable storage, identical
 #   storage_sync.sh size       object count and size of the current copy and of old versions
 #   storage_sync.sh versions   list the version folders (one per upload that replaced files)
+#   storage_sync.sh backup     copy the durable copy to a SECOND storage (BACKUP_REMOTE)
+#   storage_sync.sh verify-backup  check that the second storage holds every stored file
+#
+# Restore from the backup = the normal restore with RCLONE_REMOTE set to the backup remote
+# (the layout is the same).
 #
 # Never deletes anything: there is deliberately no "sync" command. A file that
 # an upload would replace is first moved to <dataset>/versions/<UTC time>/.
@@ -19,6 +24,8 @@
 #   KEEP_VERSIONS  1         1 = move replaced files to versions/ (needs delete permission);
 #                            0 = overwrite in place, for a credential WITHOUT delete permission:
 #                                then only the storage's own versioning keeps old copies
+#   BACKUP_REMOTE            second storage for backup / verify-backup, e.g. orbitcu-backup:orbitcu
+#                            (another account, provider or an external drive; never the same remote)
 #   RCLONE_CONFIG            path of rclone.conf (read by rclone itself)
 #
 # Remote layout:
@@ -116,8 +123,36 @@ case "$cmd" in
     rclone lsf --dirs-only "$REMOTE_BASE/versions" 2> /dev/null || true
     ;;
 
+  backup|verify-backup)
+    [ -n "${BACKUP_REMOTE:-}" ] || die "BACKUP_REMOTE is not set (second storage, e.g. orbitcu-backup:orbitcu)" 2
+    case "$BACKUP_REMOTE" in *:*) ;; *) die "BACKUP_REMOTE must look like <remote>:<container>, got '$BACKUP_REMOTE'" 2 ;; esac
+    [ "${BACKUP_REMOTE%/}" != "${RCLONE_REMOTE%/}" ] || die "BACKUP_REMOTE must be a different storage than RCLONE_REMOTE" 2
+    BACKUP_BASE="${BACKUP_REMOTE%/}/$DATASET"
+    if [ "$cmd" = "verify-backup" ]; then
+      log "verify every file of $CURRENT is in $BACKUP_BASE/current with the same checksum"
+      rclone check "$CURRENT" "$BACKUP_BASE/current" --one-way --checksum
+      log "OK: the backup holds every stored file"
+      exit 0
+    fi
+    src="$(count_of "$CURRENT")"
+    # an empty or unreachable primary (wrong credential, wrong name) must never look like a backup
+    [ "${src:-0}" -gt 0 ] || die "primary copy $CURRENT is empty or unreachable: nothing backed up" 5
+    before="$(count_of "$BACKUP_BASE/current")"
+    log "backup $CURRENT ($src objects) -> $BACKUP_BASE/current (replaced files kept in $BACKUP_BASE/versions/$TS)"
+    rclone copy "$CURRENT" "$BACKUP_BASE/current" $dry --checksum \
+      --backup-dir "$BACKUP_BASE/versions/$TS" --stats-one-line --stats 60s -v
+    after="$(count_of "$BACKUP_BASE/current")"
+    log "objects in the backup: before $before, after $after (primary: $src)"
+    if [ "$DRY_RUN" != "1" ]; then
+      [ "${after:-0}" -ge "${before:-0}" ] || die "object count of the backup went DOWN ($before -> $after)" 4
+      [ "${after:-0}" -ge "${src:-0}" ] || die "the backup holds fewer objects ($after) than the primary ($src)" 4
+      printf '{"utc":"%s","dataset":"%s","primary_objects":%s,"backup_before":%s,"backup_after":%s}\n' \
+        "$TS" "$DATASET" "$src" "${before:-0}" "${after:-0}" | rclone rcat "$BACKUP_BASE/history/backup-$TS.json"
+    fi
+    ;;
+
   *)
-    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
     [ -z "$cmd" ] && exit 2
     die "unknown command '$cmd'" 2
     ;;

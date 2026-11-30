@@ -136,6 +136,8 @@ or on any Linux or macOS machine with rclone installed.
 | `verify` | `rclone check --one-way --checksum`: every local file (except excluded ones) must be in storage with the same MD5 | No (read-only) |
 | `size` | Object count and size of `current/` and `versions/` | No |
 | `versions` | Lists the version folders | No |
+| `backup` (Phase 10) | Copies `<dataset>/current/` of the primary storage to a **second storage** (`BACKUP_REMOTE`): another account, provider or an external drive. Uses `--checksum`; a file it replaces is kept in the backup's own `versions/<time>/`. Writes `history/backup-<time>.json`. | **Never deletes.** It refuses to start (exit 5) when the primary is empty or unreachable, so a wrong credential can never look like a successful backup of nothing. It refuses when `BACKUP_REMOTE` is the primary itself. It fails (exit 4) if the backup holds fewer objects than the primary or than before. |
+| `verify-backup` (Phase 10) | `rclone check --one-way --checksum`: every stored file is in the backup with the same MD5 | No (read-only) |
 
 There is deliberately **no `sync` command**: `rclone sync` deletes files on
 the destination. `DRY_RUN=1` shows what an upload would do without changing
@@ -151,6 +153,7 @@ Settings, all environment variables:
 | `EXCLUDE_FILE` | `$LOCAL_DIR/logs/storage/exclude.txt` | Output of `check_files.py`; optional |
 | `RCLONE_CONFIG` | – | Path of `rclone.conf` (read by rclone) |
 | `DRY_RUN` | `0` | `1`: change nothing |
+| `BACKUP_REMOTE` | – | Second storage for `backup` / `verify-backup`, for example `orbitcu-backup:orbitcu-backup`. It can be defined in `rclone.conf` or with rclone environment variables (`RCLONE_CONFIG_ORBITCU_BACKUP_TYPE=...`). **Restore from the backup** = the normal `restore` with `RCLONE_REMOTE` set to the backup remote (same layout). |
 | `KEEP_VERSIONS` | `1` | `1`: move replaced files to `versions/` (the credential needs **delete** permission). `0`: overwrite in place, for a credential **without** delete permission; old copies are then kept only by the storage's own blob versioning (§9). |
 
 ### 4.3 `rclone.conf.example`
@@ -266,10 +269,13 @@ Each guarantee is checked by the end-to-end test (§10):
 | Recovery from a damaged local file | Delete it locally, run `restore` | 7 |
 | Every upload is traceable | `history/upload-<time>.json`, plus `inventory.csv` uploaded under `logs/` | 8 |
 | Data is never stored in Git or in the image | `.gitignore`, `.dockerignore`, CI smoke test check 8 | CI |
+| **A second copy survives the loss of the whole primary storage** (Phase 10) | `backup` to a second storage, `verify-backup`, then restore from the backup | 11, 11b, and the cluster validation |
 
 Not provided by the code (configure it on the account, §9): Azure **soft
-delete**, **resource lock** against deleting the account, and a **second
-copy** in another place.
+delete** and a **resource lock** against deleting the account. The **second
+copy** is provided by `storage_sync.sh backup` and the optional
+`backup-cronjob.yaml` (§11), but **no real second storage exists yet**: it
+was only tested with an emulator and a local folder.
 
 ## 8. Retention and lifecycle
 
@@ -358,9 +364,15 @@ bash infra/storage/test_storage_roundtrip.sh orbitcu:dev
 ```
 
 Each run creates a **throw-away Azurite account with a random key**, so no
-key is stored in the repository. Result in the authoring sandbox: **all 28
-checks passed** (25 in Phase 6, plus 2 for the first run in Phase 7, plus 1 in
-Phase 8: the run lock `.orbitcu.lock/` of `daily.sh` is never uploaded).
+key is stored in the repository. Result in the authoring sandbox: **all 37
+checks passed**. That is 25 in Phase 6, plus 2 for the first run in Phase 7,
+plus 1 in Phase 8 (the run lock `.orbitcu.lock/` of `daily.sh` is never
+uploaded), plus 9 in Phase 10 for the backup: an empty or unreachable primary
+is refused; a backup onto the primary itself is refused; the backup holds
+all files and is verified; a file deleted by mistake in the primary is still
+in the backup; a history record is written; the primary container and the
+local copy are destroyed; and the restore from the backup is
+byte-identical.
 
 | Step | What happens | Result |
 |---|---|---|
@@ -405,18 +417,63 @@ publish.
   not simulated.
 * Kubernetes integration with the real Azure account (the cluster test used Azurite).
 
-## 11. Recovery runbooks
+## 11. Backup (second copy) and recovery runbooks
+
+### 11.1 The second copy (Phase 10)
+
+The durable storage is one account in one region. If the account or the
+container is deleted, or the credit runs out and the subscription is
+suspended, the primary copy is gone. A **backup** is a second, independent
+copy:
+
+| Where | Cost | How |
+|---|---|---|
+| A second Azure account or container in another region, or another provider (Cloudflare R2, Backblaze B2) | Low, check the provider | **Weekly `orbitcu-backup` CronJob** ([`backup-cronjob.yaml`](../infra/kubernetes/backup-cronjob.yaml), opt-in, Sundays 14:00 UTC). The remote is defined by rclone environment variables in the Secret `orbitcu-backup`. |
+| An external drive kept by a team member | \$0 | On a laptop, monthly: `RCLONE_REMOTE=orbitcu-blob:orbitcu BACKUP_REMOTE=drive:/media/<you>/orbitcu-backup sh infra/storage/storage_sync.sh backup`, with a `[drive] type = local` remote in `rclone.conf` |
+
+Each backup run copies only new or changed files. It never deletes data,
+and it keeps replaced files in the backup's own `versions/`. Moving a
+replaced file there is a copy plus a delete inside the backup container
+(§9), so **the backup credential needs write and delete permission on the
+backup container**, and only there. The primary credential needs only read
+and list. The backup refuses to run from an empty or unreachable primary.
+The CronJob then runs `verify-backup`.
+
+Setting it up:
+
+1. Choose and create the second storage. **This needs a team decision.**
+2. Write a git-ignored `.env.backup` with the rclone remote, for example
+   `RCLONE_CONFIG_ORBITCU_BACKUP_TYPE=azureblob` and
+   `RCLONE_CONFIG_ORBITCU_BACKUP_SAS_URL=<SAS URL of the backup container>`.
+3. Create the Secret, then the CronJob (set the image tag first):
+
+```bash
+kubectl -n orbitcu create secret generic orbitcu-backup --from-env-file=.env.backup
+```
+
+```bash
+kubectl -n orbitcu apply -f infra/kubernetes/backup-cronjob.yaml
+```
+
+**Status:** the tool and the manifests are **tested**. The storage test
+backs up to a local folder and restores after destroying the primary; the
+cluster validation backs up to a second in-cluster Azurite and recovers from
+a full disaster ([OPERATIONS.md](OPERATIONS.md) §5). **No real second
+storage is configured.** Until one is, the project has **no backup**.
+
+### 11.2 Recovery runbooks
 
 | Situation | What to do |
 |---|---|
-| Pod or job failed or was deleted | Nothing: the PVC is intact, and the next run continues (incremental) |
-| PVC, node or Kind cluster lost | Recreate the PVC, then `storage_sync.sh restore` (in Kubernetes: the daily job's restore step). The first run after that is a full download from storage. |
-| Laptop lost or broken | On another machine: clone the repository, create `rclone.conf`, `LOCAL_DIR=<new folder> storage_sync.sh restore` |
-| A local file is damaged (reading fails) | Delete that file, then `restore`. If the damaged version was already uploaded, take the good one from `versions/` (below) |
+| Pod or job failed or was deleted | Nothing: the PVC is intact, and the next run continues (incremental). Tested with real data. |
+| PVC, node or Kind cluster lost | Recreate the PVC (`kubectl apply -k`). The daily Job's restore step copies everything back from storage. Tested with real data. |
+| Laptop lost or broken | On another machine: clone the repository, create `rclone.conf`, then `LOCAL_DIR=<new folder> storage_sync.sh restore` |
+| A local file is damaged (reading fails) | Delete that file, then `restore`. If the damaged version was already uploaded, take the good one from `versions/` (below). |
 | A file must come back to an earlier version | `storage_sync.sh versions`, then `rclone copy orbitcu-blob:orbitcu/work/versions/<time>/<path> <local folder of that path>` |
-| A blob was deleted by mistake | Undelete it within the soft-delete window (portal, or `az storage blob undelete`) |
-| The whole storage account was deleted | Not recoverable without a second copy. Prevent it with the `CanNotDelete` lock, and keep a second copy: `RCLONE_REMOTE` pointing at an external drive (option D), uploaded monthly |
-| `upload` stops with "object count went DOWN" | Stop all uploads. Compare `history/` records and look for manual deletions in the storage account. Do not use `--force`-style workarounds. |
+| A blob was deleted by mistake | Undelete it within the soft-delete window (portal, or `az storage blob undelete`), or copy it back from the backup |
+| **The whole primary storage is lost** (account deleted, container purged, subscription suspended) | 1. Suspend `orbitcu-daily`. 2. Run [`restore-from-backup-job.yaml`](../infra/kubernetes/restore-from-backup-job.yaml), which refills the PVC from the backup. 3. Create the new primary container and update the Secret `orbitcu-storage` if it changed. 4. Run the upload Job, which rebuilds the primary from the PVC. 5. Resume the daily CronJob. **Tested on the cluster with real data** (step 10 of the validation). Without a configured backup: not recoverable, so keep the `CanNotDelete` lock. |
+| **Primary storage and PVC both lost** | Same steps; the restore from the backup refills the empty PVC |
+| `upload` stops with "object count went DOWN" | Stop all uploads. Compare the `history/` records and look for manual deletions in the storage account. Do not use `--force`-style workarounds. |
 
 ## 12. Limitations
 
