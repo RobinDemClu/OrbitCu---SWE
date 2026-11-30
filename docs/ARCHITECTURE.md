@@ -1,11 +1,14 @@
 # OrbitCu — Infrastructure Architecture
 
-> **Status:** design document. The application (the `orbitcu` CLI and its
-> modules) **exists**. The infrastructure described here (containers, CI,
-> Kubernetes, cloud storage) is **planned and not implemented yet**, unless
-> [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) says otherwise.
-> Facts about the current code come from
-> [INFRASTRUCTURE_AUDIT.md](INFRASTRUCTURE_AUDIT.md).
+> **Status (30 November 2026):** design document. The application (the
+> `orbitcu` CLI and its modules) **exists**. The infrastructure described
+> here is **implemented and tested** (image, CI, publishing workflow, storage
+> adapter with backup, Kubernetes manifests, daily automation, security
+> controls), but **not deployed** for real use: the always-on machine, the
+> Azure storage account and the keys are team decisions. The exact status of
+> each part is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), and
+> the deployment steps in [deployment.md](deployment.md). Facts about the
+> current code come from [INFRASTRUCTURE_AUDIT.md](INFRASTRUCTURE_AUDIT.md).
 
 ## 1. Goals and constraints
 
@@ -79,7 +82,7 @@ plus Kubernetes validation on a Kind cluster since Phase 7) and `docker-publish.
 `main` and release tags, after the CI passes; no image is published yet). Free for public repositories.
 Private repositories get the GitHub Free minutes quota.
 
-### 3.3 Container image (planned)
+### 3.3 Container image
 
 One image for every job, `ghcr.io/robindemclu/orbitcu`. It is based on
 `python:3.12-slim`, runs as a non-root user and holds the code, the registry

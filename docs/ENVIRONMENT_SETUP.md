@@ -117,7 +117,7 @@ docker run --rm --env-file .env -v "$PWD/work:/work" orbitcu:dev statusmap --mon
 Details, the Linux permission note and the verification results are in
 [DOCKER.md](DOCKER.md).
 
-## 3. Local Kubernetes with Kind (planned)
+## 3. Local Kubernetes with Kind
 
 Requirements:
 
@@ -127,11 +127,11 @@ Requirements:
 * rclone, only to inspect the remote storage from your laptop
 
 ```bash
-kind create cluster --name orbitcu
+kind create cluster --name orbitcu-test
 ```
 
 ```bash
-kubectl cluster-info --context kind-orbitcu
+kubectl cluster-info --context kind-orbitcu-test
 ```
 
 Kind's default storage class (`standard`, local-path) gives the PVC its

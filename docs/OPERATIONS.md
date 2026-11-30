@@ -315,7 +315,7 @@ Problems the validation found, and fixed before the result above:
 
 * **Real Azure and real keys.** The storage was the emulator. FIRMS and CDS
   were not run (no keys). Re-run tests 1–13 by hand with the real account
-  after deployment.
+  after deployment ([deployment.md](deployment.md) B7).
 * **A real node failure.** The cluster has one node; the loss of a node was
   simulated by deleting the volume, which is what a single-node k3s loses.
 * **The schedule itself.** Runs were started by hand from the CronJobs; the
@@ -330,7 +330,7 @@ Problems the validation found, and fixed before the result above:
 |---|---|---|
 | A pod | The Job retries it (up to 3 attempts); the PVC is untouched | Nothing. If the Job is `Failed`, read its log and start it again (§3) |
 | The node or its disk (single node: the PVC) | The next daily run restores the missing files from the durable copy before running | Re-apply the manifests (`kubectl apply -k infra/kubernetes`) and start the daily Job (§6) |
-| The whole cluster | Same as above, on a new machine | Install k3s, re-create the Secrets, apply, start the daily Job ([KUBERNETES.md](KUBERNETES.md) §4) |
+| The whole cluster | Same as above, on a new machine | Install k3s, re-create the Secrets, apply, start the daily Job ([deployment.md](deployment.md) B3–B5) |
 | The durable copy | The backup holds the data | [STORAGE.md](STORAGE.md) §11.2: restore from the backup, then upload to a new primary |
 
 ## 6. Recovery runbooks
