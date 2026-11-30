@@ -138,8 +138,9 @@ Kind's default storage class (`standard`, local-path) gives the PVC its
 storage. The data lives inside the Kind node container: **deleting the Kind
 cluster deletes the PVC**. That is why object storage is the durable copy.
 
-Then follow [KUBERNETES.md](KUBERNETES.md), §5 (load the image, create the
-Secrets, `kubectl apply -k`).
+Then run the cluster test ([KUBERNETES.md](KUBERNETES.md) §5) or deploy for
+real ([KUBERNETES.md](KUBERNETES.md) §4: Secrets, image tag,
+`kubectl apply -k infra/kubernetes`).
 
 ### 3.1 Files you create locally (all git-ignored)
 

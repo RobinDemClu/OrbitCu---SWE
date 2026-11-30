@@ -1,0 +1,16 @@
+# OrbitCu on Kubernetes, production (docs/KUBERNETES.md)
+#   kubectl kustomize infra/kubernetes          # render
+#   kubectl apply -k infra/kubernetes           # deploy
+# Secrets are created by hand (docs/SECURITY.md); backfill-job.yaml is started by hand;
+# test/ is a test overlay with an in-cluster storage emulator (never for real use).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - base
+images:
+  # Deploy an immutable image published by CI: set newTag to the full commit SHA
+  #   cd infra/kubernetes && kustomize edit set image ghcr.io/robindemclu/orbitcu=ghcr.io/robindemclu/orbitcu:<sha>
+  - name: ghcr.io/robindemclu/orbitcu
+    newTag: REPLACE_WITH_GIT_SHA
+  - name: rclone/rclone
+    newTag: 1.76.0

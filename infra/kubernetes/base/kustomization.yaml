@@ -1,0 +1,18 @@
+# Base resources, shared by the production kustomization (../kustomization.yaml)
+# and the test overlay (../test/). Do not deploy this folder directly: the image tag is
+# set by the kustomization that includes it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: orbitcu
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: orbitcu
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - networkpolicy.yaml
+  - configmap.yaml
+  - storage.yaml
+  - cronjob-daily.yaml
+  - cronjob-upload.yaml

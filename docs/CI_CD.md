@@ -9,8 +9,9 @@
 >   [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml), §4.
 >   **No image is published yet:** the first push happens when the workflow
 >   reaches `main` (or a `v*.*.*` tag is pushed). The PR runs only a dry run.
-> * **Kubernetes manifest validation: planned (Phase 7)**, together with the
->   manifests themselves.
+> * **Kubernetes validation: implemented (Phase 7)**, as the `kubernetes` job
+>   of `ci.yml`: kubeconform, a Kind cluster, a server dry run and the
+>   end-to-end cluster test ([KUBERNETES.md](KUBERNETES.md) §8).
 
 ## 1. Overview
 
@@ -359,7 +360,7 @@ These are not stored in Git and have **not been changed**:
 
 Not covered by CI (on purpose or not yet): real downloads from NASA FIRMS,
 Planetary Computer and CDS (they need keys, network, and quota); Kubernetes
-manifests (Phase 7); Windows runners (the team works on Windows 11
+Windows runners (the team works on Windows 11
 laptops, but the image and the cluster are Linux).
 
 ## 8. Continuous deployment

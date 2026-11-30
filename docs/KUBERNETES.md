@@ -1,441 +1,124 @@
 # OrbitCu — Kubernetes
 
-> **Status: planned. There is no `infra/` directory and no Kubernetes
-> manifest in the repository yet.** The manifests below are proposals for
-> `infra/kubernetes/`. They were parsed and checked with a structural
-> validation script (§6). They have **not** been applied to a cluster or
-> checked against the Kubernetes OpenAPI schema; that will happen in CI
-> ([CI_CD.md](CI_CD.md)) and during the Kind validation
-> ([OPERATIONS.md](OPERATIONS.md), §5).
+> **Status (30 November 2026, Phase 7): implemented and tested on a real
+> cluster.** The manifests are in [`infra/kubernetes/`](../infra/kubernetes/)
+> and the daily pipeline script in [`infra/scripts/daily.sh`](../infra/scripts/daily.sh).
+> They were validated as follows:
+>
+> * server-side dry run against the Kubernetes **1.37** API;
+> * an end-to-end test with real Jobs on a k3s v1.37.2 cluster, in a namespace
+>   that enforces Pod Security `restricted` (20/20 checks, §7);
+> * a scheduling test of `concurrencyPolicy: Forbid`.
+>
+> CI runs the same test on a Kind cluster for every pull request.
+>
+> **Not done:** a deployment for real use. That needs an always-on machine,
+> the Azure storage account and real keys (team decisions, see
+> [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)). The pipeline has only
+> run in **dry-run mode** on the cluster, because the authoring sandbox
+> cannot reach the satellite data APIs. Phase 8 covers the real daily runs.
 
 ## 1. Layout
 
 ```
 infra/
   kubernetes/
-    kustomization.yaml      # kubectl apply -k infra/kubernetes
-    namespace.yaml          # namespace orbitcu
-    serviceaccount.yaml     # orbitcu-runner, no API token mounted
-    configmap.yaml          # orbitcu-config: non-secret settings
-    storage.yaml            # PVC orbitcu-work (working copy, /work)
-    cronjob.yaml            # orbitcu-daily: restore + daily pipeline
-    upload-cronjob.yaml     # orbitcu-upload: copy /work -> object storage
-    backfill-job.yaml       # manual one-off Job (NOT in kustomization)
-    secret.example.yaml     # placeholders only (NOT in kustomization)
+    kustomization.yaml        production entry point: base/ + image tags
+    base/
+      kustomization.yaml      the resources below, namespace orbitcu
+      namespace.yaml          namespace orbitcu, Pod Security "restricted" enforced
+      serviceaccount.yaml     orbitcu-runner, no API token mounted
+      networkpolicy.yaml      deny all ingress (the jobs only make outbound calls)
+      configmap.yaml          orbitcu-config: pipeline and storage settings (no secrets)
+      storage.yaml            PVC orbitcu-work (working copy of /work)
+      cronjob-daily.yaml      orbitcu-daily  06:30 UTC: tools, restore, pipeline
+      cronjob-upload.yaml     orbitcu-upload 12:00 UTC: check, upload
+    backfill-job.yaml         manual one-off Job (never scheduled, not in the kustomization)
+    secret.example.yaml       placeholders only (not in the kustomization)
+    test/
+      kustomization.yaml      TEST overlay (namespace orbitcu-test): base + Azurite + dry run + local image
+      azurite.yaml            in-cluster Azure Blob emulator (tests only)
+      test_cluster.sh         end-to-end test on a real cluster (namespace orbitcu-test)
   scripts/
-    daily.sh                # sequential pipeline calling the orbitcu CLI
+    daily.sh                  the pipeline: incremental orbitcu CLI commands, sequential
+  storage/                    durable-storage adapter (docs/STORAGE.md)
 ```
 
-Plain YAML and Kustomize (built into `kubectl`). No Helm chart: there is one
-application, two schedules and no per-environment templating that would
-justify one.
+Plain YAML and Kustomize, which is built into `kubectl`. There is no Helm
+chart: one application, two schedules and one test overlay do not justify
+one. The `base/` + overlay split is required by Kustomize, which refuses an
+overlay placed inside the folder it builds on ("cycle detected").
 
-## 2. Why one daily CronJob (and not one CronJob per source)
+## 2. Design decisions
 
-The audit ([INFRASTRUCTURE_AUDIT.md](INFRASTRUCTURE_AUDIT.md), §9) shows:
+**One sequential daily job, not one job per source.** All steps write into
+the same `/work` tree and the CLI has no locking. `so2-copper` also depends
+on other steps (audit §9). A single job is the simplest safe choice, and it is
+cheap to retry because every command skips finished work. Argo Workflows is
+the upgrade path once there are several dependent CLI steps
+([ARCHITECTURE.md](ARCHITECTURE.md) §3.4).
 
-* All steps write into the same `output/` and `cache/` trees, and the code
-  has **no locking**.
-* `so2-copper` depends on `s5p-batch` and on ERA5 time series that no CLI
-  command produces yet.
-* FIRMS has one quota per key.
+**Storage in two jobs.** The application image has no rclone, and a Job has
+no "after the main container" hook. So:
 
-Separate concurrent CronJobs would need either several PVCs (one per writer)
-or ReadWriteMany storage, plus ordering between them. A single sequential
-Job is simpler, avoids write conflicts and is cheap to retry, because each
-command skips finished work. Argo Workflows is the upgrade path when the
-pipeline grows ([ARCHITECTURE.md](ARCHITECTURE.md), §3.4).
+| CronJob | Containers, in order | Why |
+|---|---|---|
+| `orbitcu-daily` (06:30 UTC) | `tools` (OrbitCu image: copies `storage_sync.sh` into a shared `emptyDir`), then `restore` (rclone image: puts back files missing on the PVC; a no-op when it is intact), then `pipeline` (OrbitCu image: `daily.sh`) | Restoring first makes the job self-healing after a lost volume. Downloads are never repeated, because the CLI skips files on disk. |
+| `orbitcu-upload` (12:00 UTC) | `check` (OrbitCu image: `check_files.py`, exclude list + inventory; copies the adapter), then `upload` (rclone image: `storage_sync.sh upload`, `/work` mounted **read-only**) | Runs after the daily job's worst-case end (06:30 + 1 h start delay + 4 h deadline = 11:30). It also runs when the pipeline failed, so finished months are still saved. Damaged files never overwrite good copies. |
 
-## 3. Manifests (proposed)
+The adapter is copied from the image, rather than mounted from a ConfigMap,
+so the script always matches the image version, and because Kustomize cannot
+read files outside its folder.
 
-### `namespace.yaml`
-
-```yaml
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: orbitcu
-  labels:
-    app.kubernetes.io/part-of: orbitcu
-```
-
-### `serviceaccount.yaml`
-
-```yaml
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: orbitcu-runner
-automountServiceAccountToken: false   # the jobs never call the Kubernetes API
-```
-
-### `configmap.yaml`
-
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: orbitcu-config
-data:
-  ORBITCU_WORKDIR: /work
-  ORBITCU_STATUSMAP_MONTHS: "12"
-  ORBITCU_S5P_WORKERS: "4"
-  ORBITCU_FIRMS_WORKERS: "4"
-  ORBITCU_IMAGE_SCORES_WORKERS: "8"
-  ORBITCU_RUN_IMAGE_SCORES: "weekly"   # daily | weekly | never
-  # storage adapter (infra/storage/storage_sync.sh, docs/STORAGE.md)
-  RCLONE_REMOTE: "orbitcu-blob:orbitcu"
-  DATASET: "work"
-  LOCAL_DIR: /work
-  KEEP_VERSIONS: "0"       # "0" with a no-delete SAS + Azure blob versioning; "1" otherwise
-```
-
-These variables are read **only by `infra/scripts/daily.sh`**, which turns
-them into CLI options. The `orbitcu` package itself reads no `ORBITCU_*`
-variable.
-
-### `storage.yaml`
-
-```yaml
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: orbitcu-work
-spec:
-  accessModes: ["ReadWriteOnce"]
-  resources:
-    requests:
-      storage: 20Gi
-  # storageClassName omitted: cluster default
-  # (Kind: "standard" local-path; AKS: "default" Azure Disk)
-```
-
-The PVC is a **working copy**. The durable copy is object storage
-([STORAGE.md](STORAGE.md)). Size it after measuring the real data volume
-(`du -sh output cache` on a team laptop).
-
-### `cronjob.yaml`
-
-```yaml
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: orbitcu-daily
-spec:
-  schedule: "30 6 * * *"          # 06:30 UTC every day
-  timeZone: "Etc/UTC"             # needs Kubernetes >= 1.27
-  concurrencyPolicy: Forbid       # never two runs at once
-  startingDeadlineSeconds: 3600   # skip the run if it cannot start within 1 h
-  successfulJobsHistoryLimit: 7
-  failedJobsHistoryLimit: 7
-  jobTemplate:
-    spec:
-      backoffLimit: 2             # up to 3 attempts in total
-      activeDeadlineSeconds: 14400  # 4 h hard limit per Job
-      ttlSecondsAfterFinished: 1209600  # keep finished Jobs (and logs) 14 days
-      template:
-        metadata:
-          labels:
-            app.kubernetes.io/name: orbitcu
-            app.kubernetes.io/component: daily
-        spec:
-          serviceAccountName: orbitcu-runner
-          restartPolicy: Never
-          terminationGracePeriodSeconds: 120
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 10001
-            runAsGroup: 10001
-            fsGroup: 10001
-            seccompProfile:
-              type: RuntimeDefault
-          initContainers:
-            - name: tools
-              # copies the storage adapter from the OrbitCu image for the rclone container
-              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
-              command: ["cp", "/app/infra/storage/storage_sync.sh", "/tools/"]
-              volumeMounts:
-                - {name: tools, mountPath: /tools}
-              resources:
-                requests: {cpu: 50m, memory: 32Mi}
-                limits: {cpu: 200m, memory: 64Mi}
-              securityContext:
-                allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: true
-                capabilities: {drop: ["ALL"]}
-            - name: restore
-              image: rclone/rclone:1.76.0
-              # copies only files missing on the PVC (no-op when it is intact); never deletes
-              command: ["sh", "/tools/storage_sync.sh", "restore"]
-              envFrom:
-                - configMapRef: {name: orbitcu-config}
-              env:
-                - {name: HOME, value: /tmp}
-                - {name: RCLONE_CONFIG, value: /config/rclone.conf}
-              volumeMounts:
-                - {name: work, mountPath: /work}
-                - {name: tmp, mountPath: /tmp}
-                - {name: tools, mountPath: /tools, readOnly: true}
-                - {name: rclone-config, mountPath: /config, readOnly: true}
-              resources:
-                requests: {cpu: 100m, memory: 128Mi}
-                limits: {cpu: 500m, memory: 512Mi}
-              securityContext:
-                allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: true
-                capabilities: {drop: ["ALL"]}
-          containers:
-            - name: pipeline
-              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
-              imagePullPolicy: IfNotPresent
-              command: ["/usr/bin/tini", "--", "/bin/bash", "/app/infra/scripts/daily.sh"]
-              envFrom:
-                - configMapRef: {name: orbitcu-config}
-                - secretRef: {name: orbitcu-credentials}
-              env:
-                - {name: HOME, value: /tmp}
-              volumeMounts:
-                - {name: work, mountPath: /work}
-                - {name: tmp, mountPath: /tmp}
-              resources:
-                requests: {cpu: 500m, memory: 1Gi}
-                limits: {cpu: "2", memory: 4Gi}
-              securityContext:
-                allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: true
-                capabilities: {drop: ["ALL"]}
-          volumes:
-            - name: work
-              persistentVolumeClaim: {claimName: orbitcu-work}
-            - name: tmp
-              emptyDir: {sizeLimit: 2Gi}
-            - name: tools
-              emptyDir: {sizeLimit: 1Mi}
-            - name: rclone-config
-              secret: {secretName: orbitcu-storage}
-```
-
-### `upload-cronjob.yaml`
-
-The application image does not contain rclone, and a Job has no "after the
-main container" hook. The upload is therefore a **second CronJob**,
-scheduled after the daily Job's worst-case end (06:30, plus 1 h of start
-delay, plus the 4 h deadline, gives 11:30 at the latest). It also runs on
-days when the pipeline failed, so months that finished before the failure
-are still saved.
-
-```yaml
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: orbitcu-upload
-spec:
-  schedule: "0 12 * * *"          # 12:00 UTC, after orbitcu-daily's deadline
-  timeZone: "Etc/UTC"
-  concurrencyPolicy: Forbid
-  startingDeadlineSeconds: 3600
-  successfulJobsHistoryLimit: 7
-  failedJobsHistoryLimit: 7
-  jobTemplate:
-    spec:
-      backoffLimit: 3
-      activeDeadlineSeconds: 7200
-      ttlSecondsAfterFinished: 1209600
-      template:
-        metadata:
-          labels:
-            app.kubernetes.io/name: orbitcu
-            app.kubernetes.io/component: upload
-        spec:
-          serviceAccountName: orbitcu-runner
-          restartPolicy: Never
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 10001
-            runAsGroup: 10001
-            fsGroup: 10001
-            seccompProfile:
-              type: RuntimeDefault
-          initContainers:
-            - name: check
-              # damaged files -> exclude list (never uploaded over good copies); inventory CSV
-              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
-              command: ["sh", "-c", "cp /app/infra/storage/storage_sync.sh /tools/ && python /app/infra/storage/check_files.py /work --exclude-out /work/logs/storage/exclude.txt --inventory-out /work/logs/storage/inventory.csv"]
-              env:
-                - {name: HOME, value: /tmp}
-              volumeMounts:
-                - {name: work, mountPath: /work}
-                - {name: tmp, mountPath: /tmp}
-                - {name: tools, mountPath: /tools}
-              resources:
-                requests: {cpu: 100m, memory: 256Mi}
-                limits: {cpu: "1", memory: 1Gi}
-              securityContext:
-                allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: true
-                capabilities: {drop: ["ALL"]}
-          containers:
-            - name: upload
-              image: rclone/rclone:1.76.0
-              # copy only: never deletes; replaced files kept under work/versions/<time>/
-              command: ["sh", "/tools/storage_sync.sh", "upload"]
-              envFrom:
-                - configMapRef: {name: orbitcu-config}
-              env:
-                - {name: HOME, value: /tmp}
-                - {name: RCLONE_CONFIG, value: /config/rclone.conf}
-              volumeMounts:
-                - {name: work, mountPath: /work, readOnly: true}
-                - {name: tmp, mountPath: /tmp}
-                - {name: tools, mountPath: /tools, readOnly: true}
-                - {name: rclone-config, mountPath: /config, readOnly: true}
-              resources:
-                requests: {cpu: 100m, memory: 128Mi}
-                limits: {cpu: "1", memory: 512Mi}
-              securityContext:
-                allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: true
-                capabilities: {drop: ["ALL"]}
-          volumes:
-            - name: work
-              persistentVolumeClaim: {claimName: orbitcu-work}
-            - name: tmp
-              emptyDir: {sizeLimit: 1Gi}
-            - name: tools
-              emptyDir: {sizeLimit: 1Mi}
-            - name: rclone-config
-              secret: {secretName: orbitcu-storage}
-```
-
-With a `ReadWriteOnce` PVC, both CronJobs must run on the **same node**.
-That is always true on Kind and single-node k3s. On a multi-node cluster,
-add a pod affinity rule or use a ReadWriteMany storage class.
-
-### `backfill-job.yaml` (manual, not scheduled)
-
-```yaml
-# Manual historical backfill. Not listed in kustomization.yaml.
-# Edit args, then: kubectl -n orbitcu create -f infra/kubernetes/backfill-job.yaml
-# Do not run while orbitcu-daily or orbitcu-upload is active (same PVC, no locking).
-apiVersion: batch/v1
-kind: Job
-metadata:
-  generateName: orbitcu-backfill-
-  namespace: orbitcu
-  labels:
-    app.kubernetes.io/name: orbitcu
-    app.kubernetes.io/component: backfill
-spec:
-  backoffLimit: 3
-  activeDeadlineSeconds: 86400
-  ttlSecondsAfterFinished: 1209600
-  template:
-    spec:
-      serviceAccountName: orbitcu-runner
-      restartPolicy: Never
-      terminationGracePeriodSeconds: 120
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 10001
-        runAsGroup: 10001
-        fsGroup: 10001
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-        - name: backfill
-          image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
-          # Example: Sentinel-5P months 2022-01..2026-10 (resumable, finished months skipped)
-          args: ["s5p-batch", "--start", "2022-01", "--end", "2026-10", "--out", "output", "--workers", "4"]
-          envFrom:
-            - secretRef: {name: orbitcu-credentials}
-          env:
-            - {name: HOME, value: /tmp}
-          volumeMounts:
-            - {name: work, mountPath: /work}
-            - {name: tmp, mountPath: /tmp}
-          resources:
-            requests: {cpu: "1", memory: 2Gi}
-            limits: {cpu: "4", memory: 8Gi}
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: {drop: ["ALL"]}
-      volumes:
-        - name: work
-          persistentVolumeClaim: {claimName: orbitcu-work}
-        - name: tmp
-          emptyDir: {sizeLimit: 4Gi}
-```
-
-Other backfills use the same template with different `args`, for example
-`["image-scores", "--start-year", "2018", "--end-year", "2025", "--out", "output/image_scores"]`
-or `["statusmap", "--start", "2019-01", "--end", "2026-10", "--out", "output/status_map.html"]`.
-Run the upload CronJob by hand afterwards (§5).
-
-### `kustomization.yaml`
-
-```yaml
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-namespace: orbitcu
-labels:
-  - pairs:
-      app.kubernetes.io/part-of: orbitcu
-    includeSelectors: false
-resources:
-  - namespace.yaml
-  - serviceaccount.yaml
-  - configmap.yaml
-  - storage.yaml
-  - cronjob.yaml
-  - upload-cronjob.yaml
-images:
-  - name: ghcr.io/robindemclu/orbitcu
-    newTag: REPLACE_WITH_GIT_SHA   # set per deploy: kustomize edit set image ...
-```
-
-The Secrets are **not** in the kustomization. They are created by hand
-([SECURITY.md](SECURITY.md)). `secret.example.yaml` holds placeholders only.
-
-## 4. Settings explained
+## 3. Settings explained
 
 | Setting | Value | Why |
 |---|---|---|
-| `schedule` / `timeZone` | `30 6 * * *`, `Etc/UTC` | 06:30 UTC is after the NRT products of the night are published (FIRMS NRT is about 3 h behind) and before the European working day. Every timestamp in OrbitCu is UTC. |
-| `concurrencyPolicy` | `Forbid` | The CLI has no locking, so overlapping runs could corrupt caches. |
-| `startingDeadlineSeconds` | 3600 | A run delayed more than 1 h (for example a laptop asleep on Kind) is skipped rather than started late, which keeps the upload schedule safe. |
-| `backoffLimit` | 2 (daily), 3 (upload, backfill) | Transient API errors are common. Retries are cheap because the steps are incremental. |
-| `activeDeadlineSeconds` | 4 h (daily), 2 h (upload), 24 h (backfill) | Stops hung downloads. Note that `image-scores` on a full year can take hours (the report quotes about 3 h for 2018–2026 on a laptop). |
-| `restartPolicy` | `Never` | A failed attempt keeps its pod and logs; the Job creates a new pod for the retry. |
-| `ttlSecondsAfterFinished` | 14 days | Keeps Job objects and their logs inspectable for two weeks. |
-| Requests / limits | See the manifests | First estimates, **not measured**. Adjust after the first Kind runs (`kubectl top pod` needs metrics-server). `s5p-batch` uses worker **processes**, so memory grows with `--workers`. |
-| Security | Non-root 10001, no privilege escalation, all capabilities dropped, read-only root filesystem, `RuntimeDefault` seccomp, no API token | Least privilege. The read-only root filesystem was tested with Docker ([DOCKER.md](DOCKER.md), §5). |
-| Image pull | GHCR | If the GHCR package is **public**, no pull secret is needed. If it is private, see §5.4. |
+| `schedule` / `timeZone` | `30 6 * * *` and `0 12 * * *`, `Etc/UTC` | After the night's NRT products are published, before the European working day. All OrbitCu timestamps are UTC. |
+| `concurrencyPolicy` | `Forbid` | No two runs at once (the CLI has no locking). **Tested** (§7). |
+| `startingDeadlineSeconds` | 3600 | A run that cannot start within 1 h (cluster down, laptop asleep) is skipped, so it cannot run into the upload. |
+| `backoffLimit` | 2 (daily), 3 (upload, backfill) | Transient API errors are common; retries are cheap (incremental) |
+| `activeDeadlineSeconds` | 4 h, 2 h, 24 h | Stops hung downloads. `image-scores` on a full year can take hours: use the backfill Job for that. |
+| `restartPolicy` | `Never` | A failed attempt keeps its pod and logs; the Job starts a new pod |
+| `ttlSecondsAfterFinished` | 14 days | Job objects and their `kubectl logs` stay available for two weeks. Older logs are in durable storage (`work/current/logs/`). |
+| `successfulJobsHistoryLimit` / `failedJobsHistoryLimit` | 7 / 7 | One week of history in `kubectl get jobs` |
+| Requests / limits | See the files | First estimates, **not measured** on real downloads. Adjust after the first real runs (`kubectl top pod` needs metrics-server). `s5p-batch` starts worker **processes**: memory grows with `ORBITCU_S5P_WORKERS`. |
+| Pod security | UID/GID 10001, `runAsNonRoot`, no privilege escalation, all capabilities dropped, read-only root filesystem, `RuntimeDefault` seccomp, no service-account token | Least privilege. The namespace **enforces** Pod Security `restricted`, so Kubernetes rejects any pod that breaks these rules (tested: a privileged pod is refused). |
+| `NetworkPolicy deny-all-ingress` | All pods | Nothing listens. Egress stays open, because the data providers and storage are on the internet. The policy only works if the cluster's network plugin enforces NetworkPolicies. k3s does (it was used in the tests); for Kind or AKS, check the network plugin. |
+| PVC `orbitcu-work` | 20 Gi, `ReadWriteOnce`, default StorageClass | A working copy only. Size it with `check_files.py`'s total. |
+| `terminationGracePeriodSeconds` | 120 | tini forwards SIGTERM; the CLI stops cleanly (exit 143) |
 
-## 5. Commands
+ConfigMap `orbitcu-config` (all strings):
 
-### 5.1 Local cluster with Kind
+| Key | Default | Read by |
+|---|---|---|
+| `ORBITCU_WORKDIR` | `/work` | `daily.sh` |
+| `ORBITCU_STATUSMAP_MONTHS` | `12` | `daily.sh` (months shown in the status map) |
+| `ORBITCU_FIRMS_WORKERS` / `ORBITCU_S5P_WORKERS` / `ORBITCU_IMAGE_SCORES_WORKERS` | `4` / `4` / `8` | `daily.sh` → CLI `--workers` |
+| `ORBITCU_RUN_IMAGE_SCORES` | `weekly` | `daily.sh`: `daily`, `weekly` (Mondays) or `never` |
+| `ORBITCU_DRY_RUN` | `0` | `daily.sh`: `1` prints the commands and runs none |
+| `RCLONE_CONFIG`, `RCLONE_REMOTE`, `DATASET`, `LOCAL_DIR` | `/config/rclone.conf`, `orbitcu-blob:orbitcu`, `work`, `/work` | `storage_sync.sh` |
+| `KEEP_VERSIONS` | `0` | `storage_sync.sh`: `0` for a SAS without delete permission plus Azure blob versioning; `1` otherwise ([STORAGE.md](STORAGE.md) §9) |
+| `DRY_RUN` | `0` | `storage_sync.sh` (storage dry run; separate from `ORBITCU_DRY_RUN`) |
+
+Secrets (never in Git; created by hand, see [SECURITY.md](SECURITY.md)):
+`orbitcu-credentials` (`FIRMS_MAP_KEY`, `CDSAPI_KEY`) and `orbitcu-storage`
+(key `rclone.conf`).
+
+## 4. Deploy
+
+Prerequisites: a cluster (Kind for testing, or k3s / AKS for unattended
+runs), `kubectl` ≥ 1.27, the image published by CI (`ghcr.io/robindemclu/orbitcu:<commit-sha>`,
+[CI_CD.md](CI_CD.md) §4), and the storage container created
+([STORAGE.md](STORAGE.md) §9).
+
+1. Create the namespace (the Secrets must exist before the first run):
 
 ```bash
-kind create cluster --name orbitcu
+kubectl apply -f infra/kubernetes/base/namespace.yaml
 ```
 
-```bash
-docker build -t ghcr.io/robindemclu/orbitcu:dev .
-```
-
-```bash
-kind load docker-image ghcr.io/robindemclu/orbitcu:dev --name orbitcu
-```
-
-### 5.2 Deploy
-
-Create the namespace first, so the Secrets can be created before the
-CronJobs run:
-
-```bash
-kubectl apply -f infra/kubernetes/namespace.yaml
-```
+2. Create the Secrets from git-ignored local files:
 
 ```bash
 kubectl -n orbitcu create secret generic orbitcu-credentials --from-env-file=.env.k8s
@@ -445,89 +128,149 @@ kubectl -n orbitcu create secret generic orbitcu-credentials --from-env-file=.en
 kubectl -n orbitcu create secret generic orbitcu-storage --from-file=rclone.conf=./rclone.conf
 ```
 
-Choose the image tag (here the local `dev` build; in production use a commit
-SHA published by CI). Run this from `infra/kubernetes/`. Note that it
-modifies `kustomization.yaml`:
+3. Choose the image (an immutable commit SHA). Run this from
+   `infra/kubernetes/`; it edits `kustomization.yaml`, which you then commit:
 
 ```bash
-kustomize edit set image ghcr.io/robindemclu/orbitcu=ghcr.io/robindemclu/orbitcu:dev
+kustomize edit set image ghcr.io/robindemclu/orbitcu=ghcr.io/robindemclu/orbitcu:<commit-sha>
 ```
 
-Render and check without applying:
+If `kustomize` is not installed, edit `newTag` in
+`infra/kubernetes/kustomization.yaml` by hand.
 
-```bash
-kubectl kustomize infra/kubernetes
-```
+4. Check, then apply:
 
 ```bash
 kubectl apply -k infra/kubernetes --dry-run=server
 ```
 
-Apply:
-
 ```bash
 kubectl apply -k infra/kubernetes
 ```
 
-### 5.3 Run now, watch and inspect
+5. Run once now instead of waiting for 06:30 UTC, and follow the logs:
 
 ```bash
-kubectl -n orbitcu create job --from=cronjob/orbitcu-daily orbitcu-daily-manual-1
+kubectl -n orbitcu create job --from=cronjob/orbitcu-daily orbitcu-daily-first
 ```
 
 ```bash
-kubectl -n orbitcu get cronjobs,jobs,pods
+kubectl -n orbitcu logs -f job/orbitcu-daily-first -c pipeline
 ```
 
-```bash
-kubectl -n orbitcu logs -f job/orbitcu-daily-manual-1 -c pipeline
-```
+More operations (status, pause, upload now, backfill, troubleshooting):
+[OPERATIONS.md](OPERATIONS.md).
 
-```bash
-kubectl -n orbitcu logs job/orbitcu-daily-manual-1 -c restore
-```
+### Private image
 
-```bash
-kubectl -n orbitcu create job --from=cronjob/orbitcu-upload orbitcu-upload-manual-1
-```
-
-Pause and resume the schedule:
-
-```bash
-kubectl -n orbitcu patch cronjob orbitcu-daily -p '{"spec":{"suspend":true}}'
-```
-
-```bash
-kubectl -n orbitcu patch cronjob orbitcu-daily -p '{"spec":{"suspend":false}}'
-```
-
-### 5.4 Private GHCR image (only if the package is not public)
-
-Create a GitHub *fine-grained* or classic token with only `read:packages`,
-then:
+Only needed if the GHCR package is not public: create a pull secret with a
+token that has only `read:packages`:
 
 ```bash
 kubectl -n orbitcu create secret docker-registry ghcr-pull --docker-server=ghcr.io --docker-username=<github-user> --docker-password=<token-with-read-packages>
 ```
 
-Add the secret to the ServiceAccount:
+Then add it to `base/serviceaccount.yaml`:
 
 ```yaml
 imagePullSecrets:
   - name: ghcr-pull
 ```
 
-## 6. Validation done so far
+### Multi-node clusters
+
+The PVC is `ReadWriteOnce`, so the daily, upload and backfill pods must run
+on the same node. That is always true on Kind and on single-node k3s. On a
+multi-node cluster, use a `ReadWriteMany` StorageClass, or pin the pods to
+one node with `nodeSelector`.
+
+## 5. Local test cluster with Kind
+
+```bash
+kind create cluster --name orbitcu-test
+```
+
+```bash
+docker build -t ghcr.io/robindemclu/orbitcu:dev .
+```
+
+```bash
+kind load docker-image ghcr.io/robindemclu/orbitcu:dev --name orbitcu-test
+```
+
+```bash
+bash infra/kubernetes/test/test_cluster.sh
+```
+
+The test deploys the **test overlay** in its own namespace, **`orbitcu-test`**:
+the production base, plus Azurite as in-cluster storage, plus the pipeline in
+dry-run mode, plus the local `dev` image. It never touches the namespace
+`orbitcu`, so a real deployment on the same cluster is safe. This was tested:
+a marker object in `orbitcu` survived two consecutive test runs. It uses
+throw-away secrets, removes a leftover test namespace at the start, and
+deletes it at the end (`KEEP_NAMESPACE=1` keeps it). No real key and no cloud account are needed.
+Delete the cluster afterwards with `kind delete cluster --name orbitcu-test`.
+Deleting a Kind cluster deletes its PVCs: that is why durable storage is
+outside the cluster.
+
+## 6. Upgrades and rollback
+
+* **Upgrade:** set the new commit SHA (step 3), commit, then
+  `kubectl apply -k infra/kubernetes`. The next scheduled run uses it; running
+  Jobs keep the old image.
+* **Rollback:** set the previous SHA and apply again. Images are never
+  overwritten (immutable SHA tags), and data is not tied to an image version.
+* **Remove the deployment:** `kubectl delete -k infra/kubernetes` deletes the
+  whole namespace, because the namespace is part of the kustomization. That
+  includes the **PVC and the Secrets** (keep `.env.k8s` and `rclone.conf` to
+  recreate them). The durable copy stays in object storage, and a new
+  deployment restores it. To stop the schedule without deleting anything,
+  suspend the CronJobs instead ([OPERATIONS.md](OPERATIONS.md) §3).
+
+## 7. Validation (30 November 2026)
+
+Environment: authoring sandbox, **k3s v1.37.2+k3s1** in Docker (Kubernetes
+API 1.37). Two settings were specific to that sandbox (kubelet
+`fail-cgroupv1=false`, containerd `restrict_oom_score_adj`) and images were
+imported into the cluster because it had no registry access; none of this
+is part of the manifests. CI runs the same test on Kind (§8).
 
 | Check | Result |
 |---|---|
-| YAML parses (PyYAML 6.0.3) | OK, all files |
-| Every `resources:` entry in the kustomization exists | OK |
-| CronJobs: 5-field schedule, `Etc/UTC`, `Forbid`, `backoffLimit >= 1`, `activeDeadlineSeconds > 0`, `restartPolicy: Never`, `runAsNonRoot` | OK (`orbitcu-daily` 06:30, `orbitcu-upload` 12:00) |
-| Every container has requests and limits, with `allowPrivilegeEscalation: false` | OK |
-| Every `volumeMount` refers to a declared volume | OK |
-| `$(RCLONE_REMOTE)` in args is defined in the ConfigMap | OK |
-| ConfigMap values are strings | OK |
-| `kubectl kustomize`, `kubeconform` schema check | **Not run** (these binaries could not be run in the authoring sandbox). Planned in CI. |
-| `kubectl apply --dry-run=server` on Kind | **Not run**, planned in [OPERATIONS.md](OPERATIONS.md) §5 |
-| `daily.sh` | Syntax OK. The dry run prints the expected commands. A missing key gives exit 1. SIGTERM gives a clean exit 143. Tested in the locally built image. |
+| `kubectl kustomize` on the production kustomization and on the test overlay | OK: 7 objects (production); production + Deployment, Service, NetworkPolicy (test). Images: `ghcr.io/robindemclu/orbitcu:<tag>` ×3, `rclone/rclone:1.76.0` ×2 |
+| `kubectl apply -k infra/kubernetes --dry-run=server` (Kubernetes API 1.37) | All 7 objects accepted |
+| `backfill-job.yaml` and `secret.example.yaml`, server dry run | Accepted |
+| Pod Security `restricted` enforced | A privileged pod is **refused** in the namespace; all OrbitCu pods and the test Azurite are admitted |
+| kubeconform schema check | **Not run in the sandbox** (GHCR blocked); runs in CI |
+| **End-to-end test** (`test_cluster.sh`) | **20/20 checks passed** |
+| – deployment | Test overlay applied in `orbitcu-test`, Pod Security label checked; Azurite running as non-root; both CronJobs: `Forbid`, the right schedule, `Etc/UTC` |
+| – 1. first daily run on empty storage and an empty PVC | Job `Complete` (tools → restore → pipeline); `kubectl logs` shows the dry-run commands; the pod runs as UID 10001 |
+| – 2. upload | With a status map, a good Parquet and a truncated Parquet on the PVC: Job `Complete`; the check step flags the truncated file; the upload copies the rest |
+| – 3. loss of the PVC | CronJobs, Jobs and **PVC deleted**, manifests applied again, daily run on the new empty PVC: Job `Complete`, **all good files restored**, the damaged file not (it was never stored) |
+| – 4. failure visibility | Wrong storage key: Job **`Failed`** in `kubectl get jobs`; the cause is in the `restore` container's log |
+| **Scheduling with `Forbid`** (a copy of the CronJob every minute, with a job lasting 150 s) | Job of 03:33 ran 150 s; the 03:34 trigger was **skipped**; the missed 03:35 run started only **after** the first ended. **Never two active jobs.** |
+| Two consecutive test runs, with a marker object in the production namespace `orbitcu` | 20/20 both times; the marker is untouched; `orbitcu-test` is removed at the end |
+| Problems found and fixed while testing | (0) The first test version used the production namespace and deleted it at the end: running it on a real cluster would have erased the deployment → separate namespace `orbitcu-test`; a second run started while the namespace was still terminating → wait for the deletion. (1) Kustomize "cycle detected" → `base/` + overlay layout. (2) Restore with a missing storage container failed with a vague rclone error → clear message; an existing empty container restores nothing and succeeds (both now in the storage test). (3) Azurite behind a service DNS name needs `--disableProductStyleUrl` (test overlay only). |
+
+**Not tested:**
+
+* Real downloads in the pipeline (dry run only; Phase 8).
+* AKS or any cloud cluster.
+* Multi-node scheduling.
+* Resource limits under real load.
+* SIGTERM on a running pod. It was tested with Docker ([DOCKER.md](DOCKER.md)
+  §6); in Kubernetes the same tini entrypoint is used.
+
+## 8. CI
+
+The `kubernetes` job of [`ci.yml`](../.github/workflows/ci.yml) runs on every
+pull request and push, and before every image publish:
+
+1. Installs Kind v0.33.0 and kubeconform v0.8.0 (pinned, with SHA-256
+   verified against the published checksums).
+2. Renders both kustomizations and validates them, with `backfill-job.yaml`
+   and `secret.example.yaml`, using `kubeconform -strict`. Checks the syntax
+   of the shell scripts.
+3. Builds the image and loads it into a fresh Kind cluster.
+4. Runs a server-side dry run of the production manifests.
+5. Runs `test_cluster.sh`, and prints pods, events and logs on failure.

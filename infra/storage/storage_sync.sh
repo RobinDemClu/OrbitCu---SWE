@@ -90,7 +90,14 @@ case "$cmd" in
   restore)
     mkdir -p "$LOCAL_DIR"
     log "restore $CURRENT -> $LOCAL_DIR (only files missing locally; local files are never overwritten)"
-    rclone copy "$CURRENT" "$LOCAL_DIR" $dry --ignore-existing --stats-one-line --stats 60s -v
+    rc=0
+    rclone copy "$CURRENT" "$LOCAL_DIR" $dry --ignore-existing --stats-one-line --stats 60s -v || rc=$?
+    if [ "$rc" -eq 3 ]; then
+      # rclone exit code 3 = directory not found: the container/bucket itself does not exist.
+      # (An existing but empty container restores nothing and succeeds.)
+      die "container or bucket of '$RCLONE_REMOTE' not found: create it first (docs/STORAGE.md section 9) or fix RCLONE_REMOTE" 3
+    fi
+    [ "$rc" -eq 0 ] || die "restore failed (rclone exit code $rc)" "$rc"
     ;;
 
   verify)

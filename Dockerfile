@@ -48,6 +48,8 @@ RUN pip install -e ".[era5,s5p,emissions]" \
 
 # Storage tools (docs/STORAGE.md): pre-upload check and inventory of /work
 COPY infra/storage/ infra/storage/
+# Daily pipeline run by the CronJob orbitcu-daily (docs/OPERATIONS.md)
+COPY infra/scripts/ infra/scripts/
 
 # Working directory for output/ and cache/ (mount a volume here)
 RUN mkdir -p /work && chown orbitcu:orbitcu /work

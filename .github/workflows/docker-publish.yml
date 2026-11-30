@@ -21,6 +21,7 @@ on:
       - .dockerignore
       - docker/**
       - infra/storage/**
+      - infra/scripts/**
   workflow_dispatch:
 
 permissions:

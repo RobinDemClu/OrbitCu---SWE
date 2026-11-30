@@ -365,3 +365,15 @@ unpinned).
 * Finding while testing: with a container SAS without delete permission,
   keeping old versions by moving them fails. `KEEP_VERSIONS=0` was added for
   that case ([STORAGE.md](STORAGE.md) §9).
+
+## Addendum, 30 November 2026 (Phase 7)
+
+* Test count: **75** = 58 application tests (the team added 3 on
+  `developpement`) + 17 storage tests (Phase 6). All pass. The application
+  changes since the audit (`activity_index`, `production`, `sitemap`,
+  `so2_versions`) do not affect the CLI interface used by the
+  infrastructure: `cli.py` is unchanged.
+* R8 (no locking) is covered by `concurrencyPolicy: Forbid`, verified on a
+  cluster. Manual `kubectl create job` runs are not covered.
+* R3 (exit code 0 on partial failure) is handled by `daily.sh`'s log scan.
+  This has not been exercised with real failures yet (Phase 8).

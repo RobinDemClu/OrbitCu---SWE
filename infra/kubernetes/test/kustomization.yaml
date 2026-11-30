@@ -1,0 +1,26 @@
+# TEST overlay (infra/kubernetes/test/test_cluster.sh): the production base plus
+# - Azurite in the cluster as durable storage,
+# - the pipeline in dry-run mode (no satellite API is called),
+# - a locally built image (tag dev, loaded into the cluster, never pulled).
+# Never deploy this overlay for real use.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# A separate namespace: the test never touches a real deployment in "orbitcu".
+namespace: orbitcu-test
+resources:
+  - ../base
+  - azurite.yaml
+images:
+  - name: ghcr.io/robindemclu/orbitcu
+    newTag: dev
+  - name: rclone/rclone
+    newTag: 1.76.0
+patches:
+  - target: {kind: ConfigMap, name: orbitcu-config}
+    patch: |-
+      - op: replace
+        path: /data/ORBITCU_DRY_RUN
+        value: "1"
+      - op: replace
+        path: /data/KEEP_VERSIONS
+        value: "1"
