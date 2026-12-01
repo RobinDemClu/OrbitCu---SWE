@@ -4,3 +4,37 @@ __pycache__/
 /output/
 /cache/
 .env
+
+# Local secrets (only .env.example, with placeholders, is committed)
+.env.*
+!.env.example
+rclone.conf
+*.kubeconfig
+kubeconfig
+# private keys, certificates and cloud credential files
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials.json
+*service-account*.json
+
+# Docker working volume, pipeline logs, unfinished writes
+/work/
+/logs/
+*.tmp
+
+# Raw satellite and climate files, wherever `--out` / `--data` points (Phase 12):
+# never in Git. Downloads belong in output/ or cache/ (ignored above) and in durable storage.
+*.tif
+*.tiff
+*.jp2
+*.nc
+*.grib
+*.grib2
+*.h5
+*.hdf
+*.SAFE/
+*.zarr/
