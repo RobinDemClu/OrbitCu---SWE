@@ -246,7 +246,7 @@ is part of the manifests. CI runs the same test on Kind (§8).
 | **End-to-end test** (`test_cluster.sh`) | **24/24 checks passed** (20 in Phase 7, 2 in Phase 8, 2 in Phase 12) |
 | – deployment | Test overlay applied in `orbitcu-test`, Pod Security label checked; Azurite running as non-root; both CronJobs: `Forbid`, the right schedule, `Etc/UTC` |
 | – 1. first daily run on empty storage and an empty PVC | Job `Complete` (tools → restore → pipeline); `kubectl logs` shows the dry-run commands; the pod runs as UID 10001 |
-| – 1. summary (Phase 8) | `logs/last-daily.json` on the PVC: status `ok`, 3 steps, 3 documented placeholders |
+| – 1. summary (Phase 8) | `logs/last-daily.json` on the PVC: status `ok`; steps `firms`, `s5p` and `images` present, each `ok` or `skipped` (the list depends on the date: `firms-refresh` on days 1–5 of a month, image scores on Mondays); 3 documented placeholders |
 | – 1b. lock across pods (Phase 8) | A lock with a fresh heartbeat, created by another pod: the daily Job **does not start the pipeline** (exit 75, `Failed`, "ANOTHER RUN IS ACTIVE" in its log) |
 | – 2. upload | With a status map, a good Parquet and a truncated Parquet on the PVC: Job `Complete`; the check step flags the truncated file; the upload copies the rest |
 | – 2b. upload and the run lock (Phase 12) | A lock with a fresh heartbeat held by another pod: the upload Job **waits** ("WAITING" in its `check` log, still running after 45 s); once the lock is released it completes |

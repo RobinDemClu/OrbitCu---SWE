@@ -127,9 +127,11 @@ pod="$(k get pods -l job-name=daily-1 -o jsonpath='{.items[0].metadata.name}')"
 [ "$(k get pod "$pod" -o jsonpath='{.spec.securityContext.runAsUser}')" = "10001" ] && pass "pod runs as UID 10001, admitted by Pod Security 'restricted'" || fail "pod security"
 
 k delete job show-summary --ignore-not-found > /dev/null
-run_job show-summary "python -c \"import json; s=json.load(open('/work/logs/last-daily.json')); print('SUMMARY', s['status'], s['dry_run'], len(s['steps']), len(s['not_automated']))\""
-[ "$(wait_job show-summary 120)" = Complete ] && k logs job/show-summary | grep -q "SUMMARY ok True 3 3" \
-  && pass "run summary logs/last-daily.json on the PVC: status ok, 3 steps, 3 documented placeholders" || fail "run summary on the PVC"
+# The step list depends on the date (firms-refresh on days 1-5 of a month, image scores on Mondays):
+# check the steps that always exist, and that every step is ok or skipped (not due today).
+run_job show-summary "python -c \"import json; s=json.load(open('/work/logs/last-daily.json')); st={x['name']: x['status'] for x in s['steps']}; print('SUMMARY', s['status'], s['dry_run'], all(k in st for k in ('firms','s5p','images')), all(v in ('ok','skipped') for v in st.values()), len(s['not_automated']))\""
+[ "$(wait_job show-summary 120)" = Complete ] && k logs job/show-summary | grep -q "SUMMARY ok True True True 3" \
+  && pass "run summary logs/last-daily.json on the PVC: status ok, steps firms + s5p + images (ok or not due today), 3 documented placeholders" || fail "run summary on the PVC"
 
 step "1b. The run lock works across pods"
 k delete job hold-lock --ignore-not-found > /dev/null
