@@ -1,0 +1,102 @@
+# Daily upload of /work to durable storage (docs/STORAGE.md):
+#   0. wait    while a daily or backfill run holds the run lock (/work/.orbitcu.lock with a
+#              heartbeat younger than 15 min), so files are never uploaded half-written;
+#              gives up after 90 min (exit 75, Job Failed, reason in the log)
+#   1. check   check_files.py: damaged files -> exclude list (never uploaded over good copies),
+#              inventory CSV; also copies the storage adapter for the rclone container
+#   2. upload  storage_sync.sh upload: copy only, never deletes
+# Scheduled after orbitcu-daily's worst-case end: 06:30 + 1 h start delay + 4 h deadline = 11:30.
+# It also runs on days when the pipeline failed, so finished months are still saved.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: orbitcu-upload
+spec:
+  schedule: "0 12 * * *"            # 12:00 every day
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 7
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 7200
+      ttlSecondsAfterFinished: 1209600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: orbitcu
+            app.kubernetes.io/component: upload
+        spec:
+          serviceAccountName: orbitcu-runner
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: check
+              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
+              imagePullPolicy: IfNotPresent
+              command:
+                - sh
+                - -c
+                - >-
+                  cp /app/infra/storage/storage_sync.sh /tools/ &&
+                  i=0;
+                  while [ -d /work/.orbitcu.lock ] &&
+                  [ $(( $(date +%s) - $(cat /work/.orbitcu.lock/heartbeat 2>/dev/null || echo 0) )) -lt 900 ]; do
+                  if [ $i -ge 180 ]; then echo "a pipeline run has held the lock for 90 min: upload skipped"; exit 75; fi;
+                  [ $i -gt 0 ] || echo "WAITING: a pipeline run holds /work/.orbitcu.lock; the upload starts when it ends";
+                  i=$((i+1)); sleep 30;
+                  done &&
+                  python /app/infra/storage/check_files.py /work
+                  --exclude-out /work/logs/storage/exclude.txt
+                  --inventory-out /work/logs/storage/inventory.csv
+              env:
+                - {name: HOME, value: /tmp}
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+                - {name: tools, mountPath: /tools}
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {cpu: "1", memory: 1Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+          containers:
+            - name: upload
+              image: rclone/rclone:1.76.0
+              imagePullPolicy: IfNotPresent
+              command: ["sh", "/tools/storage_sync.sh", "upload"]
+              envFrom:
+                - configMapRef: {name: orbitcu-config}
+              env:
+                - {name: HOME, value: /tmp}
+              volumeMounts:
+                - {name: work, mountPath: /work, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+                - {name: tools, mountPath: /tools, readOnly: true}
+                - {name: rclone-config, mountPath: /config, readOnly: true}
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+          volumes:
+            - name: work
+              persistentVolumeClaim: {claimName: orbitcu-work}
+            - name: tmp
+              emptyDir: {sizeLimit: 1Gi}
+            - name: tools
+              emptyDir: {sizeLimit: 1Mi}
+            - name: rclone-config
+              secret: {secretName: orbitcu-storage}

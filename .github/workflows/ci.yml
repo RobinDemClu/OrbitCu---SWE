@@ -1,0 +1,213 @@
+# OrbitCu continuous integration (docs/CI_CD.md).
+# Runs the existing pytest suite and checks that the Docker image builds and works.
+# No secrets are used: the tests are offline and the image is not pushed here.
+name: CI
+
+on:
+  pull_request:
+    branches: [developpement, main]
+  push:
+    branches: [developpement, main]
+  workflow_dispatch:
+  # Called by docker-publish.yml: an image is published only if these checks pass.
+  workflow_call:
+
+# Least privilege for every job: read the code, nothing else.
+permissions:
+  contents: read
+
+# One run per branch/PR; a new push cancels the outdated run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10: minimum in pyproject.toml; 3.12: Docker image; 3.14: latest stable
+        python-version: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # All extras, as in the README: tests/test_emissions.py needs scipy (emissions extra).
+      - name: Install orbitcu with all extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,era5,s5p,emissions]"
+
+      - name: Record resolved dependency versions
+        run: pip freeze --exclude-editable > resolved-requirements.txt
+
+      - name: Run the test suite (offline)
+        run: pytest -ra --junitxml=pytest-report.xml
+
+      - name: Test summary
+        if: always()
+        run: python .github/scripts/pytest_summary.py pytest-report.xml "Python ${{ matrix.python-version }}"
+
+      - name: Upload test report and versions
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-py${{ matrix.python-version }}
+          path: |
+            pytest-report.xml
+            resolved-requirements.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  docker:
+    name: Docker build and smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Build only (push: false). Publishing to GHCR is a separate workflow (Phase 5).
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: orbitcu:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke tests
+        run: bash .github/scripts/docker_smoke_test.sh orbitcu:ci
+
+      # Durable-storage adapter against Azurite (local Azure Blob emulator): upload, loss of
+      # the local copy and restore, re-run without duplicates, versions kept, nothing deleted,
+      # damaged files never overwrite good copies. No cloud account, no secret.
+      - name: Storage round-trip test (Azurite)
+        run: bash infra/storage/test_storage_roundtrip.sh orbitcu:ci
+
+      # daily.sh / backfill.sh / lib.sh with a fake orbitcu command: dates (month start, January,
+      # Mondays), independent steps, partial failures, the empty Sentinel-5P month guard, the run
+      # lock (heartbeat, abandoned lock), SIGTERM, the notification webhook, backfill arguments.
+      - name: Pipeline script tests
+        run: docker run --rm -v "$PWD/infra/scripts:/app/infra/scripts:ro" --entrypoint bash orbitcu:ci /app/infra/scripts/test_scripts.sh
+
+  kubernetes:
+    name: Kubernetes manifests and cluster test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      KIND_VERSION: v0.33.0
+      KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install kind and kubeconform (pinned versions, checksums verified)
+        run: |
+          curl -sSfLo kind "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  kind" | sha256sum -c -
+          curl -sSfLo kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tgz" | sha256sum -c -
+          tar xzf kubeconform.tgz kubeconform
+          sudo install -m 0755 kind kubeconform /usr/local/bin/
+
+      - name: Render with kustomize and validate against the Kubernetes schemas
+        run: |
+          kubectl kustomize infra/kubernetes > rendered-prod.yaml
+          kubectl kustomize infra/kubernetes/test > rendered-test.yaml
+          kubeconform -strict -summary rendered-prod.yaml rendered-test.yaml \
+            infra/kubernetes/backfill-job.yaml infra/kubernetes/secret.example.yaml \
+            infra/kubernetes/backup-cronjob.yaml infra/kubernetes/restore-from-backup-job.yaml
+          for f in infra/scripts/*.sh; do bash -n "$f"; done
+          bash -n infra/kubernetes/test/test_cluster.sh
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the image for the cluster (not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: ghcr.io/robindemclu/orbitcu:dev
+          cache-from: type=gha
+
+      - name: Create a kind cluster and load the image
+        run: |
+          kind create cluster --name orbitcu-ci --wait 180s
+          kind load docker-image ghcr.io/robindemclu/orbitcu:dev --name orbitcu-ci
+          kubectl version
+
+      - name: Server-side dry run of the production manifests
+        run: |
+          kubectl apply -f infra/kubernetes/base/namespace.yaml
+          kubectl apply -k infra/kubernetes --dry-run=server
+          kubectl create -f infra/kubernetes/backfill-job.yaml --dry-run=server
+          kubectl apply -f infra/kubernetes/backup-cronjob.yaml --dry-run=server
+          kubectl create -f infra/kubernetes/restore-from-backup-job.yaml --dry-run=server
+          kubectl delete namespace orbitcu --wait=true
+
+      # Real jobs on the cluster: first run on empty storage, upload with a damaged file,
+      # loss of the PVC and restore, a failure visible as a Failed Job (Azurite as storage).
+      - name: Cluster test (test overlay)
+        env:
+          KEEP_NAMESPACE: "1"     # keep resources for the diagnostics step below
+        run: bash infra/kubernetes/test/test_cluster.sh
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl -n orbitcu-test get all,pvc,events --sort-by=.lastTimestamp || true
+          kubectl -n orbitcu-test logs -l app.kubernetes.io/name=orbitcu --all-containers --tail=100 --prefix || true
+
+  security:
+    name: Secret scanning and workflow policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0              # the whole history: a secret removed later is still in Git
+          persist-credentials: false
+
+      - name: Install gitleaks (pinned version, checksum verified)
+        run: |
+          curl -sSfLo gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks && sudo install -m 0755 gitleaks /usr/local/bin/ && rm -f gitleaks gitleaks.tgz
+
+      # --redact: a finding is reported without printing the secret itself in the CI log
+      - name: Scan the whole Git history for secrets
+        run: gitleaks git . --config .gitleaks.toml --redact --no-banner --exit-code 1
+
+      - name: No credential or key file is tracked
+        run: |
+          bad="$(git ls-files | grep -iE '\.(pem|key|p12|pfx|jks|tfstate|kubeconfig)$|(^|/)(\.env|\.env\..*|rclone\.conf|kubeconfig|id_rsa.*|id_ed25519.*|credentials\.json|.*service-account.*\.json)$' | grep -v '^\.env\.example$' || true)"
+          if [ -n "$bad" ]; then echo "::error::credential-like files are tracked by Git:"; echo "$bad"; exit 1; fi
+          echo "no credential file tracked"
+
+      - name: Workflow security policy
+        run: |
+          python3 -m pip install --quiet --user pyyaml==6.0.3
+          python3 .github/scripts/check_workflow_policy.py .github/workflows/*.yml

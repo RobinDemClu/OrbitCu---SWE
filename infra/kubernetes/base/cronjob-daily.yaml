@@ -1,0 +1,100 @@
+# Daily run (docs/KUBERNETES.md, docs/OPERATIONS.md):
+#   1. tools    copy the storage adapter out of the OrbitCu image
+#   2. restore  bring back from durable storage any file missing on the PVC (no-op when intact)
+#   3. pipeline infra/scripts/daily.sh: incremental orbitcu CLI commands, sequential
+# Upload to durable storage is the separate CronJob orbitcu-upload (12:00 UTC).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: orbitcu-daily
+spec:
+  schedule: "30 6 * * *"            # 06:30 every day
+  timeZone: "Etc/UTC"               # all OrbitCu timestamps are UTC (Kubernetes >= 1.27)
+  concurrencyPolicy: Forbid         # the CLI has no locking: never two runs at once
+  startingDeadlineSeconds: 3600     # a run that cannot start within 1 h is skipped
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 7
+  jobTemplate:
+    spec:
+      backoffLimit: 2               # up to 3 attempts; every step is incremental
+      activeDeadlineSeconds: 14400  # 4 h hard limit
+      ttlSecondsAfterFinished: 1209600   # keep finished Jobs and their logs 14 days
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: orbitcu
+            app.kubernetes.io/component: daily
+        spec:
+          serviceAccountName: orbitcu-runner
+          restartPolicy: Never
+          terminationGracePeriodSeconds: 120
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: tools
+              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
+              imagePullPolicy: IfNotPresent
+              command: ["cp", "/app/infra/storage/storage_sync.sh", "/tools/"]
+              volumeMounts:
+                - {name: tools, mountPath: /tools}
+              resources:
+                requests: {cpu: 50m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 64Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+            - name: restore
+              image: rclone/rclone:1.76.0
+              imagePullPolicy: IfNotPresent
+              command: ["sh", "/tools/storage_sync.sh", "restore"]
+              envFrom:
+                - configMapRef: {name: orbitcu-config}
+              env:
+                - {name: HOME, value: /tmp}
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+                - {name: tools, mountPath: /tools, readOnly: true}
+                - {name: rclone-config, mountPath: /config, readOnly: true}
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {cpu: 500m, memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+          containers:
+            - name: pipeline
+              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
+              imagePullPolicy: IfNotPresent
+              command: ["/usr/bin/tini", "--", "/bin/bash", "/app/infra/scripts/daily.sh"]
+              envFrom:
+                - configMapRef: {name: orbitcu-config}
+                - secretRef: {name: orbitcu-credentials}
+              env:
+                - {name: HOME, value: /tmp}
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+              resources:
+                requests: {cpu: 500m, memory: 1Gi}
+                limits: {cpu: "2", memory: 4Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+          volumes:
+            - name: work
+              persistentVolumeClaim: {claimName: orbitcu-work}
+            - name: tmp
+              emptyDir: {sizeLimit: 2Gi}
+            - name: tools
+              emptyDir: {sizeLimit: 1Mi}
+            - name: rclone-config
+              secret: {secretName: orbitcu-storage}

@@ -1,0 +1,12 @@
+# Working copy of /work (output/, cache/, logs/). The durable copy is object
+# storage (docs/STORAGE.md): losing this volume costs a restore, not data.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: orbitcu-work
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 20Gi        # size it after measuring the data (check_files.py prints the total)
+  # storageClassName omitted: the cluster default (Kind: standard, k3s: local-path, AKS: managed disk)

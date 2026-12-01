@@ -1,0 +1,61 @@
+# Manual historical backfill (docs/OPERATIONS.md section 4). NOT in kustomization.yaml: it never
+# runs on a schedule. Edit the image tag and args, then:
+#   kubectl -n orbitcu create -f infra/kubernetes/backfill-job.yaml
+# backfill.sh takes the same lock as the daily run: if one holds it, the other exits with code 75
+# instead of writing the same files. Resumable: create it again after a failure.
+# Afterwards, start an upload: kubectl -n orbitcu create job --from=cronjob/orbitcu-upload upload-after-backfill
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: orbitcu-backfill-
+  namespace: orbitcu
+  labels:
+    app.kubernetes.io/name: orbitcu
+    app.kubernetes.io/component: backfill
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 86400
+  ttlSecondsAfterFinished: 1209600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: orbitcu
+        app.kubernetes.io/component: backfill
+    spec:
+      serviceAccountName: orbitcu-runner
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backfill
+          image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/bin/tini", "--", "/bin/bash", "/app/infra/scripts/backfill.sh"]
+          # <source> <start> <end>:  s5p 2022-01 2026-10  |  firms 2019-01 2026-10  |  images 2018 2025
+          args: ["s5p", "2022-01", "2026-10"]
+          envFrom:
+            - configMapRef: {name: orbitcu-config}
+            - secretRef: {name: orbitcu-credentials}
+          env:
+            - {name: HOME, value: /tmp}
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+          resources:
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {cpu: "4", memory: 8Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+      volumes:
+        - name: work
+          persistentVolumeClaim: {claimName: orbitcu-work}
+        - name: tmp
+          emptyDir: {sizeLimit: 4Gi}

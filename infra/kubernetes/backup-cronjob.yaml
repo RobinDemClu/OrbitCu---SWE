@@ -1,0 +1,91 @@
+# OPTIONAL weekly backup: copies the durable copy to a SECOND, independent storage
+# (docs/STORAGE.md section 11). NOT in kustomization.yaml: it needs that second storage first.
+#
+#   1. Second storage: another Azure account/container, an S3-compatible bucket, ... The backup
+#      remote is defined by rclone environment variables in the Secret orbitcu-backup, e.g. a
+#      git-ignored file .env.backup with (the remote is named "backup": rclone remotes defined by
+#      environment variables cannot contain "-"):
+#        RCLONE_CONFIG_BACKUP_TYPE=azureblob
+#        RCLONE_CONFIG_BACKUP_SAS_URL=https://<other-account>.blob.core.windows.net/orbitcu-backup?<sas>
+#      kubectl -n orbitcu create secret generic orbitcu-backup --from-env-file=.env.backup
+#   2. kubectl -n orbitcu apply -f infra/kubernetes/backup-cronjob.yaml   (set the image tag first)
+#   3. Restore from the backup if the primary storage is lost: docs/STORAGE.md section 11.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: orbitcu-backup
+  namespace: orbitcu
+  labels:
+    app.kubernetes.io/part-of: orbitcu
+spec:
+  schedule: "30 15 * * 0"           # Sundays 15:30 UTC, after that day's upload at its latest
+                                    # (start by 13:00 + 2 h deadline = 15:00), so it never overlaps it
+  timeZone: "Etc/UTC"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 7200
+  successfulJobsHistoryLimit: 4
+  failedJobsHistoryLimit: 4
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 21600
+      ttlSecondsAfterFinished: 1209600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: orbitcu
+            app.kubernetes.io/component: backup
+        spec:
+          serviceAccountName: orbitcu-runner
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: tools
+              image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
+              imagePullPolicy: IfNotPresent
+              command: ["cp", "/app/infra/storage/storage_sync.sh", "/tools/"]
+              volumeMounts:
+                - {name: tools, mountPath: /tools}
+              resources:
+                requests: {cpu: 50m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 64Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+          containers:
+            - name: backup
+              image: rclone/rclone:1.76.0
+              imagePullPolicy: IfNotPresent
+              # backup: copy only, never deletes, refuses an empty/unreachable primary;
+              # then verify-backup checks every stored file is in the backup with the same checksum
+              command: ["sh", "-c", "sh /tools/storage_sync.sh backup && sh /tools/storage_sync.sh verify-backup"]
+              envFrom:
+                - configMapRef: {name: orbitcu-config}
+                - secretRef: {name: orbitcu-backup}
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: BACKUP_REMOTE, value: "backup:orbitcu-backup"}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+                - {name: tools, mountPath: /tools, readOnly: true}
+                - {name: rclone-config, mountPath: /config, readOnly: true}
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+          volumes:
+            - name: tmp
+              emptyDir: {sizeLimit: 1Gi}
+            - name: tools
+              emptyDir: {sizeLimit: 1Mi}
+            - name: rclone-config
+              secret: {secretName: orbitcu-storage}
