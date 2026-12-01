@@ -7,7 +7,8 @@ metadata:
 data:
   # daily pipeline and backfills (infra/scripts/daily.sh, backfill.sh, lib.sh; docs/OPERATIONS.md)
   ORBITCU_WORKDIR: /work
-  ORBITCU_STEPS: "firms s5p images"      # steps of the daily run (subset allowed)
+  ORBITCU_STEPS: "firms s5p images map"  # steps of the daily run (subset allowed)
+  ORBITCU_RESULTS_DIR: "results"         # map step: result files under /work/results (skipped if absent)
   ORBITCU_SITES: ""                      # empty = all sites (s5p-batch and image-scores only)
   ORBITCU_STATUSMAP_MONTHS: "12"
   ORBITCU_FIRMS_WORKERS: "4"

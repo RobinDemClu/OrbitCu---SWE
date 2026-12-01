@@ -141,7 +141,8 @@ chat service.
 
 | Key | Default | Effect |
 |---|---|---|
-| `ORBITCU_STEPS` | `firms s5p images` | Steps of the daily run. Drop `firms` if no FIRMS key exists yet, instead of failing every day. |
+| `ORBITCU_STEPS` | `firms s5p images map` | Steps of the daily run. Drop `firms` if no FIRMS key exists yet, instead of failing every day. |
+| `ORBITCU_RESULTS_DIR` | `results` | Folder (under `/work`) read by the `map` step (`orbitcu sitemap`): the result files of the project data folder (`activity_index/`, `production/`, `image_scores/`, `so2/`, `trading/`). The step is skipped while `results/activity_index/` is absent. Output: `output/carte_statut_fonderies.html`. |
 | `ORBITCU_SITES` | empty (all 29) | Site ids for `s5p-batch` and `image-scores` (`statusmap` has no `--sites` option) |
 | `ORBITCU_STATUSMAP_MONTHS` | `12` | Window of the status map |
 | `ORBITCU_RUN_IMAGE_SCORES` | `weekly` | `daily`, `weekly` (Mondays) or `never` |
@@ -155,7 +156,7 @@ chat service.
 ### 2.5 Test results
 
 **Script tests** ([`infra/scripts/test_scripts.sh`](../infra/scripts/test_scripts.sh),
-with a fake `orbitcu`, inside the image, also in CI): **29/29** (27 in Phase 8, plus 2 for log redaction in Phase 9). They cover:
+with a fake `orbitcu`, inside the image, also in CI): **31/31** (27 in Phase 8, plus 2 for log redaction in Phase 9, plus 2 for the results map step). They cover:
 
 * the dates: 2 December (refresh of November, image scores not due), 4
   January 2027 (image scores 2026–2027), 30 November;
