@@ -77,6 +77,15 @@ FIRMS_MAP_KEY= ORBITCU_TODAY=2026-11-30 run daily.sh
 check "no FIRMS key: firms step failed, s5p and images still run, exit 1" \
   '[ $RC -eq 1 ] && [ "$(status_of firms)" = failed ] && grep -q "^s5p-batch" "$CALLS" && grep -q "^image-scores" "$CALLS"'
 
+ORBITCU_TODAY=2026-11-11 run daily.sh
+check "no results folder: map step skipped (not failed), no sitemap call, exit 0" \
+  '[ $RC -eq 0 ] && [ "$(status_of map)" = skipped ] && ! grep -q "^sitemap" "$CALLS"'
+
+n=$((n + 1)); W="$T/w$n"; mkdir -p "$W/results/activity_index"; CALLS="$W/calls.txt"; : > "$CALLS"
+ORBITCU_TODAY=2026-11-11 STUB_CALLS="$CALLS" ORBITCU_WORKDIR="$W" bash "$HERE/daily.sh" > "$W/out.txt" 2>&1; RC=$?; SUM="$(ls "$W"/logs/runs/*.json | head -1)"
+check "results folder present: results map rebuilt from it into output/, step ok" \
+  '[ $RC -eq 0 ] && grep -q "^sitemap --data results --out output/carte_statut_fonderies.html" "$CALLS" && [ "$(status_of map)" = ok ]'
+
 STUB_statusmap=partial ORBITCU_TODAY=2026-11-11 run daily.sh
 check "statusmap reports missing site-months but exits 0: step partial, run exit 3" \
   '[ $RC -eq 3 ] && [ "$(status_of firms)" = partial ] && [ "$(field status)" = partial ]'

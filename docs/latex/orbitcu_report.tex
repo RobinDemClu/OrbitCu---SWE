@@ -105,7 +105,7 @@ Copper supply is known only weeks after the fact, through monthly statistics and
 
 To find out, we built a list of the 29 largest active smelters, downloaded five free satellite sources for each of them (Sentinel-2 and Landsat images, VIIRS heat spots, Sentinel-5P \SOtwo, ERA5 wind and clouds) and tried about fifteen ways of turning them into a measure of activity, an output estimate, a forecast of official statistics and a trading signal (Section~\ref{sec:tried}).
 
-What we kept is a small, file-based Python system: one job per task, three storage areas (raw, processed, final), every record dated with the moment it was first available, one command-line tool, 58 automated tests and an offline results page (Section~\ref{sec:system}). The signal we kept is \emph{heat}: VIIRS night heat corrected for clouds, backed up by hot pixels on images. \SOtwo{} is kept only as a check at three old smelters.
+What we kept is a small, file-based Python system: one job per task, three storage areas (raw, processed, final), every record dated with the moment it was first available, one command-line tool, 76 automated tests run on GitHub at every change, a container image with daily Kubernetes jobs ready to be deployed, and an offline results page (Section~\ref{sec:system}). The signal we kept is \emph{heat}: VIIRS night heat corrected for clouds, backed up by hot pixels on images. \SOtwo{} is kept only as a check at three old smelters.
 
 Table~\ref{tab:glance} gives the main results and which of them are useful; Sections~\ref{sec:results} and~\ref{sec:useful} give the evidence.
 
@@ -377,13 +377,13 @@ Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, tha
 % registry band
 \node[d,minimum width=200mm,text width=196mm,minimum height=8mm] (reg) at (12.0,7.0) {\textbf{Smelter list} \ \ {\scriptsize 29 sites (slot 30 open) + 4 extra Chinese sites, furnace positions (all checked: 10 high, 19 medium confidence), capacity, operator evidence} \ \ \texttt{\scriptsize data/registry, sites, geolocate}};
 % orchestration band
-\node[t,minimum width=276mm,text width=272mm,minimum height=9mm] (orc) at (12.0,-6.55) {\textbf{Orchestration} \ \ {\scriptsize one container per job, run every day by Kubernetes + Argo (planned); today: started by hand with the} \texttt{\scriptsize orbitcu} {\scriptsize command and} \texttt{\scriptsize scripts/}{\scriptsize , long runs on a team laptop;} {\scriptsize tests: 58 pytest tests, run by hand}};
+\node[w,minimum width=276mm,text width=272mm,minimum height=9mm] (orc) at (12.0,-6.55) {\textbf{Orchestration} \ \ {\scriptsize one Docker image; daily Kubernetes jobs download VIIRS, \SOtwo{} and images, rebuild the results map and copy the data to Azure storage (built and tested on a test cluster, not yet deployed); combine \& test jobs still started by hand with} \texttt{\scriptsize scripts/}{\scriptsize ; tests: 76 pytest tests, run on GitHub at every change}};
 \end{tikzpicture}}
-\caption{Software architecture on 30 November 2026. \textcolor{done}{\textbf{Green}}: done; \textcolor{wip}{\textbf{amber}}: in progress; \textcolor{todo}{\textbf{grey}}: to do. Bold lines give the main result of a job. Module names are those of the Python package \code{orbitcu}; \code{scripts/} holds the one-off studies.}
+\caption{Software architecture on 1 December 2026. \textcolor{done}{\textbf{Green}}: done; \textcolor{wip}{\textbf{amber}}: in progress; \textcolor{todo}{\textbf{grey}}: to do. Bold lines give the main result of a job. Module names are those of the Python package \code{orbitcu}; \code{scripts/} holds the one-off studies.}
 \label{fig:archi}
 \end{figure}
 
-\textbf{How to read it.} The figure reads from left to right, column by column, and its headings are used below. The \textsc{Sources} are the five free providers. Each \textsc{Download} job fetches one source for every smelter of the \emph{Smelter list} (top band) and writes it to the \textsc{Raw} store, where every record carries two dates: the day it was observed and the day it became available. The \textsc{Measure} jobs turn raw data into one number per smelter: a heat score for each image, the cloud-corrected count of VIIRS hot days, an \SOtwo{} emission rate from the plume and the wind, and market tables with their publication dates. These numbers go to the \textsc{Processed} store. The \textsc{Combine \& test} jobs use them to estimate copper output (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into the activity index with its dated stops (Section~\ref{sec:index}), compare everything with official statistics and the China nowcast (Section~\ref{sec:nowcast}), and backtest trading strategies (Section~\ref{sec:trading}). Their results go to the \textsc{Final} store, which is the only thing the \textsc{Use} column reads: the results map, the trading candidate and, later, a live weekly signal. The bottom band, \emph{Orchestration}, is how the jobs are started: by hand today, by a daily scheduler in the plan. Green boxes are done, amber ones are in progress and grey ones are still to do.
+\textbf{How to read it.} The figure reads from left to right, column by column, and its headings are used below. The \textsc{Sources} are the five free providers. Each \textsc{Download} job fetches one source for every smelter of the \emph{Smelter list} (top band) and writes it to the \textsc{Raw} store, where every record carries two dates: the day it was observed and the day it became available. The \textsc{Measure} jobs turn raw data into one number per smelter: a heat score for each image, the cloud-corrected count of VIIRS hot days, an \SOtwo{} emission rate from the plume and the wind, and market tables with their publication dates. These numbers go to the \textsc{Processed} store. The \textsc{Combine \& test} jobs use them to estimate copper output (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into the activity index with its dated stops (Section~\ref{sec:index}), compare everything with official statistics and the China nowcast (Section~\ref{sec:nowcast}), and backtest trading strategies (Section~\ref{sec:trading}). Their results go to the \textsc{Final} store, which is the only thing the \textsc{Use} column reads: the results map, the trading candidate and, later, a live weekly signal. The bottom band, \emph{Orchestration}, is how the jobs are started: the download jobs and the results map are ready to run every day on Kubernetes (Section~\ref{sec:deploy}), while the combine and test jobs are still started by hand. Green boxes are done, amber ones are in progress and grey ones are still to do.
 
 \subsection{Design rules}
 The whole system follows six rules. Each one answers a problem we met, and each comes with an example.
@@ -457,7 +457,8 @@ Geospatial & rasterio, shapely, pyproj & Clipping boxes, reprojection, distances
 Data & numpy, pandas, pyarrow (Parquet), CSV, JSON, GeoTIFF & Tables and image clips; Parquet for large tables, CSV for results people read\\
 Science & scipy, xarray, netCDF4 & Plume fit, statistics, block bootstrap, ridge and Diebold--Mariano tests written with numpy/scipy\\
 Figures and pages & matplotlib; HTML + d3 (embedded) & Report figures; self-contained results page that works offline\\
-Tests & pytest (58 tests, no internet needed) & Units for every job and every point-in-time fix\\
+Tests & pytest (76 tests, no internet needed), GitHub Actions & Units for every job and every point-in-time fix, run automatically at every change\\
+Containers and scheduling & Docker, Kubernetes (Kustomize), rclone, Azure Blob storage & One image for every job; daily runs; a durable copy of the data (Section~\ref{sec:deploy})\\
 Version control & Git, GitHub (\code{developpement} $\rightarrow$ \code{main}) & All code, frozen rules and this report\\
 Report & LaTeX (pdflatex), TikZ & This document and its diagrams\\
 Compute & Team laptops (Windows 11), cloud container & Long runs (image history about 1\,h\,15, VIIRS history) on a laptop\\
@@ -475,14 +476,14 @@ Compute & Team laptops (Windows 11), cloud container & Long runs (image history 
 \toprule
 \textbf{Planned in the proposal} & \textbf{Built} & \textbf{Why}\\
 \midrule
-Kubernetes cluster next to the Planetary Computer & Laptops and a cloud container & 29\,315 images scored in 1\,h\,15 on a laptop; no cluster needed yet\\
-Event-driven workflows (Argo) & \code{orbitcu} command and scripts, started by hand & Jobs are rerunnable and cached; scheduling is the next step\\
+Kubernetes cluster next to the Planetary Computer & One Docker image and daily Kubernetes jobs, built and tested on a test cluster, not yet deployed; long history runs on laptops & 29\,315 images scored in 1\,h\,15 on a laptop, so one small always-on machine is enough\\
+Event-driven workflows (Argo) & Kubernetes timed jobs (CronJobs) that run the steps one after the other & The daily steps are few and always in the same order; Argo only pays off with many dependent steps\\
 Lakehouse storage & Folders raw / processed / final with Parquet and CSV & Simple, versionable, enough for the volume\\
 Experiment tracking & Git commits, frozen rule files, rules written before runs & Answers the real need: proving when a rule was fixed\\
 Daily fusion (hidden Markov model) & Weekly seasonal rule & Simpler, explainable, good enough for stops and restarts\\
 Plotly Dash dashboard & One self-contained HTML page (d3) & No server to run; can be sent as a file\\
 Paid market data terminal & Free sources read with their dates & Free sources suffice for the tests\\
-CI tests on GitHub & pytest run by hand & To do (Table~\ref{tab:next})\\
+CI tests on GitHub & GitHub Actions at every change: tests, image build, test cluster, secret scan & Done\\
 \bottomrule
 \end{tabularx}
 \caption{Planned architecture against what was built.}
@@ -490,7 +491,7 @@ CI tests on GitHub & pytest run by hand & To do (Table~\ref{tab:next})\\
 \end{table}
 
 \subsection{Code organisation}
-The repository holds the package \code{src/orbitcu} (about 4\,300 lines in 21 modules), 31 study scripts in \code{scripts/} (about 2\,300 lines), 14 test files in \code{tests/}, the reference data in \code{data/} (smelter list, published figures, market data, frozen rules) and this report in \code{docs/latex/}.
+The repository holds the package \code{src/orbitcu} (about 4\,300 lines in 21 modules), 31 study scripts in \code{scripts/} (about 2\,300 lines), 15 test files in \code{tests/}, the deployment files in \code{infra/} (Kubernetes, daily scripts, storage) with the \code{Dockerfile} and the GitHub workflows in \code{.github/}, the reference data in \code{data/} (smelter list, published figures, market data, frozen rules) and this report in \code{docs/latex/}.
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\textwidth}{@{}l X@{}}
@@ -514,8 +515,15 @@ The repository holds the package \code{src/orbitcu} (about 4\,300 lines in 21 mo
 \end{table}
 
 \subsection{Quality: tests and the point-in-time audit}\label{sec:quality}
-Every downloader, measure and estimate has unit tests (58 pytest tests, run without internet on small fixtures). Because the whole project rests on ``no information from the future'', the code was also reviewed as a whole for look-ahead.
+Every downloader, measure and estimate has unit tests (76 pytest tests, run without internet on small fixtures). Since 1 December 2026 they run on GitHub at every change, on three Python versions, together with the checks of the deployment files (Section~\ref{sec:deploy}). Because the whole project rests on ``no information from the future'', the code was also reviewed as a whole for look-ahead.
 \textbf{Point-in-time audit of the code (27 November 2026).} A fresh review of the whole code base looked for any place where a test could see information that did not exist at the decision date. Fixed: (1) the fine adjustment trained on figures whose period had ended but that were not yet published; (2) the image ratio used every image, including ones made available after the decision date; (3) a period counted as fully observed when only one of the two satellites covered it; (4) a published zero gave an infinite value in the fit; (5) the copper-per-\SOtwo{} calibration of \code{copper.site\_estimates} used all published pairs, including later ones (a point-in-time version \code{k\_pit} is now added); (6) smaller issues: the Sentinel-2 offset in the hot-pixel persistence used for site placement, duplicate Sentinel-2 tiles, cloud files read only in part, months still being completed not re-downloaded, \SOtwo{} pixels without an orbit number. The shutdown-rule result (8.2\,\% vs 11.3\,\%) and the activity index are unchanged; the image fine adjustment lost its gain (Appendix~\ref{sec:finer}). Each fix has a test.
+
+\subsection{Deployment: containers and daily runs}\label{sec:deploy}
+Until the end of November every job was started by hand. Baptiste then added the pieces needed to run the chain every day without anyone at the keyboard; they were merged on 1 December 2026. Three ideas are needed to follow this part. A \emph{container image}, built with Docker, is a sealed package holding the \code{orbitcu} code, the Python libraries at fixed versions and the smelter list, so a job runs the same way on any machine. \emph{Kubernetes} is a system that starts such containers on one or several machines, restarts them when they fail and keeps their logs; a \emph{CronJob} is its timer, which starts a job at a fixed hour every day. \emph{Durable storage} is a copy of the data kept outside the machine (here Azure Blob storage, covered by Azure for Students), so losing the machine costs a restore, not data.
+
+Two timed jobs are defined. At 06:30 UTC the daily job first brings back from storage any file missing on the machine, then runs the existing commands one after the other: the VIIRS heat of the last twelve months (the previous month is downloaded again on the first five days of a month, to catch its last hours), the \SOtwo{} pixels of the current and previous months, the image heat scores on Mondays, and finally the results page, rebuilt from the result files when they are present. Every step only downloads what is missing, so a retry is cheap, and a failing source does not stop the others. At 12:00 UTC a second job checks that no file is damaged and copies the data to storage, without ever deleting anything there. A lock file stops two runs from writing at the same time, every run writes a short summary of its steps, keys are given to the jobs as Kubernetes secrets and are removed from the logs, and the containers run without administrator rights.
+
+Each piece was tested before the merge: the image is built and checked at every change on GitHub, the jobs run on a small test cluster with a storage emulator, and a validation on a real cluster downloaded Sentinel-2 images inside the jobs and survived the loss of the working disk and of the main storage (28 of 28 checks). We also ran the daily script with the real VIIRS service and rebuilt the results page through it. Two limits remain. Nothing runs for real yet: it needs an always-on machine, the Azure storage account and the data keys in a secret. And the combine and test jobs (copper output, activity index, nowcast, trading signal) have no command of their own yet, so they are still run by hand with \code{scripts/}; the daily job lists them as not automated rather than pretending otherwise. The deployment steps are in \code{docs/deployment.md}.
 
 \subsection{Using the results: status map and results page}
 The command \code{orbitcu statusmap --open} counts the VIIRS hot days of the last 12 months and draws the result on a world map. For each smelter and month, it compares the number of hot days with the site's usual level and gives one of four statuses: \textbf{active} (at least half the usual level), \textbf{reduced}, \textbf{no heat detected}, or \textbf{signal too weak} when the satellite cannot decide. Downloads are kept month by month, so a second run only fetches the new month.
@@ -859,7 +867,7 @@ Image intensity, fine adjustment, \SOtwo{} fusion, more Chinese sites, nickel & 
 \textbf{In one sentence.} Free satellites tell reliably whether the largest copper smelters are running, and catch shutdowns weeks before companies report them; they improve forecasts of output and of Chinese statistics a little; but, at a weekly horizon, this information does not earn money on exchange prices, except in one niche: a strategy on Japanese cable makers that passes every check and is ready for live trading.
 
 \subsection{Requirements: where each one stands}
-Six of the eight requirements of the project proposal are met. What is missing is the same thing in both open cases: the chain still runs when a team member starts it. Requirement 2 asks for daily downloads and requirement 8 for a dashboard that stays up to date; both need a scheduled run in containers, which is the main remaining task. Requirement 4 asked for a daily ``running or not''; we deliver a weekly status, because clouds leave too many empty days for a daily answer to be reliable (Section~\ref{sec:index}), and we propose to accept the weekly status as meeting it.
+Six of the eight requirements of the project proposal are met. What is missing is the same thing in both open cases: the chain still runs when a team member starts it. Requirement 2 asks for daily downloads and requirement 8 for a dashboard that stays up to date; the scheduled runs in containers that both need are now built and tested (Section~\ref{sec:deploy}) and only have to be deployed. Requirement 4 asked for a daily ``running or not''; we deliver a weekly status, because clouds leave too many empty days for a daily answer to be reliable (Section~\ref{sec:index}), and we propose to accept the weekly status as meeting it.
 
 \begin{table}[H]
 \centering\small
@@ -868,13 +876,13 @@ Six of the eight requirements of the project proposal are met. What is missing i
 \textbf{\#} & \textbf{The system shall\ldots} & \textbf{What exists today} & \textbf{Status}\\
 \midrule
 1 & keep a list of the 30 largest smelters & 29 sites with operator evidence, satellite verdict and checked furnace position; the thirtieth place is open & \done\\
-2 & download the 5 data sources, from 2018 and every day & All 5 sources and their history are downloaded; runs are started by hand & \wip{} (daily run)\\
+2 & download the 5 data sources, from 2018 and every day & All 5 sources and their history are downloaded; daily Kubernetes jobs for VIIRS, \SOtwo{} and images built and tested, not yet deployed & \wip{} (deployment)\\
 3 & give a heat score and an \SOtwo{} emission per smelter & Heat score with quality flag for 29\,315 images; cloud-corrected VIIRS activity; \SOtwo{} emission per month, corrected for software versions & \done\\
 4 & estimate ``running or not'' and publish activity indices & Weekly status per smelter, world index and dated stops and restarts 2019--2026 & \done{} (weekly)\\
 5 & check results against known events and official figures & 197 published output figures; point-in-time tests of the output estimate, the surprise flags and the Chinese nowcast & \done\\
 6 & use market data and estimate monthly copper output & Quarterly output per smelter and country; monthly nowcast of Chinese output; official statistics and exchange prices and stocks loaded & \done\\
 7 & test futures strategies on past data & About 29\,000 strategies with costs, training and test years, placebos and a holdout; one strong candidate, rule fixed for live trading & \done\\
-8 & show everything on a web dashboard & Offline results page with seven tabs; not yet refreshed and published automatically & \wip{} (automation)\\
+8 & show everything on a web dashboard & Offline results page with seven tabs, rebuilt by the daily job; not yet deployed or published online & \wip{} (deployment)\\
 \bottomrule
 \end{tabularx}
 \caption{The eight requirements of the project.}\label{tab:req}
@@ -889,8 +897,8 @@ Only three tasks are needed to finish the project; they are listed in Table~\ref
 \toprule
 \textbf{\#} & \textbf{Task} & \textbf{Owner}\\
 \midrule
-1 & Scheduled daily runs in containers (download, measure, combine), with the tests run on GitHub at every change (requirement 2) & Baptiste\\
-2 & Weekly automatic refresh and publication of the results page (requirement 8) & Robin\\
+1 & Deploy the daily runs (always-on machine, Azure storage account, data keys), then give the combine and test jobs a command so they run daily too (requirement 2) & Baptiste\\
+2 & Publish the results page online after each daily run; it is already rebuilt by the daily job (requirement 8) & Robin\\
 3 & Choose the thirtieth smelter and Manyar's capacity (requirement 1) & Baptiste\\
 \bottomrule
 \end{tabularx}
@@ -1162,7 +1170,7 @@ cd OrbitCu-{}-{}-SWE\\
 pip install -e ".[dev,era5,s5p,emissions]"\\
 \$env:FIRMS\_MAP\_KEY = "your\_key"\qquad \# free: firms.modaps.eosdis.nasa.gov/api/map\_key\\
 \$env:CDSAPI\_KEY = "your\_token"\qquad \# Copernicus CDS account\\
-pytest\qquad\qquad\qquad\qquad\qquad\quad \# 58 tests, no internet needed
+pytest\qquad\qquad\qquad\qquad\qquad\quad \# 76 tests, no internet needed
 \end{tcolorbox}
 On Linux or macOS use \code{export FIRMS\_MAP\_KEY=...}; in \code{cmd}, \code{set FIRMS\_MAP\_KEY=...}. To keep a key on Windows: \code{setx FIRMS\_MAP\_KEY "..."}, then open a new terminal. Keys are never committed.
 
