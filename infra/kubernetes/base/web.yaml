@@ -1,0 +1,75 @@
+# Results page over HTTP (the report, section Deployment).
+# `orbitcu serve` publishes /work/output read-only; / opens carte_statut_fonderies.html,
+# which the daily run rebuilds every morning. Reach it with
+#   kubectl -n orbitcu port-forward svc/orbitcu-web 8080:80   ->  http://localhost:8080/
+# or, on a personal computer (Docker Desktop), deploy infra/kubernetes/local instead:
+# the page is then at http://localhost:8080/ with nothing to start by hand.
+# The volume is ReadWriteOnce: on a cluster of several machines this pod must run on the
+# same machine as the jobs (one-machine clusters such as Docker Desktop, kind or k3s are fine).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orbitcu-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: orbitcu-web}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: orbitcu-web}
+    spec:
+      serviceAccountName: orbitcu-runner
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: web
+          image: ghcr.io/robindemclu/orbitcu:REPLACE_WITH_GIT_SHA
+          imagePullPolicy: IfNotPresent
+          args: ["serve", "--dir", "/work/output", "--host", "0.0.0.0", "--port", "8080"]
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+          volumeMounts:
+            - {name: work, mountPath: /work, readOnly: true}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+      volumes:
+        - name: work
+          persistentVolumeClaim: {claimName: orbitcu-work, readOnly: true}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orbitcu-web
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: orbitcu-web}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+# The only pod that accepts connections: the web page, on its HTTP port only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-web
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: orbitcu-web}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {port: 8080, protocol: TCP}

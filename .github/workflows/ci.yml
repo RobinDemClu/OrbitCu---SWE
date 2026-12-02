@@ -133,7 +133,8 @@ jobs:
         run: |
           kubectl kustomize infra/kubernetes > rendered-prod.yaml
           kubectl kustomize infra/kubernetes/test > rendered-test.yaml
-          kubeconform -strict -summary rendered-prod.yaml rendered-test.yaml \
+          kubectl kustomize infra/kubernetes/local > rendered-local.yaml
+          kubeconform -strict -summary rendered-prod.yaml rendered-test.yaml rendered-local.yaml \
             infra/kubernetes/backfill-job.yaml infra/kubernetes/secret.example.yaml \
             infra/kubernetes/backup-cronjob.yaml infra/kubernetes/restore-from-backup-job.yaml
           for f in infra/scripts/*.sh; do bash -n "$f"; done

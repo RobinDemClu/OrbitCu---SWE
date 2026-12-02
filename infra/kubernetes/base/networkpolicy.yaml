@@ -1,5 +1,5 @@
 # The jobs only make outbound connections (data providers, object storage).
-# Nothing may connect to them.
+# Nothing may connect to them (the results page has its own rule, allow-web in web.yaml).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

@@ -1,0 +1,24 @@
+# OrbitCu on a personal computer (Docker Desktop with Kubernetes turned on):
+#   kubectl apply -k infra/kubernetes/local
+# Same as the production deployment, but the results page is published on the computer
+# itself: http://localhost:8080/ (other devices on the network: http://<computer IP>:8080/,
+# if the firewall allows it). Secrets are created as for production (the report, section Deployment).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+images:
+  # same image as production: set newTag to the full commit SHA published by CI
+  - name: ghcr.io/robindemclu/orbitcu
+    newTag: REPLACE_WITH_GIT_SHA
+  - name: rclone/rclone
+    newTag: 1.76.0
+patches:
+  - target: {kind: Service, name: orbitcu-web}
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: LoadBalancer
+      - op: replace
+        path: /spec/ports/0/port
+        value: 8080

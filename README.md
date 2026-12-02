@@ -57,6 +57,7 @@ export CDSAPI_KEY=...         # Windows PowerShell: $env:CDSAPI_KEY = "..."
 pytest                        # unit tests, no network (needs the extras above)
 orbitcu statusmap --open      # interactive smelter status map
 orbitcu sitemap --data <data folder>   # results map (status, events, output, alerts, images, SO2)
+orbitcu serve --dir output --open     # serve the results page at http://localhost:8000/
 ```
 
 All commands and options are described in the report, section "Using the code".
@@ -119,9 +120,13 @@ passes on `main` or on a release tag. **None is published yet.**
 
 Plain manifests and Kustomize in [`infra/kubernetes/`](infra/kubernetes/):
 
-* `base/`: the namespace with Pod Security `restricted`, a NetworkPolicy,
-  the ConfigMap, the PVC and two CronJobs;
-* `kustomization.yaml`: production entry point, image tag;
+* `base/`: the namespace with Pod Security `restricted`, NetworkPolicies,
+  the ConfigMap, the PVC, two CronJobs and the results page server
+  (`orbitcu-web`, read-only, the only open port);
+* `kustomization.yaml`: production entry point, image tag; the page is reached with
+  `kubectl -n orbitcu port-forward svc/orbitcu-web 8080:80` (http://localhost:8080/);
+* `local/`: the same for a personal computer (Docker Desktop with Kubernetes):
+  `kubectl apply -k infra/kubernetes/local` publishes the page at http://localhost:8080/;
 * `backfill-job.yaml`, `backup-cronjob.yaml`, `restore-from-backup-job.yaml`:
   manual or opt-in;
 * `test/`: an overlay with an in-cluster storage emulator, and the

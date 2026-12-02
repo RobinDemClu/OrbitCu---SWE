@@ -133,6 +133,13 @@ run_job show-summary "python -c \"import json; s=json.load(open('/work/logs/last
 [ "$(wait_job show-summary 120)" = Complete ] && k logs job/show-summary | grep -q "SUMMARY ok True True True 2" \
   && pass "run summary logs/last-daily.json on the PVC: status ok, steps firms + s5p + images (ok or not due today), 2 documented placeholders" || fail "run summary on the PVC"
 
+step "1a. Results page served by orbitcu-web"
+k rollout status deployment/orbitcu-web --timeout=180s > /dev/null && pass "Deployment orbitcu-web ready (orbitcu serve, read-only volume)" || fail "orbitcu-web not ready"
+k delete job web-check --ignore-not-found > /dev/null
+run_job web-check "python -c \"import urllib.request; print('WEB', urllib.request.urlopen('http://orbitcu-web/healthz', timeout=10).read().decode().strip())\""
+[ "$(wait_job web-check 120)" = Complete ] && k logs job/web-check | grep -q "WEB ok" \
+  && pass "results page answers through the Service (http://orbitcu-web/)" || fail "results page Service"
+
 step "1b. The run lock works across pods"
 k delete job hold-lock --ignore-not-found > /dev/null
 run_job hold-lock "cd /work && mkdir .orbitcu.lock && printf 'run_id=OTHER\\nkind=backfill\\nstarted_epoch=%s\\n' \$(date +%s) > .orbitcu.lock/owner && date +%s > .orbitcu.lock/heartbeat"

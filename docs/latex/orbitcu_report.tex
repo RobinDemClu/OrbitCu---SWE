@@ -106,7 +106,7 @@ Copper supply is known only weeks after the fact, through monthly statistics and
 
 To find out, we built a list of the 29 largest active smelters, downloaded five free satellite sources for each of them (Sentinel-2 and Landsat images, VIIRS heat spots, Sentinel-5P \SOtwo, ERA5 wind and clouds) and tried about fifteen ways of turning them into a measure of activity, an output estimate, a forecast of official statistics and a trading signal (Section~\ref{sec:tried}).
 
-What we kept is a small, file-based Python system: one job per task, three storage areas (raw, processed, final), every record dated with the moment it was first available, one command-line tool, 86 automated tests run on GitHub at every change, a container image whose daily Kubernetes job runs the whole chain from the downloads to the trading signal, ready to be deployed, and an offline results page (Section~\ref{sec:system}). The signal we kept is \emph{heat}: VIIRS night heat corrected for clouds, backed up by hot pixels on images. \SOtwo{} is kept only as a check at three old smelters.
+What we kept is a small, file-based Python system: one job per task, three storage areas (raw, processed, final), every record dated with the moment it was first available, one command-line tool, 90 automated tests run on GitHub at every change, a container image whose daily Kubernetes job runs the whole chain from the downloads to the trading signal, ready to be deployed, and a results page that opens offline or from a small web server (Section~\ref{sec:system}). The signal we kept is \emph{heat}: VIIRS night heat corrected for clouds, backed up by hot pixels on images. \SOtwo{} is kept only as a check at three old smelters.
 
 Table~\ref{tab:glance} gives the main results and which of them are useful; Sections~\ref{sec:results} and~\ref{sec:useful} give the evidence.
 
@@ -463,7 +463,7 @@ Maps and coordinates & rasterio, shapely, pyproj & Cut the box around each smelt
 Data storage & numpy, pandas, pyarrow; Parquet, CSV, JSON, GeoTIFF files & Hold tables and image cut-outs; Parquet for large tables, CSV for results meant to be read\\
 Statistics and models & scipy, xarray, netCDF4 & Fit the \SOtwo{} plume model, compute the statistical tests (bootstrap, Diebold--Mariano, regressions) and read gridded weather data\\
 Figures and results page & matplotlib; HTML with d3 (embedded) & Draw the report figures; build the results page, a single file that opens without internet\\
-Tests & pytest (86 tests, no internet needed), GitHub Actions & Check every job and every date rule automatically at each change to the code\\
+Tests & pytest (90 tests, no internet needed), GitHub Actions & Check every job and every date rule automatically at each change to the code\\
 Containers and scheduling & Docker, Kubernetes (Kustomize), rclone, Azure Blob storage & Package the code into one image, run it every day, keep a copy of the data (Section~\ref{sec:deploy})\\
 Version control & Git, GitHub (\code{developpement} $\rightarrow$ \code{main}) & Keep the history of the code, the fixed trading rules and this report\\
 Report & LaTeX (pdflatex), TikZ & Write this document and draw its diagrams\\
@@ -487,8 +487,8 @@ Event-driven workflows (Argo) & Kubernetes timed jobs (CronJobs) that run the st
 Lakehouse storage & Folders raw / processed / final with Parquet and CSV & Simple, versionable, enough for the volume\\
 Experiment tracking & Git commits, frozen rule files, rules written before runs & Answers the real need: proving when a rule was fixed\\
 Daily fusion (hidden Markov model) & Weekly seasonal rule & Simpler, explainable, good enough for stops and restarts\\
-Plotly Dash dashboard & One self-contained HTML page (d3) & No server to run; can be sent as a file\\
-Paid market data terminal & Free sources read with their dates & Free sources suffice for the tests\\
+Plotly Dash dashboard & One self-contained HTML page (d3), served by \code{orbitcu serve} & Opens as a file or in a browser from a small web server; nothing to maintain\\
+Free market data sources & Free sources read with their dates & Done\\
 CI tests on GitHub & GitHub Actions at every change: tests, image build, test cluster, secret scan & Done\\
 \bottomrule
 \end{tabularx}
@@ -522,7 +522,7 @@ The repository holds the package \code{src/orbitcu} (about 4\,850 lines in 22 mo
 \end{table}
 
 \subsection{Deployment: containers and daily runs}\label{sec:deploy}
-The results of this report are only useful if they are fresh: a stop is worth something in the weeks before the company reports it, not months later. The whole chain therefore runs by itself every morning. Three notions are needed to follow this part. A \emph{container image}, built with Docker, is a sealed package holding the \code{orbitcu} code, the Python libraries at fixed versions and the smelter list, so a job runs the same way on a laptop and on a server. \emph{Kubernetes} is a system that starts such containers on one or several machines, restarts them when they fail and keeps their logs; a \emph{CronJob} is its timer, which starts a job at a fixed hour every day. \emph{Durable storage} is a copy of the data kept outside the machine (here Azure Blob storage), so losing the machine costs a restore, not data. Figure~\ref{fig:deploy} shows how these pieces fit together.
+The whole chain, from the downloads to the results page, runs automatically every morning, so that stops and output changes are available weeks before company reports. This section uses three terms. A \emph{container image}, built with Docker, is a sealed package holding the \code{orbitcu} code, the Python libraries at fixed versions and the smelter list, so a job runs the same way on a laptop and on a server. \emph{Kubernetes} is a system that starts such containers on one or several machines, restarts them when they fail and keeps their logs; a \emph{CronJob} is its timer, which starts a job at a fixed hour every day. \emph{Durable storage} is a copy of the data kept outside the machine (here Azure Blob storage), so losing the machine costs a restore, not data. Figure~\ref{fig:deploy} shows how these pieces fit together.
 \begin{figure}[H]
 \centering
 \resizebox{\textwidth}{!}{%
@@ -538,18 +538,18 @@ The results of this report are only useful if they are fresh: a stop is worth so
 \node[hd] at (17.6,5.4) {OUTSIDE SERVICES};
 % build column
 \node[o,text width=34mm] (repo) at (0,3.3) {\textbf{Code repository}\\{\scriptsize \texttt{orbitcu} package, smelter list,}\\{\scriptsize Kubernetes files}};
-\node[d,text width=34mm] (ci) at (0,0.2) {\textbf{Checks at every change}\\{\scriptsize 86 tests on 3 Python versions,}\\{\scriptsize image build, run on a test cluster,}\\{\scriptsize scan for leaked keys}};
+\node[d,text width=34mm] (ci) at (0,0.2) {\textbf{Checks at every change}\\{\scriptsize 90 tests on 3 Python versions,}\\{\scriptsize image build, run on a test cluster,}\\{\scriptsize scan for leaked keys}};
 \node[d,text width=34mm] (img) at (0,-3.0) {\textbf{Container image}\\{\scriptsize one sealed package per version}\\{\scriptsize (GitHub image registry)}};
 \draw[arr] (repo)--(ci);
 \draw[arr] (ci)--(img);
 % cluster frame
-\draw[copper,line width=1pt,dashed,rounded corners=4pt] (3.0,-5.1) rectangle (14.4,4.9);
-\node[font=\sffamily\scriptsize,color=copper,anchor=north west] at (3.1,4.85) {one namespace \texttt{orbitcu}, no inbound connections};
+\draw[copper,line width=1pt,dashed,rounded corners=4pt] (3.0,-5.3) rectangle (14.4,4.9);
+\node[font=\sffamily\scriptsize,color=copper,anchor=north west] at (3.1,4.85) {one namespace \texttt{orbitcu}; keys kept as Kubernetes secrets, never in code or logs};
 % jobs
 \node[d,text width=42mm,minimum height=30mm] (daily) at (5.9,2.2) {\textbf{Daily run}, 06:30 UTC\\{\scriptsize CronJob \texttt{orbitcu-daily}}\\[3pt]{\scriptsize 1. bring back missing files}\\{\scriptsize 2. nine steps: heat, \SOtwo{}, images,}\\{\scriptsize wind and clouds, emission,}\\{\scriptsize weekly status, nowcast,}\\{\scriptsize trading signal, results page}};
 \node[d,text width=42mm,minimum height=18mm] (up) at (5.9,-2.6) {\textbf{Copy to storage}, 12:00 UTC\\{\scriptsize CronJob \texttt{orbitcu-upload}}\\[3pt]{\scriptsize 1. check that no file is damaged}\\{\scriptsize 2. copy new files, delete nothing}};
 \node[d,text width=36mm,minimum height=20mm] (pvc) at (11.6,0.4) {\textbf{Working disk}\\{\scriptsize volume \texttt{orbitcu-work}, 20 GB}\\[3pt]{\scriptsize downloads, results folder,}\\{\scriptsize logs, run summaries}};
-\node[d,text width=36mm,minimum height=14mm] (sec) at (11.6,-4.0) {\textbf{Secrets and settings}\\{\scriptsize data keys, storage key,}\\{\scriptsize never in code or logs}};
+\node[d,text width=36mm,minimum height=14mm] (web) at (11.6,-4.1) {\textbf{Results page server}\\{\scriptsize \texttt{orbitcu serve}, read-only,}\\{\scriptsize the only open port}};
 % outside
 \node[o,text width=40mm] (prov) at (17.6,3.1) {\textbf{Free data providers}\\{\scriptsize NASA FIRMS, Planetary Computer,}\\{\scriptsize Copernicus (ERA5)}};
 \node[o,text width=36mm] (blob) at (17.6,-1.0) {\textbf{Durable storage}\\{\scriptsize Azure Blob storage,}\\{\scriptsize older versions kept}};
@@ -564,8 +564,11 @@ The results of this report are only useful if they are fresh: a stop is worth so
 \draw[arr] (up.east|-0,-2.95) -- (13.9,-2.95) |- node[lab,pos=0.75,above]{copy} (blob.west);
 \draw[arr] (16.0,-0.3) |- node[lab,pos=0.75,above]{restore after a loss} (daily.east|-0,1.95);
 \draw[arr,dashed] (blob)--node[lab,right]{Sundays}(bk);
+\node[o,text width=36mm] (br) at (17.6,-6.3) {\textbf{Web browser}\\{\scriptsize \texttt{http://localhost:8080/}}};
+\draw[arr] (12.9,-0.6) -- node[lab,pos=0.82,right]{page} (12.9,-3.4);
+\draw[arr] (web.south) |- node[lab,pos=0.75,above]{results page} (br.west);
 \end{tikzpicture}}
-\caption{How OrbitCu runs by itself. Every change to the code is checked on GitHub and packed into one container image; on the Kubernetes cluster two timed jobs use that image, one to update all results every morning and one to copy the data to durable storage at noon. A lost disk is refilled from storage by the next daily run.}
+\caption{How OrbitCu runs by itself. Every change to the code is checked on GitHub and packed into one container image; on the Kubernetes cluster two timed jobs use that image, one to update all results every morning and one to copy the data to durable storage at noon, and a small web server publishes the results page to the browser. A lost disk is refilled from storage by the next daily run.}
 \label{fig:deploy}
 \end{figure}
 
@@ -594,7 +597,9 @@ Results map & \code{sitemap} & The results page rebuilt from the updated results
 
 \textbf{Why it is reliable.} Every step only downloads what is missing, so a retry is cheap, and a failing source does not stop the others: the run is marked \emph{partial} and the next morning fills the gap. A lock file stops two runs from writing at the same time, and every run writes a short summary of its steps that can be sent to a chat channel when something fails. At 12:00 UTC a second job checks that no file is damaged and copies the data to storage without ever deleting anything there; replaced files are kept as older versions, and a weekly copy can go to a second storage. Keys are given to the jobs as Kubernetes secrets, never written in the code, the image or the logs, and the containers run without administrator rights.
 
-\textbf{What it brings.} The results page, the stops, the nowcast and the trading position are up to date every morning without anyone starting a job, which is what requirements 2 and 8 ask. The same image runs everywhere, so a result can be reproduced on any machine with one command. A lost machine or disk costs a restore from storage, not data. Every change to the code is checked on GitHub before it is merged: the 86 unit tests on three Python versions, the image build, the daily run on a small test cluster with a storage emulator, and a scan for leaked keys.
+\textbf{The results page.} A small web server, \code{orbitcu serve}, runs permanently in the cluster and publishes the results page read-only; it is the only part that accepts connections. With \code{kubectl -n orbitcu port-forward svc/orbitcu-web 8080:80} the page opens at \code{http://localhost:8080/}. On a personal computer with Docker Desktop, \code{kubectl apply -k infra/kubernetes/local} deploys the same system and publishes the page directly at that address, also reachable from other devices on the same network. Without Kubernetes, \code{orbitcu serve --dir output} does the same on any computer.
+
+\textbf{What it brings.} The results page, the stops, the nowcast and the trading position are up to date every morning without anyone starting a job, which is what requirements 2 and 8 ask. The same image runs everywhere, so a result can be reproduced on any machine with one command. A lost machine or disk costs a restore from storage, not data. Every change to the code is checked on GitHub before it is merged: the 90 unit tests on three Python versions, the image build, the daily run on a small test cluster with a storage emulator, and a scan for leaked keys.
 
 \textbf{What is still manual.} Two inputs have no free source that a server can read: the market prices used by the strategy backtests and the official statistics used by the nowcast, which are typed into the reference data (\code{official\_stats.csv}) when they are published. The run itself needs an always-on machine, the Azure storage account and the data keys; once they exist, deploying is one command (\code{kubectl apply -k infra/kubernetes}), after copying the data and results the team already has to storage so that the history is not downloaded again.
 
@@ -1257,7 +1262,7 @@ cd OrbitCu-{}-{}-SWE\\
 pip install -e ".[dev,era5,s5p,emissions]"\\
 \$env:FIRMS\_MAP\_KEY = "your\_key"\qquad \# free: firms.modaps.eosdis.nasa.gov/api/map\_key\\
 \$env:CDSAPI\_KEY = "your\_token"\qquad \# Copernicus CDS account\\
-pytest\qquad\qquad\qquad\qquad\qquad\quad \# 86 tests, no internet needed
+pytest\qquad\qquad\qquad\qquad\qquad\quad \# 90 tests, no internet needed
 \end{tcolorbox}
 On Linux or macOS use \code{export FIRMS\_MAP\_KEY=...}; in \code{cmd}, \code{set FIRMS\_MAP\_KEY=...}. To keep a key on Windows: \code{setx FIRMS\_MAP\_KEY "..."}, then open a new terminal. Keys are never committed.
 
@@ -1268,6 +1273,7 @@ On Linux or macOS use \code{export FIRMS\_MAP\_KEY=...}; in \code{cmd}, \code{se
 \toprule
 \textbf{Command} & \textbf{What it produces}\\
 \midrule
+\code{orbitcu serve --dir output --open} & Serves the results page at \code{http://localhost:8000/} (\code{--host 0.0.0.0} for other devices on the network)\\
 \code{orbitcu statusmap --open} & Interactive smelter status map, \code{output/status\_map.html} (add \code{--months 6} for a faster first run)\\
 \code{orbitcu sitemap --data <data folder> --out figures/carte\_statut\_fonderies.html} & Results page in seven tabs (overview, site card, production, alerts, nowcast, markets, compare) with shareable links (reads result files only, a few seconds)\\
 \code{python scripts/build\_site\_thumbnails.py} & Sentinel-2 true-colour and infrared thumbnails of each smelter for the site card (\code{data/registry/thumbnails/})\\
