@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Shell scripts must keep Unix line endings (LF) on every OS: with Windows line endings (CRLF),
+# bash fails ("$'\r': command not found"), both on the host (WSL, Git Bash, macOS) and inside the
+# Docker image, which copies infra/scripts/ and infra/storage/ from the checkout.
+*.sh text eol=lf
