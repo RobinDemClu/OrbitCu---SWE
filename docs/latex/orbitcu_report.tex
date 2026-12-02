@@ -455,19 +455,19 @@ Results & Weekly status, index, estimates, nowcast, test results & 25\,MB\\
 \centering\small
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{4.9cm} X@{}}
 \toprule
-\textbf{Layer} & \textbf{Tool} & \textbf{Used for}\\
+\textbf{Area} & \textbf{Libraries and tools} & \textbf{What they do in OrbitCu}\\
 \midrule
-Language, packaging & Python $\geq$3.10, \code{pyproject.toml} (setuptools), optional extras \code{era5}, \code{s5p}, \code{emissions}, \code{dev} & One installable package \code{orbitcu} with a command-line entry point\\
-Satellite access & pystac-client, planetary-computer; requests; cdsapi; fsspec, aiohttp, h5netcdf, h5py & STAC search and signed reads on the Planetary Computer; NASA FIRMS API; Copernicus CDS (ERA5); Sentinel-5P files\\
-Geospatial & rasterio, shapely, pyproj & Clipping boxes, reprojection, distances\\
-Data & numpy, pandas, pyarrow (Parquet), CSV, JSON, GeoTIFF & Tables and image clips; Parquet for large tables, CSV for results people read\\
-Science & scipy, xarray, netCDF4 & Plume fit, statistics, block bootstrap, ridge and Diebold--Mariano tests written with numpy/scipy\\
-Figures and pages & matplotlib; HTML + d3 (embedded) & Report figures; self-contained results page that works offline\\
-Tests & pytest (86 tests, no internet needed), GitHub Actions & Units for every job and every point-in-time fix, run automatically at every change\\
-Containers and scheduling & Docker, Kubernetes (Kustomize), rclone, Azure Blob storage & One image for every job; daily runs; a durable copy of the data (Section~\ref{sec:deploy})\\
-Version control & Git, GitHub (\code{developpement} $\rightarrow$ \code{main}) & All code, frozen rules and this report\\
-Report & LaTeX (pdflatex), TikZ & This document and its diagrams\\
-Compute & Team laptops (Windows 11), cloud container & Long runs (image history about 1\,h\,15, VIIRS history) on a laptop\\
+Language and packaging & Python $\geq$3.10, \code{pyproject.toml} (setuptools), optional extras \code{era5}, \code{s5p}, \code{emissions}, \code{dev} & Make the code one installable package, \code{orbitcu}, run from a single command-line tool\\
+Satellite and weather data & pystac-client, planetary-computer, requests, cdsapi, fsspec, aiohttp, h5netcdf, h5py & Find and download the images and \SOtwo{} files (Planetary Computer), the heat spots (NASA FIRMS) and the wind and clouds (Copernicus ERA5)\\
+Maps and coordinates & rasterio, shapely, pyproj & Cut the box around each smelter, convert between map projections, measure distances\\
+Data storage & numpy, pandas, pyarrow; Parquet, CSV, JSON, GeoTIFF files & Hold tables and image cut-outs; Parquet for large tables, CSV for results meant to be read\\
+Statistics and models & scipy, xarray, netCDF4 & Fit the \SOtwo{} plume model, compute the statistical tests (bootstrap, Diebold--Mariano, regressions) and read gridded weather data\\
+Figures and results page & matplotlib; HTML with d3 (embedded) & Draw the report figures; build the results page, a single file that opens without internet\\
+Tests & pytest (86 tests, no internet needed), GitHub Actions & Check every job and every date rule automatically at each change to the code\\
+Containers and scheduling & Docker, Kubernetes (Kustomize), rclone, Azure Blob storage & Package the code into one image, run it every day, keep a copy of the data (Section~\ref{sec:deploy})\\
+Version control & Git, GitHub (\code{developpement} $\rightarrow$ \code{main}) & Keep the history of the code, the fixed trading rules and this report\\
+Report & LaTeX (pdflatex), TikZ & Write this document and draw its diagrams\\
+Computers & Team laptops (Windows 11), cloud container & Run the long jobs (image history about 1\,h\,15, VIIRS history) on a laptop\\
 \bottomrule
 \end{tabularx}
 \caption{The tools used. Total cost: \$0 (free data, open-source software, own laptops; optional cloud use covered by Azure for Students [11]).}
