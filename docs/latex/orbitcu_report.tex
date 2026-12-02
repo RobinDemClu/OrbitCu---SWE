@@ -65,6 +65,9 @@
 \newcommand{\done}{\textcolor{done}{\ding{51}~Done}}
 \newcommand{\wip}{\textcolor{wip}{\ding{108}~In progress}}
 \newcommand{\todo}{\textcolor{todo}{\ding{109}~To do}}
+\newcommand{\outno}{\textcolor{red!70!black}{\ding{55}~\textbf{No}}}
+\newcommand{\outlead}{\textcolor{wip}{\ding{119}~\textbf{Lead}}}
+\newcommand{\outyes}{\textcolor{done}{\ding{51}~\textbf{Yes}}}
 \newcommand{\partmet}{\textcolor{wip}{\ding{119}~Partly met}}
 \newcommand{\ok}{\textcolor{done}{\ding{51}}}
 
@@ -883,26 +886,26 @@ Buy and hold copper     & 2019--22 & $5.3$\,\% & 11.3\,\% & $0.52$\\
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} X r >{\raggedright\arraybackslash}p{3.0cm}@{}}
 \toprule
-\textbf{Test} & \textbf{Main result} & \textbf{Tried} & \textbf{Outcome}\\
+\textbf{Test} & \textbf{Main result} & \textbf{Number tested} & \textbf{Outcome}\\
 \midrule
-First test on copper futures & test-year Sharpe $-0.02$ & 4 & No: 48\,\% of placebos as good\\
-Trade in the 11 days before the Chinese statistics & Sharpe $-0.10$; the price does not react to the official figure & 68 months & No\\
-Stops and restarts as events & stops: no effect; restarts: $-1.1$\,\% in 2 weeks & 113 events & No: within chance for 32 tests\\
-Faster VIIRS stop alerts & nothing significant at 1--20 days & 101 alerts & No\\
-Company output flags on operator shares & $-0.7$\,\% per trade & 265 trades & No: placebo $p=0.81$\\
-LME stocks and cash--3-month spread & Sharpe $0.85$ in training, $0.05$ in test & 8 & No\\
-Search on copper futures & 10 best in training fall to $-0.18$ in test & 1\,152 & No: 23\,\% of placebos as good\\
-Search on cable and tube makers' shares & 10 best keep $0.16$ in test & 4\,608 & No: placebos do the same\\
-Copper against aluminium and zinc & 10 best fall to $-0.44$ in test & 1\,440 & No\\
-Shanghai against London & 10 best fall to $-0.08$ in test & 1\,344 & No\\
-Shanghai calendar spread & $1.08$ in test years, then $-0.38$ on 2014--2018 & 2\,112 & No: failed the holdout\\
-One model with all signals; risk timing & out-of-sample Sharpe $-0.76$ to $-0.03$ & 20 & No\\
-Sulphuric acid price; nickel & right sign, not significant; nickel moves on policy news & checks & No\\
-Wide search on 2013--2026 & best $1.19$; walk-forward selection $0.60$ & 18\,432 & One family stands out (1\,\% of placebos as good)\\
-Americas smelters $\rightarrow$ Japanese cable makers & Sharpe $1.42$; 24 of 27 positions gain & 1 rule & Ready for live trading\\
+First test on copper futures & test-year Sharpe $-0.02$ & 4 strategies & \outno: 48\,\% of placebos as good\\
+Trade in the 11 days before the Chinese statistics & Sharpe $-0.10$; the price does not react to the official figure & 68 months & \outno\\
+Stops and restarts as events & stops: no effect; restarts: $-1.1$\,\% in 2 weeks & 113 events & \outno: within chance for 32 tests\\
+Faster VIIRS stop alerts & nothing significant at 1--20 days & 101 alerts & \outno\\
+Company output flags on operator shares & $-0.7$\,\% per trade & 265 trades & \outno: placebo $p=0.81$\\
+LME stocks and cash--3-month spread & Sharpe $0.85$ in training, $0.05$ in test & 8 strategies & \outno\\
+Search on copper futures & 10 best in training fall to $-0.18$ in test & 1\,152 strategies & \outno: 23\,\% of placebos as good\\
+Search on cable and tube makers' shares & 10 best keep $0.16$ in test & 4\,608 strategies & \outno: placebos do the same\\
+Copper against aluminium and zinc & 10 best fall to $-0.44$ in test & 1\,440 strategies & \outno\\
+Shanghai against London & 10 best fall to $-0.08$ in test & 1\,344 strategies & \outno\\
+Shanghai calendar spread & $1.08$ in test years, then $-0.38$ on 2014--2018 & 2\,112 strategies & \outno: failed the holdout\\
+One model with all signals; risk timing & out-of-sample Sharpe $-0.76$ to $-0.03$ & 20 strategies & \outno\\
+Sulphuric acid price; nickel & right sign, not significant; nickel moves on policy news & a few checks & \outno\\
+Wide search on 2013--2026 & best $1.19$; walk-forward selection $0.60$ & 18\,432 strategies & \outlead: one family stands out (1\,\% of placebos as good)\\
+Americas smelters $\rightarrow$ Japanese cable makers & Sharpe $1.42$; 24 of 27 positions gain & 1 rule & \outyes: ready for live trading\\
 \bottomrule
 \end{tabularx}
-\caption{All trading tests (2019--2026 unless stated), after costs. ``Tried'': number of strategies, events or trades.}
+\caption{All trading tests (2019--2026 unless stated), after costs. ``Number tested'': how many strategies, months, events, alerts or trades each test covers.}
 \label{tab:trading-summary}
 \end{table}
 
