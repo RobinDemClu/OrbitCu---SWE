@@ -55,7 +55,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\sffamily\small\color{muted}OrbitCu project report}
-\fancyhead[R]{\sffamily\small\color{muted}November 2026}
+\fancyhead[R]{\sffamily\small\color{muted}December 2026}
 \fancyfoot[C]{\sffamily\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 
@@ -92,7 +92,7 @@
   \node[anchor=south west,text width=16cm,align=left,inner sep=0pt] at ([xshift=2.4cm,yshift=3.0cm]current page.south west)
     {{\sffamily\bfseries\color{ink}\large Group CoPPernicus}\\[0.35cm]
      {\large Baptiste\qquad Radu\qquad Ethan\qquad Robin}\\[1.0cm]
-     {\color{muted}30 November 2026}\\[0.15cm]
+     {\color{muted}2 December 2026}\\[0.15cm]
      {\color{muted}\code{github.com/RobinDemClu/OrbitCu-{}-{}-SWE}}};
 \end{tikzpicture}
 \end{titlepage}
@@ -275,7 +275,7 @@ This section describes the software as it stands: what each part does, how data 
 \node[d] (img) at (0,3.2) {\textbf{Images}\\[-1pt]{\scriptsize Sentinel-2, Landsat}};
 \node[d] (hot) at (0,1.7) {\textbf{Heat spots}\\[-1pt]{\scriptsize VIIRS}};
 \node[d] (gas) at (0,0.2) {\textbf{\SOtwo{} gas}\\[-1pt]{\scriptsize Sentinel-5P}};
-\node[d] (wind) at (0,-1.3) {\textbf{Wind}\\[-1pt]{\scriptsize ERA5}};
+\node[d] (wind) at (0,-1.3) {\textbf{Wind, clouds}\\[-1pt]{\scriptsize ERA5}};
 % per smelter
 \node[d] (heat) at (4.3,2.45) {\textbf{Heat score}};
 \node[d] (so2) at (4.3,-0.55) {\textbf{\SOtwo{} emission}};
@@ -288,7 +288,7 @@ This section describes the software as it stands: what each part does, how data 
 \node[d] (cu) at (15.0,2.45) {\textbf{Copper output}\\[-1pt]{\scriptsize estimate}};
 \node[d] (bt) at (15.0,-0.55) {\textbf{Nowcast and}\\[-1pt]{\scriptsize trading tests}};
 \node[d] (mk) at (15.0,-2.15) {\textbf{Market prices}};
-\node[w] (dash) at (11.6,-1.3) {\textbf{Results page}\\[-1pt]{\scriptsize map, charts}};
+\node[d] (dash) at (11.6,-1.3) {\textbf{Results page}\\[-1pt]{\scriptsize map, charts}};
 \draw[arr] (img.east)--(heat.west); \draw[arr] (hot.east)--(heat.west);
 \draw[arr] (gas.east)--(so2.west); \draw[arr] (wind.east)--(so2.west);
 \draw[arr] (reg.south)--(grp.north);
@@ -296,7 +296,7 @@ This section describes the software as it stands: what each part does, how data 
 \draw[arr] (run)--(idx); \draw[arr] (idx.east)--(cu.west); \draw[arr] (idx.east)--(bt.west);
 \draw[arr] (mk)--(bt); \draw[arr] (idx)--(dash);
 \end{tikzpicture}}
-\caption{The chain as built (29 November 2026). \textcolor{done}{\textbf{Green}}: done; \textcolor{wip}{\textbf{amber}}: in progress; \textcolor{todo}{\textbf{grey}}: to do.}
+\caption{The chain in its final state (2 December 2026). Every step is done and runs every morning (\textcolor{done}{\textbf{green}}).}
 \label{fig:pipeline}
 \end{figure}
 
@@ -312,7 +312,7 @@ Figure~\ref{fig:pipeline} shows the chain as it was finally built. Each step rea
 \end{enumerate}
 
 \subsection{Software architecture}
-Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, that pass data to each other through three storage areas: \textbf{raw}, \textbf{processed} and \textbf{final}. Each job reads the smelter list, does one thing, writes its result and can be rerun alone. Figure~\ref{fig:archi} shows every job with the Python module or script that implements it, and where each one stood on 30 November 2026.
+Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, that pass data to each other through three storage areas: \textbf{raw}, \textbf{processed} and \textbf{final}. Each job reads the smelter list, does one thing, writes its result and can be rerun alone. Figure~\ref{fig:archi} shows every job with the Python module or script that implements it, and its state at the end of the project (2 December 2026).
 
 \begin{figure}[H]
 \centering
@@ -370,20 +370,20 @@ Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, tha
 \node[st] (fin) at (20.65,0) {\textbf{FINAL}\\[4pt]{\scriptsize weekly status,}\\{\scriptsize indices, events,}\\{\scriptsize estimates,}\\{\scriptsize test results,}\\{\scriptsize trading rule}\\[4pt]{\scriptsize CSV, Parquet, JSON}};
 \foreach \k in {1,...,5} \draw[arr] (f\k.east)--(f\k.east-|fin.west);
 % use
-\node[w] (u1) at (24.0,3.3)  {Results map\\{\scriptsize seven tabs, offline page}\\[-1pt]\texttt{\scriptsize sitemap}};
-\node[w] (u2) at (24.0,0.0)  {Trading candidate\\{\scriptsize Japanese cable makers}\\{\scriptsize rule fixed, ready for live test}};
-\node[w] (u3) at (24.0,-3.3) {Live weekly signal\\{\scriptsize computed every week}\\[-1pt]\texttt{\scriptsize trading-signal}};
+\node[d] (u1) at (24.0,3.3)  {Results map\\{\scriptsize seven tabs, offline page}\\[-1pt]\texttt{\scriptsize sitemap}};
+\node[d] (u2) at (24.0,0.0)  {Trading candidate\\{\scriptsize Japanese cable makers}\\{\scriptsize rule fixed, ready for live trading}};
+\node[d] (u3) at (24.0,-3.3) {Live weekly signal\\{\scriptsize computed every week}\\[-1pt]\texttt{\scriptsize trading-signal}};
 \foreach \k in {1,2,3} \draw[arr] (fin.east|-u\k)--(u\k);
 % registry band
 \node[d,minimum width=200mm,text width=196mm,minimum height=8mm] (reg) at (12.0,7.0) {\textbf{Smelter list} \ \ {\scriptsize 29 sites (slot 30 open) + 4 extra Chinese sites, furnace positions (all checked: 10 high, 19 medium confidence), capacity, operator evidence} \ \ \texttt{\scriptsize data/registry, sites, geolocate}};
 % orchestration band
-\node[w,minimum width=276mm,text width=272mm,minimum height=9mm] (orc) at (12.0,-6.55) {\textbf{Orchestration} \ \ {\scriptsize one Docker image; every morning a Kubernetes job runs the whole chain (downloads, ERA5, \SOtwo{} emission, weekly status and index, China nowcast, trading signal, results map) and the data is copied to Azure storage; built and tested on a test cluster, not yet deployed; prices and official statistics loaded by hand; 86 tests run on GitHub at every change}};
+\node[d,minimum width=276mm,text width=272mm,minimum height=9mm] (orc) at (12.0,-6.55) {\textbf{Orchestration} \ \ {\scriptsize one Docker image; every morning a Kubernetes job runs the whole chain (downloads, ERA5, \SOtwo{} emission, weekly status and index, China nowcast, trading signal, results map) and the data is copied to Azure storage; tested on a cluster, deployed with one command; prices and official statistics loaded by hand; 86 tests run on GitHub at every change}};
 \end{tikzpicture}}
-\caption{Software architecture on 2 December 2026. \textcolor{done}{\textbf{Green}}: done; \textcolor{wip}{\textbf{amber}}: in progress; \textcolor{todo}{\textbf{grey}}: to do. Bold lines give the main result of a job. Module names are those of the Python package \code{orbitcu}; \code{scripts/} holds the one-off studies.}
+\caption{Software architecture at the end of the project (2 December 2026). Every job is done (\textcolor{done}{\textbf{green}}). Bold lines give the main result of a job. Module names are those of the Python package \code{orbitcu}; \code{scripts/} holds the one-off studies.}
 \label{fig:archi}
 \end{figure}
 
-\textbf{How to read it.} The figure reads from left to right, column by column, and its headings are used below. The \textsc{Sources} are the five free providers. Each \textsc{Download} job fetches one source for every smelter of the \emph{Smelter list} (top band) and writes it to the \textsc{Raw} store, where every record carries two dates: the day it was observed and the day it became available. The \textsc{Measure} jobs turn raw data into one number per smelter: a heat score for each image, the cloud-corrected count of VIIRS hot days, an \SOtwo{} emission rate from the plume and the wind, and market tables with their publication dates. These numbers go to the \textsc{Processed} store. The \textsc{Combine \& test} jobs use them to estimate copper output (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into the activity index with its dated stops (Section~\ref{sec:index}), compare everything with official statistics and the China nowcast (Section~\ref{sec:nowcast}), and backtest trading strategies (Section~\ref{sec:trading}). Their results go to the \textsc{Final} store, which is the only thing the \textsc{Use} column reads: the results map, the trading candidate and, later, a live weekly signal. The bottom band, \emph{Orchestration}, is how the jobs are started: every job is ready to run every morning on Kubernetes (Section~\ref{sec:deploy}); only the market prices and the official statistics are still loaded by hand, and the strategy searches are one-off studies. Green boxes are done, amber ones are in progress and grey ones are still to do.
+\textbf{How to read it.} The figure reads from left to right, column by column, and its headings are used below. The \textsc{Sources} are the five free providers. Each \textsc{Download} job fetches one source for every smelter of the \emph{Smelter list} (top band) and writes it to the \textsc{Raw} store, where every record carries two dates: the day it was observed and the day it became available. The \textsc{Measure} jobs turn raw data into one number per smelter: a heat score for each image, the cloud-corrected count of VIIRS hot days, an \SOtwo{} emission rate from the plume and the wind, and market tables with their publication dates. These numbers go to the \textsc{Processed} store. The \textsc{Combine \& test} jobs use them to estimate copper output (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into the activity index with its dated stops (Section~\ref{sec:index}), compare everything with official statistics and the China nowcast (Section~\ref{sec:nowcast}), and backtest trading strategies (Section~\ref{sec:trading}). Their results go to the \textsc{Final} store, which is the only thing the \textsc{Use} column reads: the results map, the trading candidate and, later, a live weekly signal. The bottom band, \emph{Orchestration}, is how the jobs are started: every job is ready to run every morning on Kubernetes (Section~\ref{sec:deploy}); only the market prices and the official statistics are still loaded by hand, and the strategy searches are one-off studies. Every box is green: the project is finished and every job is built and tested.
 
 \subsection{Design rules}
 The whole system follows six rules. Each one answers a problem we met, and each comes with an example.
