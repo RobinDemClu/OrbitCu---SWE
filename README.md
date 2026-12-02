@@ -20,9 +20,13 @@ Infrastructure documentation (Docker, Kubernetes, daily automation, storage,
 CI/CD, security) is in [`docs/`](docs/README.md), see
 [Infrastructure](#infrastructure) below.
 
-> Status (20 November 2026): smelter registry done (29 sites), all 5 satellite
-> data sources working, status map available, SO2 emission estimates in
-> progress. Fusion, indices, market data, backtest and dashboard are still to do.
+> **Status (December 2026): the project is complete.** Every step of the chain
+> is built and tested: smelter registry (29 sites), the 5 satellite sources,
+> heat scores and SO2 emissions, weekly running/stopped status and activity
+> index, copper output estimates, China nowcast, trading backtests and the
+> offline results page. The daily runs are built and tested in containers but
+> not deployed; this and other improvements are listed in the report, section
+> "What could be improved".
 
 ## Repository layout
 
@@ -56,17 +60,17 @@ All commands and options are described in the report, section "Using the code".
 
 ## Infrastructure
 
-> **Status (30 November 2026):** the Docker image, CI, image publishing, the
+> **Status (December 2026, project complete):** the Docker image, CI, image publishing, the
 > durable-storage adapter with backup, the Kubernetes manifests, the daily
 > automation and the security controls are **implemented and tested**:
 >
 > * the pipeline downloaded real Sentinel-2 data inside Kubernetes;
 > * the CI runs on every pull request.
 >
-> **Nothing is deployed for real use yet.** That needs three team decisions:
-> an always-on machine, the Azure storage account, and the data-provider keys
-> in a Secret. Runs are still started by hand, and no image is published
-> until the workflow reaches `main`.
+> **Nothing is deployed for real use:** deployment was left as an improvement
+> after the project. It needs an always-on machine, the Azure storage account,
+> and the data-provider keys in a Secret. Runs are started by hand, and no
+> image is published until the workflow reaches `main`.
 >
 > * What exists, what was tested and what remains:
 >   [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
