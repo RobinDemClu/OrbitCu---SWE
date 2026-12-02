@@ -1,11 +1,16 @@
 """Robustness of the one family that survived the 2013-2026 search placebo: change in the running share of
-the Americas smelters (Chuquicamata, Caletones, Ilo; Kamoa from 2025-12) -> Japanese cable makers
+the Chilean and Peruvian smelters (Chuquicamata, Caletones, Ilo) -> Japanese cable makers
 (Furukawa, Sumitomo Electric, Fujikura) against the Nikkei 225.
 
 Reuses the data and signal code of trading_search_2013_2026.py (everything above its backtest section is
 executed here unchanged). Checks: neighbourhood grid, the same signal on other instruments, one country at
 a time and leave-one-site-out, drift (always long), costs, block bootstrap, 1,000 time-shift placebos,
-exposure to copper and to the Japanese market, by year."""
+exposure to copper and to the Japanese market, by year.
+
+The search grouped Chile, Peru and DR Congo, so its signal includes Kamoa from its first anode (29 Dec 2025).
+Kamoa never has a measurable status (its seasonal reference stays below min_ref) while its 500 kt still count in
+the group capacity, which blanked the share for 11 weeks in Aug-Oct 2026. Kamoa is therefore removed from the
+strategy (2 Dec 2026): the signal is the running share of the three Chilean and Peruvian plants only."""
 import os, sys, numpy as np, pandas as pd, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,7 +24,8 @@ def share(countries, drop=()):
     kk = k[k.country.isin(countries) & ~k.site_id.isin(drop)]; ss = st[st.country.isin(countries) & ~st.site_id.isin(drop)]
     g = kk.groupby("week_end")[["run", "cap"]].sum(); tot = ss.groupby("week_end").cap.sum()
     return (g.run / g.cap).where(g.cap >= 0.5 * tot.reindex(g.index))
-AM = S["AmericasAF_share"]
+AM_SEARCH = S["AmericasAF_share"]  # as searched, Kamoa included from 2025-12-29
+AM = share(["Chile", "Peru"])     # the strategy: Chuquicamata, Caletones, Ilo
 def zsig(x, c=8, sm=4, shift=0, lag=1):
     if shift: x = pd.Series(np.roll(x.values, shift), index=x.index)
     ch = x - x.shift(c); z = ch / ch.shift(1).rolling(52, min_periods=26).std()
@@ -34,7 +40,8 @@ def strat(z, inst="JP_basket", hold=8, pos="sign", cost=None, direction=1):
 def sh(x): x = x[x.ne(0).cummax()]; return x.mean() / x.std() * np.sqrt(52) if len(x) > 52 and x.std() > 0 else np.nan
 BASE = dict(c=8, sm=4, hold=8)
 p0, w0 = strat(zsig(AM))
-say(f"[candidate] AmericasAF share chg8, smooth 4, sign, hold 8, long the JP cable basket vs Nikkei when the share rises: Sharpe {sh(p0):.2f} (2013-19 {sh(p0[:'2019']):.2f}, 2020-26 {sh(p0['2020':]):.2f}); return {p0[p0.ne(0).cummax()].mean()*5200:.1f} %/yr")
+say(f"[candidate] Chile+Peru share (3 plants, no Kamoa) chg8, smooth 4, sign, hold 8, long the JP cable basket vs Nikkei when the share rises: Sharpe {sh(p0):.2f} (2013-19 {sh(p0[:'2019']):.2f}, 2020-26 {sh(p0['2020':]):.2f}); return {p0[p0.ne(0).cummax()].mean()*5200:.1f} %/yr")
+say(f"[as searched, with Kamoa] Sharpe {sh(strat(zsig(AM_SEARCH))[0]):.2f}")
 say(f"[signal] Americas share defined on {AM.notna().mean():.0%} of weeks; distinct values {AM.round(3).nunique()}; share of weeks the 8-week change is non-zero {(AM - AM.shift(8)).ne(0)[AM.notna()].mean():.0%}")
 
 # 1. neighbourhood

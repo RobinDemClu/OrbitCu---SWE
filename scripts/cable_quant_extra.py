@@ -1,6 +1,6 @@
 """Additional checks for the three-country cable-maker portfolio, asked by the review of the quant note (2 Dec 2026).
 Exploratory, not in the report. Reuses the definitions of cable_quant_stats.py (same legs, rule and sample).
-Checks: Kamoa contribution; event-time returns after signal changes; delay 0-6 weeks; fixed-membership baskets and
+Checks: Kamoa contribution (Kamoa removed from the strategy on 2 Dec 2026); event-time returns after signal changes; delay 0-6 weeks; fixed-membership baskets and
 per-stock results; drift vs timing decomposition; implementation case (Korean short ban, no Indian shorts, higher
 costs, borrow fee); incremental country placebo (Japan on the real signal); deflated Sharpe at the search count;
 per-decision t-statistic; two-leg portfolios; power of the frozen evaluation criteria; long-or-flat variant.
@@ -15,20 +15,20 @@ def say(s=""): print(s, flush=True); lines.append(s)
 idx = P.index; real = sr(P.EW)
 say(f"[sample] {len(P)} weeks {idx[0]:%Y-%m-%d} to {idx[-1]:%Y-%m-%d}; EW SR {real:.2f}")
 
-say("\n== A. Kamoa (DR Congo, in the predefined Chile-Peru-DR Congo group from its first anode, 29 Dec 2025)")
-s3 = share_ids if "share_ids" in dir() else None
+say("\n== A. Kamoa (DR Congo): in the predefined Chile-Peru-DR Congo group of the search from its first anode (29 Dec 2025), removed from the strategy")
 st_, k_ = cs.st, cs.k
 def share_ids(ids):
     m = st_.site_id.isin(ids); mk = k_.site_id.isin(ids); g = k_[mk].groupby("week_end")[["run", "cap"]].sum(); tot = st_[m].groupby("week_end").cap.sum()
     return (g.run / g.cap).where(g.cap >= 0.5 * tot.reindex(g.index))
 three = ["CL-CHUQUI", "CL-CALETONES", "PE-ILO"]; s3 = share_ids(three).reindex(x0.index)
-d = (x0 - s3).abs(); diff = d[d > 1e-9].index; nan_diff = x0.index[x0.isna() != s3.isna()]
+sA = cs.AM_WITH_KAMOA.reindex(x0.index)
+d = (x0 - sA).abs(); diff = d[d > 1e-9].index; nan_diff = x0.index[x0.isna() != sA.isna()]
 say(f"   weeks where the signals differ in value: {len(diff)} ({diff.min():%Y-%m-%d} to {diff.max():%Y-%m-%d})" if len(diff) else "   no value difference")
 say(f"   weeks where one is missing and not the other: {len(nan_diff)}" + (f" ({nan_diff.min():%Y-%m-%d} to {nan_diff.max():%Y-%m-%d})" if len(nan_diff) else ""))
-Q3, W3, _ = port(s3); Q3 = Q3.loc[idx]
-say(f"   EW SR without Kamoa {sr(Q3.EW):.2f}; difference of cumulative return {100*(P.EW.sum()-Q3.EW.sum()):+.2f} pts, of which 2026 {100*(P.EW.loc['2026'].sum()-Q3.EW.loc['2026'].sum()):+.2f}, 2025 {100*(P.EW.loc['2025'].sum()-Q3.EW.loc['2025'].sum()):+.2f}")
-say(f"   EW SR to end-2024 with/without Kamoa: {sr(P.EW.loc[:'2024']):.2f} / {sr(Q3.EW.loc[:'2024']):.2f}; legs without Kamoa JP {sr(Q3.JP):.2f} KR {sr(Q3.KR):.2f} IN {sr(Q3.IN):.2f}")
-say(f"   EW SR to end-2025 with/without Kamoa: {sr(P.EW.loc[:'2025']):.2f} / {sr(Q3.EW.loc[:'2025']):.2f}; 2026 without Kamoa (%): " + ", ".join(f"{c} {Q3[c].loc['2026'].sum()*100:.1f}" for c in ["JP", "KR", "IN", "EW"]))
+QA, WA, _ = port(sA); QA = QA.loc[idx]
+say(f"   EW SR with Kamoa {sr(QA.EW):.2f} (without, the strategy: {sr(P.EW):.2f}); Kamoa's effect on the cumulative return {100*(QA.EW.sum()-P.EW.sum()):+.2f} pts, of which 2026 {100*(QA.EW.loc['2026'].sum()-P.EW.loc['2026'].sum()):+.2f}, 2025 {100*(QA.EW.loc['2025'].sum()-P.EW.loc['2025'].sum()):+.2f}")
+say(f"   legs with Kamoa JP {sr(QA.JP):.2f} KR {sr(QA.KR):.2f} IN {sr(QA.IN):.2f}; without JP {sr(P.JP):.2f} KR {sr(P.KR):.2f} IN {sr(P.IN):.2f}")
+say(f"   EW SR to end-2025 with/without Kamoa: {sr(QA.EW.loc[:'2025']):.2f} / {sr(P.EW.loc[:'2025']):.2f}; 2026 (%) with Kamoa: " + ", ".join(f"{c} {QA[c].loc['2026'].sum()*100:.1f}" for c in ["JP", "KR", "IN", "EW"]) + "; without: " + ", ".join(f"{c} {P[c].loc['2026'].sum()*100:.1f}" for c in ["JP", "KR", "IN", "EW"]))
 
 say("\n== B. Event time: mean basket-minus-index return, signed by the new direction, after each change of sign of z")
 zs = ps.transforms(x0)["chg8"].rolling(4, min_periods=1).mean(); zs = np.sign(T.to_trade_dates(zs, 0).reindex(idxW))
@@ -143,8 +143,8 @@ def lo_ew(x):
     return sr(sum(out) / 3)
 rg = np.random.default_rng(5); PLO = np.array([lo_ew(pd.Series(np.roll(x0.values, int(rg.integers(52, 520))), index=x0.index)) for _ in range(200)])
 say(f"   200 rotated placebos: median {np.nanmedian(PLO):.2f}, 95th pct {np.nanpercentile(PLO,95):.2f}, max {np.nanmax(PLO):.2f}; share >= real {np.mean(PLO >= sr(LO.EW)):.3f}")
-say("\n== M. Conservative combination: no Kamoa, JP 10 bp, KR/IN 40 bp, borrow 3%/yr, Korean ban, no Indian shorts")
-x_keep = x0; x0 = s3; Qc = impl(); x0 = x_keep
+say("\n== M. Conservative combination (strategy without Kamoa): JP 10 bp, KR/IN 40 bp, borrow 3%/yr, Korean ban, no Indian shorts")
+Qc = impl()
 say(f"   EW SR {sr(Qc.EW):.2f}, {Qc.EW.mean()*5200:.2f}%/yr, maxDD {mdd(Qc.EW.values)*100:.1f}% | JP {sr(Qc.JP):.2f} KR {sr(Qc.KR):.2f} IN {sr(Qc.IN):.2f}")
 say(f"   drawdown in volatility units (base): JP {mdd(P.JP.values)/(P.JP.std()*np.sqrt(52)):.2f}, EW {mdd(P.EW.values)/(P.EW.std()*np.sqrt(52)):.2f}")
 say("\n== N. Power of 'Sharpe > 0.5 after 104 weeks' with the observed fat tails: block bootstrap (L=8) of 104-week samples, 5000 draws")

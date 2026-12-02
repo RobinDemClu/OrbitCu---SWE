@@ -27,7 +27,7 @@ def share(ids=None, countries=None):
     g = k[mk].groupby("week_end")[["run", "cap"]].sum(); tot = st[m].groupby("week_end").cap.sum()
     return (g.run / g.cap).where(g.cap >= 0.5 * tot.reindex(g.index))
 NEWCL = ["CL-POTRERILLOS", "CL-PAIPOTE", "CL-ALTONORTE", "CL-VENTANAS", "CL-CHAGRES"]
-SIG = {"Americas (candidate)": ps.S["AmericasAF_share"],
+SIG = {"Americas (candidate)": share(ids=["CL-CHUQUI", "CL-CALETONES", "PE-ILO"]),  # Kamoa removed from the strategy (2 Dec 2026)
        "Chile+Peru, 8 plants": share(ids=["CL-CHUQUI", "CL-CALETONES", "PE-ILO"] + NEWCL),
        "New Chilean plants only": share(ids=NEWCL),
        "China": ps.S["China_share"], "India": ps.S["C_India_share"], "South Korea": ps.S["C_SouthKorea_share"],
@@ -37,6 +37,7 @@ SIG = {"Americas (candidate)": ps.S["AmericasAF_share"],
        "Philippines": share(ids=["PH-PASAR"]),
        "Indonesia": ps.S["C_Indonesia_share"], "Bulgaria (Pirdop)": ps.S["C_Bulgaria_share"], "Japan": ps.S["C_Japan_share"],
        "Poland (KGHM)": ps.S["C_Poland_share"], "Germany (Hamburg)": ps.S["C_Germany_share"]}
+AM_WITH_KAMOA = ps.S["AmericasAF_share"]  # the group as searched (Chile, Peru, DR Congo), kept for comparison only
 for n, x in list(SIG.items()):
     if x.notna().sum() < 104: say(f"[signal] {n}: only {x.notna().sum()} weeks with a known status, not tested"); del SIG[n]; continue
     say(f"[signal] {n}: {x.notna().sum()} weeks, from {x.first_valid_index():%Y-%m}, {x.round(3).diff().abs().gt(0).sum()} changes")
