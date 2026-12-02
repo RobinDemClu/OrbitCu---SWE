@@ -1,0 +1,14 @@
+[trials] 18432 strategies; effective number from eigenvalues (participation ratio) 69; components for 90 % of variance 193
+[clusters] K 5: mean silhouette 0.031
+[clusters] K 10: mean silhouette 0.039
+[clusters] K 20: mean silhouette 0.063
+[clusters] K 40: mean silhouette 0.092
+[clusters] K 80: mean silhouette 0.117
+[clusters] K 160: mean silhouette 0.136
+[clusters] K 320: mean silhouette 0.162
+[clusters] K 640: mean silhouette 0.185
+[clusters] K 1280: mean silhouette 0.201
+[best] ('AmericasAF_share', 'chg8', np.int64(4), 'Fab_SumitomoElec', 'sign', np.int64(8), np.int64(1)) Sharpe 1.12; its cluster has 24 strategies
+[dsr] trials counted as independent strategies (N 18432, spread of all Sharpes): 0.37
+[dsr] trials counted by clusters (N 1280, spread of cluster Sharpes, Lopez de Prado and Lewis 2019): 0.72
+[dsr] trials = effective number from eigenvalues (N 69, spread of all Sharpes): 0.96
