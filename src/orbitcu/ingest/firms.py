@@ -92,7 +92,8 @@ def _get(url: str, retries: int = 8) -> str:
         _wait_quota()
         try:
             r = requests.get(url, timeout=60)
-        except (requests.ConnectionError, requests.Timeout):
+        except requests.RequestException:
+            #broad exception to not leak the API 
             r = None
         if r is not None:
             quota = "Invalid MAP_KEY" in r.text or "Exceeding allowed transaction limit" in r.text
