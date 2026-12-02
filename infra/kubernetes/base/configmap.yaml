@@ -14,9 +14,9 @@ data:
   ORBITCU_RUN_SO2: "weekly"              # daily | weekly (Mondays) | never
   ORBITCU_SITES: ""                      # empty = all sites (s5p-batch and image-scores only)
   ORBITCU_STATUSMAP_MONTHS: "12"
-  ORBITCU_FIRMS_WORKERS: "4"
-  ORBITCU_S5P_WORKERS: "4"
-  ORBITCU_IMAGE_SCORES_WORKERS: "8"
+  ORBITCU_FIRMS_WORKERS: "2"
+  ORBITCU_S5P_WORKERS: "2"                # 2 vCPU / 4 GiB VM: fewer parallel downloads, lower memory peak
+  ORBITCU_IMAGE_SCORES_WORKERS: "4"
   ORBITCU_RUN_IMAGE_SCORES: "weekly"     # daily | weekly (Mondays) | never
   ORBITCU_IMAGE_SCORES_SENSORS: "sentinel2 landsat"
   ORBITCU_LOCK_STALE_S: "900"            # lock abandoned after 15 min without heartbeat
