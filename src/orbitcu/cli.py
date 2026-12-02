@@ -73,6 +73,12 @@ def cmd_s5p(a):
         orbits.drop(columns="href", errors="ignore").to_parquet(a.out / s.id / "s5p_orbits.parquet")
         print(f"{s.id}: {len(orbits)} orbits, {sum(len(p) for p in parts)} pixels -> {out}")
 
+def cmd_era5_ts(a):
+    from .ingest import era5
+
+    for s in load_sites(ids=a.sites or None):
+        out = era5.retrieve_timeseries(s, a.start, a.end, a.out)
+        print(f"{s.id}: wind time series -> {out}")
 
 def cmd_era5(a):
     from .ingest import era5
@@ -137,7 +143,7 @@ def main(argv=None):
         return statusmap.main(argv[1:])
     p = argparse.ArgumentParser(prog="orbitcu", epilog="also: orbitcu statusmap, sitemap, serve, image-scores, so2-copper, era5-update, activity-index, nowcast-china, trading-signal (see -h of each)")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name, fn in [("firms", cmd_firms), ("optical", cmd_optical), ("s5p", cmd_s5p), ("era5", cmd_era5),
+    for name, fn in [("firms", cmd_firms), ("optical", cmd_optical), ("s5p", cmd_s5p), ("era5", cmd_era5),("era5-ts",cmd_era5_ts),
                      ("s5p-batch", cmd_s5p_batch)]:
         sp = sub.add_parser(name)
         sp.add_argument("--sites", nargs="*", help="site ids (default: all)")

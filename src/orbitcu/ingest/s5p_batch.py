@@ -185,6 +185,9 @@ def ingest_month(sites: list[Site], month: pd.Period, out_dir: Path, workers: in
     if failed:
         # never cache an incomplete month: it would be skipped on the next run
         raise RuntimeError(f"{month}: {failed}/{len(jobs)} orbits failed; month not saved, rerun to retry")
+    if missing and missing == len(jobs):
+     # to not create an empty month marked as complete
+      raise RuntimeError(f"{month}: none of the {len(jobs)} orbit files could be opened; month not saved, rerun to retry")
     if missing:
         log.warning("%s: %d/%d orbit files listed but missing from storage (404), skipped",
                     month, missing, len(jobs))
