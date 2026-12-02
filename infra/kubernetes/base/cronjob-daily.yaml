@@ -1,4 +1,4 @@
-# Daily run (docs/KUBERNETES.md, docs/OPERATIONS.md):
+# Daily run (the report, section Deployment):
 #   1. tools    copy the storage adapter out of the OrbitCu image
 #   2. restore  bring back from durable storage any file missing on the PVC (no-op when intact)
 #   3. pipeline infra/scripts/daily.sh: incremental orbitcu CLI commands, sequential

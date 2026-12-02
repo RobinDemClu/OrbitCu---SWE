@@ -7,7 +7,7 @@ title = "OrbitCu gitleaks configuration"
 useDefault = true
 
 [[allowlists]]
-description = "Placeholders and fake test values (docs/SECURITY.md)"
+description = "Placeholders and fake test values (the report, section Deployment)"
 regexTarget = "match"
 regexes = [
   '''fake0''',              # test_scripts.sh redaction test

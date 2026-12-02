@@ -1,4 +1,4 @@
-# Daily upload of /work to durable storage (docs/STORAGE.md):
+# Daily upload of /work to durable storage (the report, section Deployment):
 #   0. wait    while a daily or backfill run holds the run lock (/work/.orbitcu.lock with a
 #              heartbeat younger than 15 min), so files are never uploaded half-written;
 #              gives up after 90 min (exit 75, Job Failed, reason in the log)

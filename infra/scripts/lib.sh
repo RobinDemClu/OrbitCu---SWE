@@ -1,4 +1,4 @@
-# Shared functions of daily.sh and backfill.sh (docs/OPERATIONS.md). Sourced, not run.
+# Shared functions of daily.sh and backfill.sh (the report, section Deployment). Sourced, not run.
 #
 # A run is a sequence of independent steps. Each step runs one existing orbitcu CLI command;
 # a failing step does not stop the others (their data is still saved), but the run ends with
@@ -25,7 +25,7 @@ utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 # Every line of the run's output (terminal, kubectl logs, logs/*.log uploaded to storage) goes
 # through this filter: the values of the known secrets are replaced by ***. Defence in depth: the
-# CLI already avoids printing them (tested, docs/SECURITY.md), this also covers unexpected errors.
+# CLI already avoids printing them (tested, the report, section Deployment), this also covers unexpected errors.
 SECRET_VARS="FIRMS_MAP_KEY CDSAPI_KEY ORBITCU_NOTIFY_URL PC_SDK_SUBSCRIPTION_KEY"
 redact_stream() {
   SECRET_VARS="$SECRET_VARS" python -u -c '

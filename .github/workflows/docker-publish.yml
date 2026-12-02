@@ -1,4 +1,4 @@
-# Publish the OrbitCu image to GitHub Container Registry (docs/CI_CD.md).
+# Publish the OrbitCu image to GitHub Container Registry (the report, section Deployment).
 #
 #   push to main      -> ghcr.io/<owner>/orbitcu:<commit-sha>  and  :main
 #   tag vX.Y.Z        -> ghcr.io/<owner>/orbitcu:<commit-sha>, :X.Y.Z, :X.Y
@@ -112,7 +112,7 @@ jobs:
             echo "public=yes" >> "$GITHUB_OUTPUT"
           else
             echo "public=no" >> "$GITHUB_OUTPUT"
-            echo "::warning title=GHCR package is private::Anonymous pull of $IMAGE failed. A repository admin can make the package public (GitHub -> Packages -> orbitcu -> Package settings -> Change visibility), or Kubernetes needs a pull secret (docs/KUBERNETES.md section 5.4)."
+            echo "::warning title=GHCR package is private::Anonymous pull of $IMAGE failed. A repository admin can make the package public (GitHub -> Packages -> orbitcu -> Package settings -> Change visibility), or Kubernetes needs a pull secret (the report, section Deployment)."
           fi
 
       - name: Summary

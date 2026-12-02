@@ -1,4 +1,4 @@
-# Manual historical backfill (docs/OPERATIONS.md section 4). NOT in kustomization.yaml: it never
+# Manual historical backfill (the report, section Deployment). NOT in kustomization.yaml: it never
 # runs on a schedule. Edit the image tag and args, then:
 #   kubectl -n orbitcu create -f infra/kubernetes/backfill-job.yaml
 # backfill.sh takes the same lock as the daily run: if one holds it, the other exits with code 75

@@ -1,7 +1,7 @@
-# OrbitCu on Kubernetes, production (docs/KUBERNETES.md)
+# OrbitCu on Kubernetes, production (the report, section Deployment)
 #   kubectl kustomize infra/kubernetes          # render
 #   kubectl apply -k infra/kubernetes           # deploy
-# Secrets are created by hand (docs/SECURITY.md); backfill-job.yaml is started by hand;
+# Secrets are created by hand (the report, section Deployment); backfill-job.yaml is started by hand;
 # test/ is a test overlay with an in-cluster storage emulator (never for real use).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

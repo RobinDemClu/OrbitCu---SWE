@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Phase 10 validation with REAL satellite data on a (local) Kubernetes cluster
-# (docs/OPERATIONS.md section 5, docs/STORAGE.md section 11).
+# (the report, section Deployment).
 #
 # Downloads real Sentinel-2 image scores for one smelter from Microsoft Planetary Computer
 # (public, no key) through the real manifests (test overlay: in-cluster Azurite as storage), then

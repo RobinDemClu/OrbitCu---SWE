@@ -4,7 +4,7 @@
 #   docker run --rm orbitcu:dev --help
 #   docker run --rm --env-file .env -v "$PWD/work:/work" orbitcu:dev statusmap --months 3
 #
-# Details, tests and troubleshooting: docs/DOCKER.md
+# Details: the report, section Deployment
 
 ARG PYTHON_IMAGE=python:3.12-slim-bookworm
 FROM ${PYTHON_IMAGE}
@@ -46,9 +46,9 @@ COPY data/reference/ data/reference/
 RUN pip install -e ".[era5,s5p,emissions]" \
  && pip check
 
-# Storage tools (docs/STORAGE.md): pre-upload check and inventory of /work
+# Storage tools (the report, section Deployment): pre-upload check and inventory of /work
 COPY infra/storage/ infra/storage/
-# Daily pipeline run by the CronJob orbitcu-daily (docs/OPERATIONS.md)
+# Daily pipeline run by the CronJob orbitcu-daily (the report, section Deployment)
 COPY infra/scripts/ infra/scripts/
 
 # Working directory for output/ and cache/ (mount a volume here)

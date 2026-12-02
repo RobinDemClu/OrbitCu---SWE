@@ -1,5 +1,5 @@
 # OPTIONAL weekly backup: copies the durable copy to a SECOND, independent storage
-# (docs/STORAGE.md section 11). NOT in kustomization.yaml: it needs that second storage first.
+# (the report, section Deployment). NOT in kustomization.yaml: it needs that second storage first.
 #
 #   1. Second storage: another Azure account/container, an S3-compatible bucket, ... The backup
 #      remote is defined by rclone environment variables in the Secret orbitcu-backup, e.g. a
@@ -9,7 +9,7 @@
 #        RCLONE_CONFIG_BACKUP_SAS_URL=https://<other-account>.blob.core.windows.net/orbitcu-backup?<sas>
 #      kubectl -n orbitcu create secret generic orbitcu-backup --from-env-file=.env.backup
 #   2. kubectl -n orbitcu apply -f infra/kubernetes/backup-cronjob.yaml   (set the image tag first)
-#   3. Restore from the backup if the primary storage is lost: docs/STORAGE.md section 11.
+#   3. Restore from the backup if the primary storage is lost: the report, section Deployment
 apiVersion: batch/v1
 kind: CronJob
 metadata:

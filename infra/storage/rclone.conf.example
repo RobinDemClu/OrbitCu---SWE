@@ -1,4 +1,4 @@
-# rclone configuration template for OrbitCu durable storage (docs/STORAGE.md).
+# rclone configuration template for OrbitCu durable storage (the report, section Deployment).
 # Copy to rclone.conf (git-ignored), keep ONE remote named "orbitcu-blob" and
 # fill in your values. Never commit rclone.conf.
 #
@@ -7,7 +7,7 @@
 # --- Option A (recommended): Azure Blob Storage, SAS limited to one container ---
 # SAS permissions: read, add, create, write, list (NO delete), HTTPS only, with an expiry date.
 # With a no-delete SAS, run uploads with KEEP_VERSIONS=0 and enable blob versioning on the
-# account: moving old versions to versions/ needs delete permission (tested, docs/STORAGE.md 9).
+# account: moving old versions to versions/ needs delete permission (tested).
 [orbitcu-blob]
 type = azureblob
 sas_url = https://<storage-account>.blob.core.windows.net/orbitcu?<sas-token>

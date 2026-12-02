@@ -8,7 +8,7 @@ What it does (read-only on the data):
 
 1. Opens every Parquet footer, and checks the header bytes of GeoTIFF and
    NetCDF files. A file cut off by a killed write fails this check
-   (docs/INFRASTRUCTURE_AUDIT.md, risk R4).
+   (the report, section Deployment).
 2. Writes the damaged files to an rclone exclude list. `storage_sync.sh upload`
    then skips them, so a damaged local file never replaces a good copy in
    durable storage. Files ending in `.tmp` (unfinished writes) are always
@@ -39,7 +39,7 @@ SITE = r"(?P<site>[A-Z]{2}-[A-Z0-9-]+)"
 MONTH = r"(?P<period>\d{4}-\d{2})"
 
 # (pattern on the path relative to the data folder, tier, source). First match wins.
-# These are the layouts written by the existing CLI (docs/STORAGE.md section 1).
+# These are the layouts written by the existing CLI (the report, section Deployment).
 LAYOUT = [
     (rf"cache/firms_hist/{SITE}/{MONTH}\.parquet", "RAW", "viirs_firms"),
     (rf"cache/firms_hist/{SITE}\.parquet", "RAW", "viirs_firms"),

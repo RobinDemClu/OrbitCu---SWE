@@ -207,13 +207,15 @@ def main(argv=None):
     p.add_argument("--refresh", action="store_true", help="download VIIRS history again")
     p.add_argument("--no-download", action="store_true", help="use the cache only")
     p.add_argument("--workers", type=int, default=6, help="parallel FIRMS requests (default 6)")
+    p.add_argument("--sensor", default="VIIRS_SNPP", choices=["VIIRS_SNPP", "VIIRS_NOAA20"],
+                   help="VIIRS satellite (default S-NPP; NOAA-20 feeds the two-satellite activity index)")
     p.add_argument("--open", action="store_true", help="open the page in the web browser")
     a = p.parse_args(argv)
     start, end = default_months(a.months)
     start, end = a.start or start, a.end or end
     missing = []
     if not a.no_download:
-        missing = fetch_history(a.firms_dir, start, end, refresh=a.refresh, workers=a.workers)
+        missing = fetch_history(a.firms_dir, start, end, refresh=a.refresh, sensor=a.sensor, workers=a.workers)
     data = build_data(a.firms_dir, start, end, a.radius_km)
     if a.json:
         a.json.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")

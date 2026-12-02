@@ -1,5 +1,5 @@
 #!/bin/sh
-# OrbitCu durable storage adapter (docs/STORAGE.md). POSIX sh + rclone.
+# OrbitCu durable storage adapter (the report, section Deployment). POSIX sh + rclone.
 #
 #   storage_sync.sh upload     copy new/changed local files to durable storage
 #   storage_sync.sh restore    copy files missing locally back from durable storage
@@ -103,7 +103,7 @@ case "$cmd" in
     if [ "$rc" -eq 3 ]; then
       # rclone exit code 3 = directory not found: the container/bucket itself does not exist.
       # (An existing but empty container restores nothing and succeeds.)
-      die "container or bucket of '$RCLONE_REMOTE' not found: create it first (docs/STORAGE.md section 9) or fix RCLONE_REMOTE" 3
+      die "container or bucket of '$RCLONE_REMOTE' not found: create it first (the report, section Deployment) or fix RCLONE_REMOTE" 3
     fi
     [ "$rc" -eq 0 ] || die "restore failed (rclone exit code $rc)" "$rc"
     ;;

@@ -16,24 +16,19 @@ CSE 406 Software Engineering term project, team CoPPernicus.
 requirements, architecture, data sources, smelter registry, what has been built,
 how to use the code, difficulties and next steps.
 
-Infrastructure documentation (Docker, Kubernetes, daily automation, storage,
-CI/CD, security) is in [`docs/`](docs/README.md), see
-[Infrastructure](#infrastructure) below.
-
-> Status (20 November 2026): smelter registry done (29 sites), all 5 satellite
-> data sources working, status map available, SO2 emission estimates in
-> progress. Fusion, indices, market data, backtest and dashboard are still to do.
+The containers, the daily runs on Kubernetes and the storage are described in
+the report, section "Deployment: containers and daily runs"; the commands are
+summarised under [Infrastructure](#infrastructure) below.
 
 ## Repository layout
 
 ```
 data/registry/      smelter registry, exclusions, site coordinates
 data/reference/     known events and published output (validation)
-src/orbitcu/        Python package (sites, ingestion, geolocation, status map, SO2)
+src/orbitcu/        Python package (sites, ingestion, status map, SO2, activity index, nowcast, signal)
 tests/              unit tests (no network)
 scripts/            analysis scripts (trading, nowcast, ...)
 docs/latex/         project documentation (LaTeX + PDF)
-docs/*.md           infrastructure documentation (index: docs/README.md)
 Dockerfile, docker/ container image and its pinned dependencies
 .github/            CI/CD workflows and their helper scripts
 infra/kubernetes/   Kubernetes manifests (Kustomize)
@@ -47,7 +42,7 @@ infra/storage/      durable-storage adapter (check, upload, restore, backup)
 pip install -e ".[dev,era5,s5p,emissions]"
 export FIRMS_MAP_KEY=...      # Windows PowerShell: $env:FIRMS_MAP_KEY = "..."
 export CDSAPI_KEY=...         # Windows PowerShell: $env:CDSAPI_KEY = "..."
-pytest                        # 76 tests, no network (needs the extras above)
+pytest                        # unit tests, no network (needs the extras above)
 orbitcu statusmap --open      # interactive smelter status map
 orbitcu sitemap --data <data folder>   # results map (status, events, output, alerts, images, SO2)
 ```
@@ -56,23 +51,9 @@ All commands and options are described in the report, section "Using the code".
 
 ## Infrastructure
 
-> **Status (30 November 2026):** the Docker image, CI, image publishing, the
-> durable-storage adapter with backup, the Kubernetes manifests, the daily
-> automation and the security controls are **implemented and tested**:
->
-> * the pipeline downloaded real Sentinel-2 data inside Kubernetes;
-> * the CI runs on every pull request.
->
-> **Nothing is deployed for real use yet.** That needs three team decisions:
-> an always-on machine, the Azure storage account, and the data-provider keys
-> in a Secret. Runs are still started by hand, and no image is published
-> until the workflow reaches `main`.
->
-> * What exists, what was tested and what remains:
->   [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
-> * The ordered deployment checklist: [`docs/deployment.md`](docs/deployment.md).
-> * The final report (architecture, results, limits, costs, next steps):
->   [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md).
+Nothing is deployed for real use yet. That needs an always-on machine, the
+Azure storage account and the data-provider keys in a Secret (report,
+section "Deployment").
 
 ### Architecture overview
 
@@ -80,16 +61,13 @@ All commands and options are described in the report, section "Using the code".
 GitHub ──CI (tests, image, Kubernetes, security)──► GHCR image ghcr.io/robindemclu/orbitcu:<sha>
                                                           │
 Kubernetes namespace orbitcu                              ▼
-  06:30 UTC CronJob orbitcu-daily : restore missing files ─► daily.sh (incremental orbitcu CLI steps)
+  06:30 UTC CronJob orbitcu-daily : restore missing files ─► daily.sh (downloads, analysis, results map)
   12:00 UTC CronJob orbitcu-upload: check files ─► copy-only upload
   PVC /work (working copy)                    Azure Blob (durable copy) ──weekly──► second storage (backup)
 ```
 
-The application is not changed: the infrastructure runs the existing
-`orbitcu` CLI. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the
-decisions (CronJob rather than Argo, rclone rather than a mount, costs), and
-[`docs/INFRASTRUCTURE_AUDIT.md`](docs/INFRASTRUCTURE_AUDIT.md) for the audit
-of the code it is built on.
+The infrastructure only runs `orbitcu` CLI commands: every step can also be
+run by hand on a laptop.
 
 ### Docker usage
 
@@ -102,8 +80,7 @@ docker run --rm --env-file .env -v "$PWD/work:/work" orbitcu:dev statusmap --mon
 
 Results land in `work/output/` and downloads in `work/cache/` (both
 git-ignored). On Windows PowerShell use `"${PWD}/work:/work"`. The image runs
-as a non-root user, with tini, and contains no data and no key. Details:
-[`docs/DOCKER.md`](docs/DOCKER.md).
+as a non-root user, with tini, and contains no data and no key.
 
 ### CI workflow
 
@@ -116,8 +93,7 @@ as a non-root user, with tini, and contains no data and no key. Details:
 * the Kubernetes manifests (kubeconform and a Kind cluster test);
 * secret scanning (gitleaks) and a workflow-policy check.
 
-There are no secrets in CI and every action is SHA-pinned. Details:
-[`docs/CI_CD.md`](docs/CI_CD.md).
+There are no secrets in CI and every action is SHA-pinned.
 
 ### Container image location
 
@@ -126,7 +102,6 @@ deploy), `:X.Y.Z` / `:X.Y` for release tags `vX.Y.Z`, and `:main`. There is no
 `latest`. The image is published by
 [`docker-publish.yml`](.github/workflows/docker-publish.yml) after the full CI
 passes on `main` or on a release tag. **None is published yet.**
-[Naming and release steps](docs/CI_CD.md#image-naming-convention).
 
 ### Kubernetes setup
 
@@ -140,17 +115,31 @@ Plain manifests and Kustomize in [`infra/kubernetes/`](infra/kubernetes/):
 * `test/`: an overlay with an in-cluster storage emulator, and the
   end-to-end tests.
 
-Details: [`docs/KUBERNETES.md`](docs/KUBERNETES.md).
 
 ### Daily scheduling
 
 `orbitcu-daily` runs at **06:30 UTC** with `concurrencyPolicy: Forbid`, up to
-3 attempts and a 4 h limit. Each source is an independent step: FIRMS status
-map, Sentinel-5P, and weekly Sentinel-2/Landsat image scores. Steps are
-incremental, take a run lock, write a JSON summary, and can post failures to
-a chat webhook. `orbitcu-upload` runs at **12:00 UTC**. Historical backfills
-run separately with [`backfill.sh`](infra/scripts/backfill.sh). Details:
-[`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+3 attempts and a 4 h limit. Each step is independent, so one failing source
+does not stop the others:
+
+| Step | Command | What it does |
+|---|---|---|
+| `firms`, `firms-noaa20` | `statusmap` | VIIRS night heat from the two satellites |
+| `s5p` | `s5p-batch` | Sentinel-5P SO2 pixels around each smelter |
+| `images` | `image-scores` | Sentinel-2 / Landsat heat score per image (Mondays) |
+| `era5` | `era5-update` | ERA5 wind and cloud cover at each smelter, new days only |
+| `so2` | `so2-copper` | SO2 emission per month and copper estimate (Mondays) |
+| `index` | `activity-index` | weekly running/stopped status, activity index, dated stops |
+| `nowcast` | `nowcast-china` | China output estimate for months not yet published |
+| `signal` | `trading-signal` | weekly position of the trading candidate |
+| `map` | `sitemap` | results map rebuilt from the updated results |
+
+`index`, `nowcast`, `signal` and `map` work on the results folder
+`/work/results` (a copy of the project data folder, kept by the durable
+storage); they add the new days and recompute the recent weeks only. Market
+prices and official statistics are still updated by hand. Steps take a run
+lock, write a JSON summary, and can post failures to a chat webhook. `orbitcu-upload` runs at **12:00 UTC**. Historical backfills
+run separately with [`backfill.sh`](infra/scripts/backfill.sh).
 
 ### Storage architecture
 
@@ -165,7 +154,7 @@ run separately with [`backfill.sh`](infra/scripts/backfill.sh). Details:
 
 Tested against the Azure Blob emulator, including the loss of the whole
 primary storage. **The Azure account and the second storage are not created
-yet.** Details: [`docs/STORAGE.md`](docs/STORAGE.md).
+yet.**
 
 ### Secrets configuration
 
@@ -176,14 +165,13 @@ yet.** Details: [`docs/STORAGE.md`](docs/STORAGE.md).
 * in Kubernetes, in Secrets created from git-ignored files.
 
 They are never in Git, images, CI or logs; pipeline logs are redacted.
-Details, rotation and incident steps: [`docs/SECURITY.md`](docs/SECURITY.md).
 
 ### Local testing instructions
 
 No key and no cloud account are needed:
 
 ```bash
-pytest                                                     # 76 tests
+pytest                                                     # unit tests
 docker build -t orbitcu:dev . && bash .github/scripts/docker_smoke_test.sh orbitcu:dev
 bash infra/storage/test_storage_roundtrip.sh orbitcu:dev   # storage + backup (Azure Blob emulator)
 kind create cluster --name orbitcu-test
@@ -192,24 +180,26 @@ bash infra/kubernetes/test/test_cluster.sh                 # manifests on a real
 bash infra/kubernetes/test/validate_phase10.sh             # real satellite data, backup, disaster recovery
 ```
 
-Set-up of Python, Docker and Kind: [`docs/ENVIRONMENT_SETUP.md`](docs/ENVIRONMENT_SETUP.md).
-
 ### Deployment instructions
 
-The ordered checklist, from the team decisions to the first daily run, is
-[`docs/deployment.md`](docs/deployment.md): publish the image, create the
-storage, prepare a k3s machine, create the Secrets, `kubectl apply -k
-infra/kubernetes`, run the first Job, then enable the backup.
+In order: publish the image (merge to `main`), create the Azure storage and
+upload the data the team already has (including the results folder), install
+k3s on an always-on machine, create the Secrets `orbitcu-credentials` (keys)
+and `orbitcu-storage` (`rclone.conf`) from git-ignored files, set the image
+tag with `kustomize edit set image`, `kubectl apply -k infra/kubernetes`,
+start a first run with
+`kubectl -n orbitcu create job --from=cronjob/orbitcu-daily first-run`, then
+enable the weekly backup.
 
 ### Troubleshooting
 
-| Symptom | See |
+| Symptom | What to check |
 |---|---|
-| `FileNotFoundError ... smelter_sites.csv`, scipy missing for `pytest`, `libexpat` | [`docs/OPERATIONS.md`](docs/OPERATIONS.md#7-troubleshooting) |
-| A daily Job `Failed`: `partial`, `locked` (exit 75), missing key | [`docs/OPERATIONS.md`](docs/OPERATIONS.md#22-results-exit-codes-and-where-to-look) |
-| Storage: "object count went DOWN", a damaged file, storage lost | [`docs/STORAGE.md`](docs/STORAGE.md#112-recovery-runbooks) |
-| Image build or run problems | [`docs/DOCKER.md`](docs/DOCKER.md#8-troubleshooting) |
-| CI failures | [`docs/CI_CD.md`](docs/CI_CD.md#if-ci-fails) |
+| A daily Job `Failed` | `kubectl -n orbitcu logs job/<name> -c pipeline`: the summary table names the failed step; `/work/logs/last-daily.json` has the same |
+| Run status `partial` (exit 3) | a source reported gaps (`SKIPPED`, missing orbits, FIRMS quota): the next run retries them |
+| Exit 75 `locked` | another run or a backfill holds `/work/.orbitcu.lock`; a lock without heartbeat for 15 min is taken over |
+| `era5` step partial | the CDS refused queued requests: lower `ORBITCU_ERA5_WORKERS` |
+| Storage "object count went DOWN" | the upload stops on purpose; restore from `versions/` or the backup |
 
 ## Team
 
