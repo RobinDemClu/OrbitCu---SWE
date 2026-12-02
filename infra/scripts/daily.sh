@@ -8,7 +8,8 @@
 # reported gaps), 1 a step failed, 75 another run holds the lock, 143 terminated.
 #
 # Settings (ConfigMap orbitcu-config):
-#   ORBITCU_STEPS              firms s5p images   steps to run (subset allowed)
+#   ORBITCU_STEPS              firms s5p images map   steps to run (subset allowed)
+#   ORBITCU_RESULTS_DIR        results            folder read by the results map (map step)
 #   ORBITCU_STATUSMAP_MONTHS   12                 months covered by the status map
 #   ORBITCU_SITES              (all)              site ids for s5p-batch and image-scores
 #   ORBITCU_RUN_IMAGE_SCORES   weekly             daily | weekly (Mondays) | never
@@ -30,7 +31,7 @@ first="$(date -u -d "${month_start} -$(( ${ORBITCU_STATUSMAP_MONTHS:-12} - 1 )) 
 day="$(date -u -d "$TODAY" +%-d)"
 dow="$(date -u -d "$TODAY" +%u)"   # 1 = Monday
 year="$(date -u -d "$TODAY" +%Y)"
-steps=" ${ORBITCU_STEPS:-firms s5p images} "
+steps=" ${ORBITCU_STEPS:-firms s5p images map} "
 sites=()
 [ -n "${ORBITCU_SITES:-}" ] && read -r -a sites <<< "--sites ${ORBITCU_SITES}"
 echo "[daily] current month $cur, previous $prev, steps:${steps}"
@@ -70,6 +71,19 @@ if [[ "$steps" == *" images "* ]]; then
         --out output/image_scores --workers "${ORBITCU_IMAGE_SCORES_WORKERS:-8}" "${sites[@]}"
   else
     not_run images skipped "not due today (ORBITCU_RUN_IMAGE_SCORES=${ORBITCU_RUN_IMAGE_SCORES:-weekly})"
+  fi
+fi
+
+# 4. Results map (orbitcu sitemap) -> output/carte_statut_fonderies.html
+#    Reads result files only (activity index, production estimates, image scores, SO2, trading)
+#    from ORBITCU_RESULTS_DIR. Those files are made by scripts/ (not automated yet) and reach
+#    /work through durable storage (restore step); the map is skipped while the folder is absent.
+if [[ "$steps" == *" map "* ]]; then
+  results="${ORBITCU_RESULTS_DIR:-results}"
+  if [ -d "$results/activity_index" ]; then
+    step map sitemap --data "$results" --out output/carte_statut_fonderies.html
+  else
+    not_run map skipped "no results folder $results/activity_index (copy the project data folder there)"
   fi
 fi
 
