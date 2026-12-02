@@ -45,7 +45,8 @@ allev = np.vstack([ev[c] for c in LEGS]); m = allev.mean(0) * 100; cum = np.cums
 se = allev.std(0) / np.sqrt(len(allev)) * 100
 say(f"   week after change (0 = first Monday): mean signed return in percent (all legs pooled, n={len(allev)}), cumulative")
 for h in range(H): say(f"   {h:2d} {m[h]:+.3f} (se {se[h]:.3f})  cum {cum[h]:+.2f}  | JP {np.cumsum(ev['JP'].mean(0))[h]*100:+.2f} KR {np.cumsum(ev['KR'].mean(0))[h]*100:+.2f} IN {np.cumsum(ev['IN'].mean(0))[h]*100:+.2f}")
-pd.DataFrame({"week": range(H), "pooled_cum": cum, "JP": np.cumsum(ev["JP"].mean(0)) * 100, "KR": np.cumsum(ev["KR"].mean(0)) * 100, "IN": np.cumsum(ev["IN"].mean(0)) * 100}).round(3).to_csv(cs.OUTC + "three_country_event_time.csv", index=False)
+cse = np.cumsum(allev, axis=1).std(0) / np.sqrt(len(allev)) * 100
+pd.DataFrame({"week": range(H), "pooled_cum": cum, "pooled_cum_se": cse, "JP": np.cumsum(ev["JP"].mean(0)) * 100, "KR": np.cumsum(ev["KR"].mean(0)) * 100, "IN": np.cumsum(ev["IN"].mean(0)) * 100}).round(3).to_csv(cs.OUTC + "three_country_event_time.csv", index=False)
 
 say("\n== C. Delay")
 for dl in [0, 1, 2, 3, 4, 5, 6]:
