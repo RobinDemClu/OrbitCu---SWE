@@ -117,10 +117,22 @@ def main(argv=None):
     if argv[:1] == ["sitemap"]:
         from . import sitemap
         return sitemap.main(argv[1:])
+    if argv[:1] == ["era5-update"]:
+        from . import analysis
+        return analysis.main_era5(argv[1:])
+    if argv[:1] == ["activity-index"]:
+        from . import analysis
+        return analysis.main_index(argv[1:])
+    if argv[:1] == ["nowcast-china"]:
+        from . import analysis
+        return analysis.main_nowcast(argv[1:])
+    if argv[:1] == ["trading-signal"]:
+        from . import analysis
+        return analysis.main_signal(argv[1:])
     if argv[:1] == ["statusmap"]:
         from . import statusmap
         return statusmap.main(argv[1:])
-    p = argparse.ArgumentParser(prog="orbitcu", epilog="also: orbitcu statusmap [--open], orbitcu sitemap --data DIR (see -h of each)")
+    p = argparse.ArgumentParser(prog="orbitcu", epilog="also: orbitcu statusmap, sitemap, image-scores, so2-copper, era5-update, activity-index, nowcast-china, trading-signal (see -h of each)")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, fn in [("firms", cmd_firms), ("optical", cmd_optical), ("s5p", cmd_s5p), ("era5", cmd_era5),
                      ("s5p-batch", cmd_s5p_batch)]:

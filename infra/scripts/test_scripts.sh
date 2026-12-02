@@ -49,19 +49,24 @@ run() {  # run SCRIPT [args...] with the current environment; sets W (workdir), 
 status_of() { python -c "import json,sys; s=json.load(open('$SUM')); print({x['name']:x['status'] for x in s['steps']}.get('$1','-'))"; }
 field() { python -c "import json; print(json.load(open('$SUM'))['$1'])"; }
 
-export FIRMS_MAP_KEY=dummy
+export FIRMS_MAP_KEY=dummy CDSAPI_KEY=dummy
 
 echo "== daily.sh"
 ORBITCU_DRY_RUN=1 run daily.sh
 check "dry run: exit 0, no command executed" '[ $RC -eq 0 ] && [ ! -s "$CALLS" ]'
-check "dry run: JSON summary written with status ok and 3 documented placeholders" \
-  '[ "$(field status)" = ok ] && [ "$(python -c "import json;print(len(json.load(open(\"$SUM\"))[\"not_automated\"]))")" = 3 ]'
+check "dry run: JSON summary written with status ok and 2 documented placeholders (prices, official statistics)" \
+  '[ "$(field status)" = ok ] && [ "$(python -c "import json;print(len(json.load(open(\"$SUM\"))[\"not_automated\"]))")" = 2 ]'
 
 ORBITCU_TODAY=2026-12-02 run daily.sh
 check "2 Dec (Wednesday): previous month refreshed first, status map 2025-12..2026-12, exit 0" \
   '[ $RC -eq 0 ] && grep -q "^statusmap --start 2026-11 --end 2026-11 --refresh" "$CALLS" && grep -q "^statusmap --start 2026-01 --end 2026-12" "$CALLS"'
 check "2 Dec: s5p-batch on 2026-11..2026-12; image scores not due (weekly, not Monday)" \
   'grep -q "^s5p-batch --start 2026-11 --end 2026-12" "$CALLS" && ! grep -q "^image-scores" "$CALLS" && [ "$(status_of images)" = skipped ]'
+
+check "2 Dec: NOAA-20 heat for 2026-11..2026-12 with refresh, into its own cache" \
+  'grep -q "^statusmap --sensor VIIRS_NOAA20 --start 2026-11 --end 2026-12 --refresh --firms-dir cache/firms_hist_noaa20" "$CALLS"'
+check "2 Dec: ERA5 point series updated from ORBITCU_ERA5_START; SO2 fit not due (weekly)" \
+  'grep -q "^era5-update --out output --start 2022-01-01" "$CALLS" && ! grep -q "^so2-copper" "$CALLS" && [ "$(status_of so2)" = skipped ]'
 
 ORBITCU_TODAY=2027-01-04 run daily.sh
 check "4 Jan 2027 (Monday): image scores 2026..2027 (previous year still open), refresh of 2026-12" \
@@ -73,18 +78,34 @@ check "30 Nov (Monday): no refresh step; image scores 2026 only" \
 check "ORBITCU_SITES passed to s5p-batch and image-scores, not to statusmap (which has no --sites)" \
   'grep -q "^s5p-batch .*--sites PL-GLOGOW DE-HAMBURG" "$CALLS" && grep -q "^image-scores .*--sites PL-GLOGOW DE-HAMBURG" "$CALLS" && ! grep -q "^statusmap .*--sites" "$CALLS"'
 
+CDSAPI_KEY= ORBITCU_TODAY=2026-11-11 run daily.sh
+check "no CDS key: era5 step failed, the other steps still run, exit 1" \
+  '[ $RC -eq 1 ] && [ "$(status_of era5)" = failed ] && ! grep -q "^era5-update" "$CALLS" && grep -q "^s5p-batch" "$CALLS"'
+
+STUB_era5_update=skipped ORBITCU_TODAY=2026-11-11 run daily.sh
+check "era5-update reports SKIPPED sites (CDS queue full): step partial, run exit 3" '[ $RC -eq 3 ] && [ "$(status_of era5)" = partial ]'
+
+n=$((n + 1)); W="$T/w$n"; mkdir -p "$W/output/s5p_batch" "$W/output/era5_ts"; : > "$W/output/s5p_batch/2026-11.parquet"; CALLS="$W/calls.txt"; : > "$CALLS"
+ORBITCU_TODAY=2026-11-30 STUB_CALLS="$CALLS" ORBITCU_WORKDIR="$W" bash "$HERE/daily.sh" > "$W/out.txt" 2>&1; RC=$?; SUM="$(ls "$W"/logs/runs/*.json | head -1)"
+check "30 Nov (Monday) with SO2 pixels and ERA5 wind on disk: SO2 fit runs after era5, step ok" \
+  '[ $RC -eq 0 ] && grep -q "^so2-copper --data output --out output/so2_copper" "$CALLS" && [ "$(grep -n "^era5-update" "$CALLS" | cut -d: -f1)" -lt "$(grep -n "^so2-copper" "$CALLS" | cut -d: -f1)" ]'
+ORBITCU_TODAY=2026-11-30 run daily.sh
+check "30 Nov without SO2 pixels on disk: SO2 step skipped, not failed" '[ "$(status_of so2)" = skipped ] && ! grep -q "^so2-copper" "$CALLS"'
+
 FIRMS_MAP_KEY= ORBITCU_TODAY=2026-11-30 run daily.sh
 check "no FIRMS key: firms step failed, s5p and images still run, exit 1" \
   '[ $RC -eq 1 ] && [ "$(status_of firms)" = failed ] && grep -q "^s5p-batch" "$CALLS" && grep -q "^image-scores" "$CALLS"'
 
 ORBITCU_TODAY=2026-11-11 run daily.sh
-check "no results folder: map step skipped (not failed), no sitemap call, exit 0" \
-  '[ $RC -eq 0 ] && [ "$(status_of map)" = skipped ] && ! grep -q "^sitemap" "$CALLS"'
+check "no results folder: index, nowcast, signal and map skipped (not failed), none called, exit 0" \
+  '[ $RC -eq 0 ] && [ "$(status_of map)" = skipped ] && [ "$(status_of index)" = skipped ] && [ "$(status_of nowcast)" = skipped ] && [ "$(status_of signal)" = skipped ] && ! grep -Eq "^(sitemap|activity-index|nowcast-china|trading-signal)" "$CALLS"'
 
 n=$((n + 1)); W="$T/w$n"; mkdir -p "$W/results/activity_index"; CALLS="$W/calls.txt"; : > "$CALLS"
 ORBITCU_TODAY=2026-11-11 STUB_CALLS="$CALLS" ORBITCU_WORKDIR="$W" bash "$HERE/daily.sh" > "$W/out.txt" 2>&1; RC=$?; SUM="$(ls "$W"/logs/runs/*.json | head -1)"
 check "results folder present: results map rebuilt from it into output/, step ok" \
   '[ $RC -eq 0 ] && grep -q "^sitemap --data results --out output/carte_statut_fonderies.html" "$CALLS" && [ "$(status_of map)" = ok ]'
+check "results folder present: index, nowcast and signal update it, in that order, before the map" \
+  '[ "$(grep -Eo "^(activity-index|nowcast-china|trading-signal|sitemap)" "$CALLS" | tr "\n" " ")" = "activity-index nowcast-china trading-signal sitemap " ] && grep -q "^activity-index --results results --firms-dir cache/firms_hist --firms-dir-noaa20 cache/firms_hist_noaa20 --tcc-dir output/era5_tcc" "$CALLS"'
 
 STUB_statusmap=partial ORBITCU_TODAY=2026-11-11 run daily.sh
 check "statusmap reports missing site-months but exits 0: step partial, run exit 3" \

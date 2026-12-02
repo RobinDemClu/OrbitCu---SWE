@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OrbitCu historical backfill, separate from the daily run (docs/OPERATIONS.md section 4).
+# OrbitCu historical backfill, separate from the daily run (the report, section Deployment).
 #
 #   backfill.sh firms  2019-01 2026-10     VIIRS months   -> statusmap (cache/firms_hist)
 #   backfill.sh s5p    2022-01 2026-10     Sentinel-5P    -> s5p-batch (output/s5p_batch)

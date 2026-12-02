@@ -1,6 +1,6 @@
 # MANUAL disaster recovery: the primary storage is lost (account deleted, container purged).
 # Refills the PVC from the SECOND storage (backup-cronjob.yaml), then the normal upload rebuilds
-# the (new) primary storage from the PVC (docs/STORAGE.md section 11, docs/OPERATIONS.md section 6).
+# the (new) primary storage from the PVC (the report, section Deployment).
 #
 #   kubectl -n orbitcu patch cronjob orbitcu-daily -p '{"spec":{"suspend":true}}'
 #   kubectl -n orbitcu create -f infra/kubernetes/restore-from-backup-job.yaml   (set the image tag first)

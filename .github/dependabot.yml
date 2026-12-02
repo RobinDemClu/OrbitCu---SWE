@@ -1,4 +1,4 @@
-# Keeps the SHA-pinned GitHub Actions up to date (docs/CI_CD.md).
+# Keeps the SHA-pinned GitHub Actions up to date (the report, section Deployment).
 # Dependabot opens at most a few PRs per month into developpement; each PR
 # runs CI before anyone merges it. (The Docker base image is a floating
 # 3.12-slim tag set through ARG PYTHON_IMAGE, so it is not managed here.)

@@ -90,7 +90,7 @@ k rollout status deployment/azurite --timeout=180s > /dev/null && pass "Azurite 
   && pass "orbitcu-daily: Forbid, 30 6 * * *, Etc/UTC" || fail "orbitcu-daily schedule/concurrency"
 [ "$(k get cronjob orbitcu-upload -o jsonpath='{.spec.concurrencyPolicy} {.spec.schedule} {.spec.timeZone}')" = "Forbid 0 12 * * * Etc/UTC" ] \
   && pass "orbitcu-upload: Forbid, 0 12 * * *, Etc/UTC" || fail "orbitcu-upload schedule/concurrency"
-# the storage container must exist before the first restore (docs/STORAGE.md section 9)
+# the storage container must exist before the first restore (the report, section Deployment)
 k delete job mkcontainer --ignore-not-found > /dev/null
 $KUBECTL -n "$NS" apply -f - > /dev/null <<'EOF'
 apiVersion: batch/v1
@@ -130,8 +130,8 @@ k delete job show-summary --ignore-not-found > /dev/null
 # The step list depends on the date (firms-refresh on days 1-5 of a month, image scores on Mondays):
 # check the steps that always exist, and that every step is ok or skipped (not due today).
 run_job show-summary "python -c \"import json; s=json.load(open('/work/logs/last-daily.json')); st={x['name']: x['status'] for x in s['steps']}; print('SUMMARY', s['status'], s['dry_run'], all(k in st for k in ('firms','s5p','images')), all(v in ('ok','skipped') for v in st.values()), len(s['not_automated']))\""
-[ "$(wait_job show-summary 120)" = Complete ] && k logs job/show-summary | grep -q "SUMMARY ok True True True 3" \
-  && pass "run summary logs/last-daily.json on the PVC: status ok, steps firms + s5p + images (ok or not due today), 3 documented placeholders" || fail "run summary on the PVC"
+[ "$(wait_job show-summary 120)" = Complete ] && k logs job/show-summary | grep -q "SUMMARY ok True True True 2" \
+  && pass "run summary logs/last-daily.json on the PVC: status ok, steps firms + s5p + images (ok or not due today), 2 documented placeholders" || fail "run summary on the PVC"
 
 step "1b. The run lock works across pods"
 k delete job hold-lock --ignore-not-found > /dev/null

@@ -1,7 +1,7 @@
 # Pinned runtime dependencies of the OrbitCu Docker image (Python 3.12, Linux).
 # Resolved from pyproject.toml extras [era5,s5p,emissions] on 2026-11-27.
 # Used only by the Dockerfile; local installs still use pyproject.toml.
-# Regenerate (see docs/DOCKER.md, section "Updating dependencies"):
+# Regenerate (the report, section Deployment):
 #   docker run --rm --entrypoint pip orbitcu:dev freeze --exclude-editable > docker/requirements.lock
 #   (after a build with --build-arg LOCK=none), then restore this header.
 affine==3.0.1

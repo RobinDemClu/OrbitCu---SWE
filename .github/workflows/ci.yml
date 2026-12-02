@@ -1,4 +1,4 @@
-# OrbitCu continuous integration (docs/CI_CD.md).
+# OrbitCu continuous integration (the report, section Deployment).
 # Runs the existing pytest suite and checks that the Docker image builds and works.
 # No secrets are used: the tests are offline and the image is not pushed here.
 name: CI

@@ -6,7 +6,7 @@
 #
 # Needs Docker. ORBITCU_IMAGE defaults to orbitcu:dev (build it first). Images can
 # be overridden with RCLONE_IMAGE and AZURITE_IMAGE (for example a registry mirror).
-# Run by CI (.github/workflows/ci.yml, job "docker") and documented in docs/STORAGE.md.
+# Run by CI (.github/workflows/ci.yml, job "docker"); described in the report, section Deployment.
 set -Eeuo pipefail
 
 ORBITCU_IMAGE="${1:-${ORBITCU_IMAGE:-orbitcu:dev}}"

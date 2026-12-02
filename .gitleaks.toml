@@ -7,7 +7,7 @@ title = "OrbitCu gitleaks configuration"
 useDefault = true
 
 [[allowlists]]
-description = "Placeholders and fake test values (docs/SECURITY.md)"
+description = "Placeholders and fake test values (the report, section Deployment)"
 regexTarget = "match"
 regexes = [
   '''fake0''',              # test_scripts.sh redaction test
@@ -15,4 +15,5 @@ regexes = [
   '''dummy-not-a-key''',    # cluster and smoke tests
   '''replace-with-''',      # .env.example, secret.example.yaml
   '''FIRMS_MAP_KEY= ''',    # tests that unset the key
+  '''CDSAPI_KEY= ''',       # tests that unset the key
 ]

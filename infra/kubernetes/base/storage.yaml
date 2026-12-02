@@ -1,5 +1,5 @@
 # Working copy of /work (output/, cache/, logs/). The durable copy is object
-# storage (docs/STORAGE.md): losing this volume costs a restore, not data.
+# storage (the report, section Deployment): losing this volume costs a restore, not data.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

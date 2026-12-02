@@ -1,14 +1,17 @@
 # Non-secret settings. Keys (FIRMS_MAP_KEY, CDSAPI_KEY) are in the Secret
-# orbitcu-credentials, the storage credential in orbitcu-storage (docs/SECURITY.md).
+# orbitcu-credentials, the storage credential in orbitcu-storage (the report, section Deployment).
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: orbitcu-config
 data:
-  # daily pipeline and backfills (infra/scripts/daily.sh, backfill.sh, lib.sh; docs/OPERATIONS.md)
+  # daily pipeline and backfills (infra/scripts/daily.sh, backfill.sh, lib.sh; the report, section Deployment)
   ORBITCU_WORKDIR: /work
-  ORBITCU_STEPS: "firms s5p images map"  # steps of the daily run (subset allowed)
-  ORBITCU_RESULTS_DIR: "results"         # map step: result files under /work/results (skipped if absent)
+  ORBITCU_STEPS: "firms firms-noaa20 s5p images era5 so2 index nowcast signal map"  # subset allowed
+  ORBITCU_RESULTS_DIR: "results"         # stored results under /work/results (index/nowcast/signal/map skipped if absent)
+  ORBITCU_ERA5_START: "2022-01-01"       # first day of the ERA5 wind and cloud series
+  ORBITCU_ERA5_WORKERS: "2"              # the CDS refuses too many queued requests per user
+  ORBITCU_RUN_SO2: "weekly"              # daily | weekly (Mondays) | never
   ORBITCU_SITES: ""                      # empty = all sites (s5p-batch and image-scores only)
   ORBITCU_STATUSMAP_MONTHS: "12"
   ORBITCU_FIRMS_WORKERS: "4"
@@ -19,7 +22,7 @@ data:
   ORBITCU_LOCK_STALE_S: "900"            # lock abandoned after 15 min without heartbeat
   ORBITCU_NOTIFY_ON: "failure"           # failure | always (needs ORBITCU_NOTIFY_URL in the Secret)
   ORBITCU_DRY_RUN: "0"                   # "1": print the CLI commands, run none
-  # durable storage (infra/storage/storage_sync.sh, docs/STORAGE.md)
+  # durable storage (infra/storage/storage_sync.sh, the report, section Deployment)
   RCLONE_CONFIG: /config/rclone.conf
   RCLONE_REMOTE: "orbitcu-blob:orbitcu"
   DATASET: "work"

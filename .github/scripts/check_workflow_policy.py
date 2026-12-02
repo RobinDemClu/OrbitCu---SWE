@@ -1,4 +1,4 @@
-"""Check the security rules of the GitHub Actions workflows (docs/SECURITY.md, docs/CI_CD.md).
+"""Check the security rules of the GitHub Actions workflows (the report, section Deployment).
 
     python .github/scripts/check_workflow_policy.py .github/workflows/*.yml
 
