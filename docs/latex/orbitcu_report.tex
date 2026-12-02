@@ -890,24 +890,16 @@ Six of the eight requirements of the project proposal are met. What is missing i
 \caption{The eight requirements of the project.}\label{tab:req}
 \end{table}
 
-\subsection{What comes next}
-Only three tasks are needed to finish the project; they are listed in Table~\ref{tab:next}.
+\subsection{What could be improved}
+The project is complete, and the system works end to end. Several improvements would make it more useful, from the closest to the furthest.
 
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\textwidth}{@{}c X >{\raggedright\arraybackslash}p{3.0cm}@{}}
-\toprule
-\textbf{\#} & \textbf{Task} & \textbf{Owner}\\
-\midrule
-1 & Deploy the daily runs (always-on machine, Azure storage account, data keys), then give the combine and test jobs a command so they run daily too (requirement 2) & Baptiste\\
-2 & Publish the results page online after each daily run; it is already rebuilt by the daily job (requirement 8) & Robin\\
-3 & Choose the thirtieth smelter and Manyar's capacity (requirement 1) & Baptiste\\
-\bottomrule
-\end{tabularx}
-\caption{Remaining work.}\label{tab:next}
-\end{table}
+\textbf{Trade the strategy live.} The first step is to run the cable-maker rule with real money, with small positions at first and exactly as it is fixed in the repository, and to compare its live results with the backtest. About two positions a year are expected, so a fair verdict needs about two years of trading.
 
-Beyond the project, the natural next step is to trade the cable-maker rule live, with small positions at first, exactly as fixed in the repository. The results also point to a few research ideas, none of which is needed for the requirements: a start-up rule for new plants (Sections~\ref{sec:production} and~\ref{sec:nowcast}), more published output figures to test more shutdowns, treatment charges and cathode premiums from a paid source for the trading question, and Japanese customs data on Chilean concentrate to test the mechanism behind the candidate rule.
+\textbf{Run the system every day without help.} The daily jobs are built and tested in containers but still started by hand. Deploying them on an always-on machine with an Azure storage account, and publishing the results page online after each run, would turn the system into a service that updates itself (requirements 2 and 8). The thirtieth smelter of the list also remains to be chosen.
+
+\textbf{Better estimates.} Three gaps are known. Heat catches shutdowns but not start-ups, so a rule for new plants (Sections~\ref{sec:production} and~\ref{sec:nowcast}) would help, as at Kamoa or Southwest Copper. More published output figures would test the estimates on more shutdowns than the few seen so far. Watching more Chinese capacity would improve the nowcast, which today rests on about a third of Chinese output.
+
+\textbf{Better trading research.} The prices most directly tied to smelters, treatment charges and cathode premiums, have no free history; a paid source would allow the most natural trading test that could not be done. Japanese customs data on imports of Chilean concentrate would test the mechanism we propose for the candidate strategy, and the rule should be checked on new events as they occur.
 
 % =====================================================================
 \appendix
