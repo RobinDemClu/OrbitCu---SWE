@@ -28,6 +28,7 @@ say(f"   weeks where one is missing and not the other: {len(nan_diff)}" + (f" ({
 Q3, W3, _ = port(s3); Q3 = Q3.loc[idx]
 say(f"   EW SR without Kamoa {sr(Q3.EW):.2f}; difference of cumulative return {100*(P.EW.sum()-Q3.EW.sum()):+.2f} pts, of which 2026 {100*(P.EW.loc['2026'].sum()-Q3.EW.loc['2026'].sum()):+.2f}, 2025 {100*(P.EW.loc['2025'].sum()-Q3.EW.loc['2025'].sum()):+.2f}")
 say(f"   EW SR to end-2024 with/without Kamoa: {sr(P.EW.loc[:'2024']):.2f} / {sr(Q3.EW.loc[:'2024']):.2f}; legs without Kamoa JP {sr(Q3.JP):.2f} KR {sr(Q3.KR):.2f} IN {sr(Q3.IN):.2f}")
+say(f"   EW SR to end-2025 with/without Kamoa: {sr(P.EW.loc[:'2025']):.2f} / {sr(Q3.EW.loc[:'2025']):.2f}; 2026 without Kamoa (%): " + ", ".join(f"{c} {Q3[c].loc['2026'].sum()*100:.1f}" for c in ["JP", "KR", "IN", "EW"]))
 
 say("\n== B. Event time: mean basket-minus-index return, signed by the new direction, after each change of sign of z")
 zs = ps.transforms(x0)["chg8"].rolling(4, min_periods=1).mean(); zs = np.sign(T.to_trade_dates(zs, 0).reindex(idxW))
@@ -112,8 +113,10 @@ for N in [69, 1280, 18432]:
     say(f"   N {N:6d}: expected best Sharpe under the null {e1:.2f}; DSR Japan {a:.3f}, portfolio {b:.3f}")
 say(f"   (spread of trial Sharpes {sd_ann:.2f})")
 
-say("\n== I. Per-decision t-statistic (EW P&L summed between changes of sign of z)")
-dec = (zs.loc[idx] != zs.loc[idx].shift()).cumsum(); g = P.EW.groupby(dec.values).sum(); g = g[g != 0]
+say("\n== I. Per-decision t-statistic (P&L summed over each decision period)")
+zd = np.sign(T.to_trade_dates(ps.transforms(x0)["chg8"].rolling(4, min_periods=1).mean(), 1).reindex(idxW)).loc[idx].replace(0, np.nan).ffill()
+say(f"   changes between positive and negative z (zero or undefined weeks carried with the previous direction): {int(((zd != zd.shift()) & zd.notna() & zd.shift().notna()).sum())}")
+dec = (zd != zd.shift()).cumsum(); g = P.EW.groupby(dec.values).sum(); g = g[g != 0]
 say(f"   {len(g)} decision periods with P&L; mean {g.mean()*100:.2f}%, t {g.mean()/g.std()*np.sqrt(len(g)):.2f}, share positive {np.mean(g>0):.0%}")
 gj = P.JP.groupby(dec.values).sum(); gj = gj[gj != 0]; say(f"   Japan: {len(gj)} periods, t {gj.mean()/gj.std()*np.sqrt(len(gj)):.2f}, share positive {np.mean(gj>0):.0%}")
 
@@ -139,4 +142,20 @@ def lo_ew(x):
     return sr(sum(out) / 3)
 rg = np.random.default_rng(5); PLO = np.array([lo_ew(pd.Series(np.roll(x0.values, int(rg.integers(52, 520))), index=x0.index)) for _ in range(200)])
 say(f"   200 rotated placebos: median {np.nanmedian(PLO):.2f}, 95th pct {np.nanpercentile(PLO,95):.2f}, max {np.nanmax(PLO):.2f}; share >= real {np.mean(PLO >= sr(LO.EW)):.3f}")
+say("\n== M. Conservative combination: no Kamoa, JP 10 bp, KR/IN 40 bp, borrow 3%/yr, Korean ban, no Indian shorts")
+x_keep = x0; x0 = s3; Qc = impl(); x0 = x_keep
+say(f"   EW SR {sr(Qc.EW):.2f}, {Qc.EW.mean()*5200:.2f}%/yr, maxDD {mdd(Qc.EW.values)*100:.1f}% | JP {sr(Qc.JP):.2f} KR {sr(Qc.KR):.2f} IN {sr(Qc.IN):.2f}")
+say(f"   drawdown in volatility units (base): JP {mdd(P.JP.values)/(P.JP.std()*np.sqrt(52)):.2f}, EW {mdd(P.EW.values)/(P.EW.std()*np.sqrt(52)):.2f}")
+say("\n== N. Power of 'Sharpe > 0.5 after 104 weeks' with the observed fat tails: block bootstrap (L=8) of 104-week samples, 5000 draws")
+rgp = np.random.default_rng(7)
+for c in ["JP", "EW"]:
+    r = P[c].values; base_sd = r.std()
+    for t in [0.0, 0.6, 1.0]:
+        rr = r - r.mean() + t * base_sd / np.sqrt(52); hits = []
+        for _ in range(5000):
+            i = rgp.integers(len(rr)); ix = []
+            while len(ix) < 104:
+                ix.append(i); i = rgp.integers(len(rr)) if rgp.random() < 1 / 8 else (i + 1) % len(rr)
+            hits.append(sr(rr[np.array(ix)]) > 0.5)
+        say(f"   {c}, true SR {t:.1f}: P(observed SR > 0.5) {np.mean(hits):.2f}")
 open(cs.OUTC + "cable_quant_extra_summary.txt", "w").write("\n".join(lines) + "\n")

@@ -57,7 +57,7 @@ def boot_idx(n, L=8):
 B = [boot_idx(len(P)) for _ in range(2000)]
 
 say(f"[sample] {len(P)} weeks, {P.index[0]:%Y-%m-%d} to {P.index[-1]:%Y-%m-%d} ({len(P)/52:.1f} years)")
-ch = ZS.loc[start:].dropna(); say(f"[signal] sign changes of z (distinct decisions shared by all legs): {int((ch != ch.shift()).sum() - 1)}")
+ch = ZS.loc[start:].replace(0, np.nan).ffill().dropna(); say(f"[signal] changes between positive and negative z, zero or undefined weeks carried forward (decisions shared by all legs): {int((ch != ch.shift()).sum() - 1)}")
 say("\n== 1. Performance (all weeks unless stated)")
 say(f"{'':4s} {'ret%/yr':>8s} {'vol%':>6s} {'SR':>5s} {'90% CI':>13s} {'NW t':>5s} {'SR inv':>6s} {'%inv':>5s} {'maxDD%':>7s} {'skew':>5s} {'xkurt':>5s} {'pos':>4s} {'win%':>5s} {'wks/pos':>7s} {'long%':>5s} {'turn/yr':>7s} {'cost%/yr':>8s}")
 for c in ["JP", "KR", "IN", "EW"]:
