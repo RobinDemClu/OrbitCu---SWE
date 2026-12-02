@@ -48,8 +48,9 @@ spec:
             - {name: work, mountPath: /work}
             - {name: tmp, mountPath: /tmp}
           resources:
-            requests: {cpu: "1", memory: 2Gi}
-            limits: {cpu: "4", memory: 8Gi}
+            # same sizing as the daily run (production VM: 2 vCPU, ~3.8 GiB)
+            requests: {cpu: "1", memory: 1Gi}
+            limits: {cpu: "2", memory: 2560Mi}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
