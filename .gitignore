@@ -38,3 +38,4 @@ credentials.json
 *.hdf
 *.SAFE/
 *.zarr/
+*.venv/
