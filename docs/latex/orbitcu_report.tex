@@ -616,12 +616,12 @@ Images confirm what VIIRS sees: month by month the two measures agree (rank corr
 \end{figure}
 
 \subsection{\SOtwo{} emissions}\label{sec:so2}\label{sec:res-so2}
-\SOtwo{} is seen clearly at only 3 of the 29 smelters, so it is kept as a check, not as a measure of copper. For each smelter and month, the \SOtwo{} pixels within 40\,km are rotated to face the wind measured at the smelter, and a plume shape (spread across the wind, fading along it) is fitted to them, following Fioletov et al.\ [7], [22], on the operational TROPOMI \SOtwo{} product [24]. The fit gives an emission rate in tonnes of \SOtwo{} per day with its uncertainty; when another source is nearby (coal power plants at Kutch and Dahej) it is fitted at the same time. The data cover 58 months (January 2022 to October 2026), 7.9 million Sentinel-5P pixels, with the ERA5 wind at each smelter every hour.
+Sentinel-5P sees a smelter's own \SOtwo{} plume every year at only 3 of the 29 smelters, and in most years at a fourth, Chuquicamata. Elsewhere the signal is zero, appears in a single year only, or comes from a nearby power plant (table below). \SOtwo{} is therefore kept as a check, not as a measure of copper. For each smelter and month, the \SOtwo{} pixels within 40\,km are rotated to face the wind measured at the smelter, and a plume shape (spread across the wind, fading along it) is fitted to them, following Fioletov et al.\ [7], [22], on the operational TROPOMI \SOtwo{} product [24]. The fit gives an emission rate in tonnes of \SOtwo{} per day with its uncertainty; when another source is nearby (coal power plants at Kutch and Dahej) it is fitted at the same time. The data cover 58 months (January 2022 to October 2026), 7.9 million Sentinel-5P pixels, with the ERA5 wind at each smelter every hour.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/so2_annual.png}
-\caption{Yearly \SOtwo{} emission at the five smelters whose own plume is detected in at least some years (Table below; Dahej and Kutch are left out because their signal comes from nearby coal power plants), and at Ilo (Peru), shown as an example of the 21 modern smelters whose emission is indistinguishable from zero.}
+\caption{Yearly \SOtwo{} emission at six of the 29 smelters, chosen to show each case of the table below: the three whose plume is seen every year (Norilsk, Sarcheshmeh, Jinchang), Chuquicamata (seen in three of four years), Saganoseki (seen in one year only, like three other smelters) and Ilo, an example of the 19 smelters where nothing is ever seen. Dahej and Kutch are left out because their signal comes from nearby coal power plants.}
 \label{fig:so2annual}
 \end{figure}
 
@@ -634,13 +634,13 @@ Images confirm what VIIRS sees: month by month the two measures agree (rank corr
 Norilsk (Russia) & 361 & every year & Mostly from nickel smelting; about 1.0\,t \SOtwo{} per t copper\\
 Sarcheshmeh (Iran) & 145 & every year & About 0.5\,t \SOtwo{} per t copper: a quarter of the sulfur escapes\\
 Jinchang (China) & 30 & every year & Smaller leak; copper share of the plant not known\\
-Chuquicamata (Chile) & 27 & 2023--2025 & Seen in three of five years\\
-Saganoseki (Japan) & 18 & some years & Other industry nearby (refinery, steel works)\\
-Dahej, Kutch (India) & 12, 20 & yes & Mostly coal power plants 20--25\,km away\\
-21 other smelters & $\approx 0$ & no & Acid plants capture almost all the \SOtwo\\
+Chuquicamata (Chile) & 27 & 3 of 4 years & Seen in 2023--2025\\
+Saganoseki (Japan), Onsan (Korea), Chifeng Jintong and Yunjin (China) & small & 1 of 4 years & About what chance gives over 29 smelters and 4 years; other industry near Saganoseki and Onsan\\
+Dahej, Kutch (India) & 12, 20 & 2 of 4 years & Mostly coal power plants 20--25\,km away\\
+19 other smelters & $\approx 0$ & never & Acid plants capture almost all the \SOtwo\\
 \bottomrule
 \end{tabularx}
-\caption{Mean emission 2022--2025 and how often it is clearly above zero (more than 3 standard errors).}
+\caption{Mean emission 2022--2025 and in how many of the four years it is clearly above zero (more than 3 standard errors). The rows add up to the 29 smelters.}
 \end{table}
 
 The three smelters seen every year (Norilsk, Sarcheshmeh, Jinchang) are old plants that let a large part of their sulfur escape. Modern smelters capture more than 99\,\% of it in acid plants, so the satellite sees almost nothing at Glogow, Hamburg, Pirdop, Ilo, Guixi or the Japanese plants. Where a plume is seen it moves with activity: Sarcheshmeh's \SOtwo{} rose 7\,\% from 2022 to 2023 while Iran's primary copper rose 11\,\% [15], and the Manyar fire and the Pirdop shutdown both show a significant fall. But yearly values move by 20--40\,\% at the best sites, more than copper output does, and the Sentinel-5P software changed every year without reprocessing the archive. The November 2025 upgrade alone raised the measured columns by about 19\,\%; we measured that step on orbits processed by both versions and corrected it (Appendix~\ref{sec:so2-versions}). Combining \SOtwo{} with heat at Norilsk did not improve the copper estimate (Appendix~\ref{sec:fusion}).
