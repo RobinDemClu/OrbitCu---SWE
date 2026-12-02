@@ -65,6 +65,7 @@
 \newcommand{\done}{\textcolor{done}{\ding{51}~Done}}
 \newcommand{\wip}{\textcolor{wip}{\ding{108}~In progress}}
 \newcommand{\todo}{\textcolor{todo}{\ding{109}~To do}}
+\newcommand{\partmet}{\textcolor{wip}{\ding{119}~Partly met}}
 \newcommand{\ok}{\textcolor{done}{\ding{51}}}
 
 \newtcolorbox{keybox}[1][Key points]{enhanced,breakable,colback=white,colframe=copper,
@@ -186,7 +187,7 @@ The course proposal turned these into eight requirements: (1) a smelter list, (2
 \clearpage
 \section{What we tried}\label{sec:tried}
 
-The project was run as a series of experiments. For each one, the rule and the success criterion were written down before the test, and the outcome decided whether the method was kept. One thing we had to watch throughout was that no test used information that was not yet public at the time. Table~\ref{tab:tried} lists every approach, in the order of the chain; details are in Section~\ref{sec:results} and in the appendices.
+The project was run as a series of experiments. For each one, the rule and the success criterion were written down before the test, and the outcome decided whether the method was kept. One thing we had to watch throughout was that no test used information that was not yet public at the time (Section~\ref{sec:rules}). Table~\ref{tab:tried} lists every approach, in the order of the chain; details are in Section~\ref{sec:results} and in the appendices.
 
 {\small
 \setlength{\tabcolsep}{4pt}
@@ -217,7 +218,7 @@ Linear model heat $\rightarrow$ output & Slope stays small, no gain over the nai
 Shutdown rule (output cut only when heat $<60$\,\% of normal) & 8.0\,\% vs 11.1\,\% naive; no false alarm & \textcolor{done}{Kept (default)}\\
 Heat + \SOtwo{} at Norilsk (App.~\ref{sec:fusion}) & 16.4\,\% vs 9.5\,\% for heat alone & \textcolor{todo}{Dropped}\\
 Heat + \SOtwo{} on yearly country output (App.~\ref{sec:fusion}) & 9.9\,\% vs 6.2\,\% for heat alone (4 countries, 2023--2025) & \textcolor{todo}{Dropped}\\
-Fine adjustment from the share of hot images (App.~\ref{sec:finer}) & Gain disappeared after the point-in-time audit & \textcolor{todo}{Coded, not used}\\
+Fine adjustment from the share of hot images (App.~\ref{sec:finer}) & Gain disappeared once only data available at the decision date were used & \textcolor{todo}{Coded, not used}\\
 Heat intensity on images (App.~\ref{sec:intensity}) & Noisier, error 8.9\,\% & \textcolor{todo}{Coded, not used}\\
 Surprise flag ``VIIRS, else share of hot images'' & 9 right of 14, about 8 weeks early; now computed every week for every site & \textcolor{done}{Kept}\\
 \midrule
@@ -385,7 +386,7 @@ Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, tha
 
 \textbf{How to read it.} The figure reads from left to right, column by column, and its headings are used below. The \textsc{Sources} are the five free providers. Each \textsc{Download} job fetches one source for every smelter of the \emph{Smelter list} (top band) and writes it to the \textsc{Raw} store, where every record carries two dates: the day it was observed and the day it became available. The \textsc{Measure} jobs turn raw data into one number per smelter: a heat score for each image, the cloud-corrected count of VIIRS hot days, an \SOtwo{} emission rate from the plume and the wind, and market tables with their publication dates. These numbers go to the \textsc{Processed} store. The \textsc{Combine \& test} jobs use them to estimate copper output (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into the activity index with its dated stops (Section~\ref{sec:index}), compare everything with official statistics and the China nowcast (Section~\ref{sec:nowcast}), and backtest trading strategies (Section~\ref{sec:trading}). Their results go to the \textsc{Final} store, which is the only thing the \textsc{Use} column reads: the results map, the trading candidate and, later, a live weekly signal. The bottom band, \emph{Orchestration}, is how the jobs are started: every job is ready to run every morning on Kubernetes (Section~\ref{sec:deploy}); only the market prices and the official statistics are still loaded by hand, and the strategy searches are one-off studies. Every box is green: the project is finished and every job is built and tested.
 
-\subsection{Design rules}
+\subsection{Design rules}\label{sec:rules}
 The whole system follows six rules. Each one answers a problem we met, and each comes with an example.
 
 \emph{Every record keeps two dates.} Each piece of data stores when the satellite observed it and when it could first be downloaded, and a test made for a given day may only use records available on that day. When a provider gives no publication time we add a cautious delay: 3 hours for VIIRS, 1 day for Sentinel-2, 16 days for Landsat and 5 days for ERA5. For example, a Landsat image taken on 1 March cannot be used by the weekly status of 5 March, because it was only published around 17 March. Without this rule a backtest would quietly use information from the future.
@@ -898,19 +899,19 @@ Six of the eight requirements of the project proposal are fully met and the othe
 \textbf{\#} & \textbf{The system shall\ldots} & \textbf{What exists today} & \textbf{Status}\\
 \midrule
 1 & keep a list of the 30 largest smelters & 29 sites with operator evidence, satellite verdict and checked furnace position; the thirtieth place is open & \done\\
-2 & download the 5 data sources, from 2018 and every day & All 5 sources and their history are downloaded; a daily Kubernetes job updates all of them and every result built on them, tested, not yet deployed & \textcolor{wip}{\ding{108}~Partly met} (not deployed)\\
+2 & download the 5 data sources, from 2018 and every day & All 5 sources and their history are downloaded; a daily Kubernetes job updates all of them and every result built on them, tested, not yet deployed & \partmet{} (not deployed)\\
 3 & give a heat score and an \SOtwo{} emission per smelter & Heat score with quality flag for 29\,315 images; cloud-corrected VIIRS activity; \SOtwo{} emission per month, corrected for software versions & \done\\
 4 & estimate ``running or not'' and publish activity indices & Weekly status per smelter, world index and dated stops and restarts 2019--2026 & \done{} (weekly)\\
 5 & check results against known events and official figures & 197 published output figures; point-in-time tests of the output estimate, the surprise flags and the Chinese nowcast & \done\\
 6 & use market data and estimate monthly copper output & Quarterly output per smelter and country; monthly nowcast of Chinese output; official statistics and exchange prices and stocks loaded & \done\\
 7 & test futures strategies on past data & About 29\,000 strategies with costs, training and test years, placebos and a holdout; one strong candidate, rule fixed for live trading & \done\\
-8 & show everything on a web dashboard & Offline results page with seven tabs, rebuilt every morning from the updated results; not yet deployed or published online & \textcolor{wip}{\ding{108}~Partly met} (not deployed)\\
+8 & show everything on a web dashboard & Offline results page with seven tabs, rebuilt every morning from the updated results; not yet deployed or published online & \partmet{} (not deployed)\\
 \bottomrule
 \end{tabularx}
 \caption{The eight requirements of the project.}\label{tab:req}
 \end{table}
 
-\subsection{What could be improved}
+\subsection{What could be improved}\label{sec:improve}
 The project is complete, and the system works end to end. Several improvements would make it more useful, from the closest to the furthest.
 
 \textbf{Trade the strategy live.} The first step is to run the cable-maker rule with real money, with small positions at first and exactly as it is fixed in the repository, and to compare its live results with the backtest. About two positions a year are expected, so a fair verdict needs about two years of trading.

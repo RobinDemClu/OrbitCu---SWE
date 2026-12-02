@@ -20,6 +20,14 @@ The containers, the daily runs on Kubernetes and the storage are described in
 the report, section "Deployment: containers and daily runs"; the commands are
 summarised under [Infrastructure](#infrastructure) below.
 
+> **Status (December 2026): the project is complete.** Every step of the chain
+> is built and tested: smelter registry (29 sites), the 5 satellite sources,
+> heat scores and SO2 emissions, weekly running/stopped status and activity
+> index, copper output estimates, China nowcast, trading backtests and signal,
+> and the offline results page, all run by one daily job. The daily job is
+> tested in containers but not deployed; this and other improvements are listed
+> in the report, section "What could be improved".
+
 ## Repository layout
 
 ```
