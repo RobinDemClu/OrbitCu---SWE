@@ -43,6 +43,7 @@ for n, x in list(SIG.items()):
     say(f"[signal] {n}: {x.notna().sum()} weeks, from {x.first_valid_index():%Y-%m}, {x.round(3).diff().abs().gt(0).sum()} changes")
 # ------------------------------------------------------------ instruments: cable makers minus home index
 LR2 = pd.read_csv(OUTC + "yahoo_cables_weekly_logret.csv", parse_dates=["week_monday"]).set_index("week_monday")
+LR2.index = LR2.index + pd.Timedelta(days=7)  # same labelling fix as ps.LR (bar labelled one week early in the file)
 LR = ps.LR.join(LR2, how="outer")
 def fwd(tk): return (np.exp(LR[tk]) - 1).shift(-1).reindex(idxW)
 HOME = dict(ps.HOME, **{".TW": "^TWII", ".CO": "^OMXC25", ".JO": "^J203.JO", ".JK": "^JKSE"})

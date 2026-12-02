@@ -26,6 +26,9 @@ def say(s): print(s, flush=True); lines.append(s)
 
 # ------------------------------------------------------------------ instruments
 LR = pd.read_csv(OUTP + "yahoo_weekly_logret.csv", parse_dates=["week_monday"]).set_index("week_monday")
+# The weekly file labels each Yahoo bar with the Monday BEFORE the bar's week (checked on the Nikkei, March 2020):
+# put every return on the Monday of its own week, so that fwd() below earns the week after the decision as documented.
+LR.index = LR.index + pd.Timedelta(days=7)
 def fwd(tk):
     """Simple return from the Friday close of week m to the Friday close of week m+1, indexed by Monday m."""
     return (np.exp(LR[tk]) - 1).shift(-1).reindex(idxW)

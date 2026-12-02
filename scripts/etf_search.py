@@ -9,7 +9,7 @@ position = sign, held 8 weeks (overlapping), traded 8 days after the week end, 1
 Price timing. Yahoo weekly bars are stamped with the start of the week (Sunday or Monday, local time). The weekly
 files of trading_pairs_search.py and cable_search.py label each week with the Monday BEFORE the bar, i.e. one week
 early, so that fwd() there earns the return of week m+14 instead of m+7 (one extra week of delay, no look-ahead).
-Here every series is put on the correct Monday (old files: label + 7 days); the base portfolio is shown both ways.
+The loaders of trading_pairs_search.py and cable_search.py now put every series on the correct Monday (file label + 7 days); the base portfolio is shown both ways.
 
 Families (all pre-registered before any result was seen; 51 single pairs):
   F1 local sector ETF minus local broad ETF (Japan TOPIX-17, Korea KODEX/TIGER, India Nippon ETFs, China, HK)
@@ -34,8 +34,8 @@ NPL = int(os.environ.get("N_PLACEBO", 300))
 
 # ------------------------------------------------------------ prices, all on the correct Monday
 full = pd.date_range("2012-01-02", "2026-11-23", freq="W-MON")
-OLDLR = cs.LR.reindex(full)
-FIX = OLDLR.copy(); FIX.index = FIX.index + pd.Timedelta(days=7); FIX = FIX.reindex(full)
+FIX = cs.LR.reindex(full)  # cable_search now applies the +7-day label fix itself
+OLDLR = cs.LR.copy(); OLDLR.index = OLDLR.index - pd.Timedelta(days=7); OLDLR = OLDLR.reindex(full)  # the earlier labels, for comparison
 ETF = pd.read_csv(OUT + "yahoo_etf_weekly_logret.csv", parse_dates=["week_monday"]).set_index("week_monday").reindex(full)
 LRF = FIX.join(ETF.drop(columns=[c for c in ETF if c in FIX]), how="left")
 def fwd(lr, tk): return (np.exp(lr[tk]) - 1).shift(-1).reindex(idxW)
