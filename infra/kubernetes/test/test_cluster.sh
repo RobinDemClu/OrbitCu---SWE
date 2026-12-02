@@ -178,10 +178,14 @@ step "3. Lose the PVC (node / volume lost), redeploy, daily run restores it"
 before="$(work_files | grep -v 2026-09 || true)"
 k delete cronjob orbitcu-daily orbitcu-upload > /dev/null
 k delete job --all > /dev/null
-k delete pvc orbitcu-work --wait=true > /dev/null && pass "PVC deleted"
+# orbitcu-web mounts the PVC: remove it first, otherwise the PVC stays Terminating (pvc-protection).
+k delete deployment orbitcu-web --wait=true --timeout=120s > /dev/null || fail "could not remove orbitcu-web"
+k wait --for=delete pod -l app.kubernetes.io/name=orbitcu-web --timeout=120s > /dev/null 2>&1 || true
+k delete pvc orbitcu-work --wait=true --timeout=180s > /dev/null && pass "PVC deleted" || fail "PVC not deleted within 180 s"
 $KUBECTL apply -k "$K8S_DIR/test" > /dev/null
 k create job --from=cronjob/orbitcu-daily daily-2 > /dev/null
 r="$(wait_job daily-2 300)"; [ "$r" = Complete ] && pass "Job daily-2 Complete on a new, empty PVC" || fail "daily-2: $r"
+k rollout status deployment/orbitcu-web --timeout=180s > /dev/null && pass "orbitcu-web back on the new PVC" || fail "orbitcu-web not ready after redeploy"
 after="$(work_files | grep -v 2026-09 || true)"
 [ -n "$before" ] && [ "$before" = "$after" ] && pass "all good files restored: $(echo "$after" | tr '\n' ' ')" || fail "restored files differ: [$before] vs [$after]"
 work_files | grep -q 2026-09 && fail "the damaged file came back" || pass "the damaged file was never stored, so not restored"

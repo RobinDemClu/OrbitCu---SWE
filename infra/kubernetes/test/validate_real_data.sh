@@ -221,7 +221,8 @@ print(len(recs), "uploads;", " ".join("%d->%d" % (r["objects_before"], r["object
 
 step "8. PVC lost: redeploy, the daily run restores the data, nothing downloaded again"
 k delete cronjob orbitcu-daily orbitcu-upload > /dev/null; k delete job --all --wait=true > /dev/null
-k delete pvc orbitcu-work --wait=true > /dev/null && pass "PVC deleted"
+k delete deployment orbitcu-web --ignore-not-found --wait=true --timeout=120s > /dev/null  # it mounts the PVC
+k delete pvc orbitcu-work --wait=true --timeout=180s > /dev/null && pass "PVC deleted" || fail "PVC not deleted within 180 s"
 $KUBECTL apply -k "$K8S_DIR/test" > /dev/null; configure
 k create job --from=cronjob/orbitcu-daily daily-r > /dev/null
 [ "$(wait_job daily-r 600)" = Complete ] && pass "daily Job on the new empty PVC: Complete (restore step)" || fail "daily after PVC loss"
@@ -287,7 +288,8 @@ r="$(wait_job backup-1 600)"; logb="$(k logs job/backup-1 2>&1 || true)"
 step "10. Disaster: primary storage AND PVC lost -> restore from the backup"
 rclone_run purge orbitcu-storage purge orbitcu-blob:orbitcu > /dev/null && pass "primary storage container destroyed" || fail "purge"
 k delete cronjob orbitcu-daily orbitcu-upload > /dev/null; k delete job --all --wait=true > /dev/null
-k delete pvc orbitcu-work --wait=true > /dev/null && pass "PVC destroyed"
+k delete deployment orbitcu-web --ignore-not-found --wait=true --timeout=120s > /dev/null  # it mounts the PVC
+k delete pvc orbitcu-work --wait=true --timeout=180s > /dev/null && pass "PVC destroyed" || fail "PVC not deleted within 180 s"
 $KUBECTL apply -k "$K8S_DIR/test" > /dev/null; configure
 manifest_json "$LOCAL_K8S_DIR/restore-from-backup-job.yaml" | edit_pod rfb '{}' | k apply -f - > /dev/null
 [ "$(wait_job rfb 600)" = Complete ] && pass "restore-from-backup Job Complete" \
