@@ -84,7 +84,10 @@ spec:
                 - {name: tmp, mountPath: /tmp}
               resources:
                 requests: {cpu: 500m, memory: 1Gi}
-                limits: {cpu: "2", memory: 4Gi}
+                # sized for the production VM (2 vCPU, ~3.8 GiB, k3s uses ~0.8 GiB): a run that needs
+                # more is OOMKilled (visible in kubectl describe) instead of freezing the node; raise
+                # with a bigger VM, and check peaks with `kubectl top pod` during a run
+                limits: {cpu: "2", memory: 2560Mi}
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
