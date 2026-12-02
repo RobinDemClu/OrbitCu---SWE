@@ -158,4 +158,13 @@ for c in ["JP", "EW"]:
                 ix.append(i); i = rgp.integers(len(rr)) if rgp.random() < 1 / 8 else (i + 1) % len(rr)
             hits.append(sr(rr[np.array(ix)]) > 0.5)
         say(f"   {c}, true SR {t:.1f}: P(observed SR > 0.5) {np.mean(hits):.2f}")
+say("\n== O. Signal as it runs until Kamoa gets a status: a 500 kt plant always unknown counted in the group total, over the whole history")
+m3 = st_.site_id.isin(three); mk3 = k_.site_id.isin(three); g3_ = k_[mk3].groupby("week_end")[["run", "cap"]].sum(); tot3 = st_[m3].groupby("week_end").cap.sum()
+sK = (g3_.run / g3_.cap).where(g3_.cap >= 0.5 * (tot3.reindex(g3_.index) + 500)).reindex(x0.index)
+w0 = x0.index[(x0.index >= "2013-03-01") & (x0.index < "2025-12-29")]
+say(f"   weeks with an empty share 2013-03 to 2025-12: three plants {s3.reindex(w0).isna().mean():.0%}, with an always-unknown 500 kt plant {sK.reindex(w0).isna().mean():.0%}")
+QK, _, _ = port(sK); QK = QK.loc[idx]; say(f"   EW SR {sr(QK.EW):.2f} | JP {sr(QK.JP):.2f} KR {sr(QK.KR):.2f} IN {sr(QK.IN):.2f}; weeks invested (any leg) {(QK[['JP','KR','IN']] != 0).any(axis=1).mean():.0%}")
+say("\n== P. A leg that stops working: its P&L replaced by the same series demeaned (same volatility, zero mean)")
+dm = lambda c: P[c] - P[c].mean()
+say(f"   Korea dead {sr((P.JP + dm('KR') + P.IN) / 3):.2f}; India dead {sr((P.JP + P.KR + dm('IN')) / 3):.2f}; both dead {sr((P.JP + dm('KR') + dm('IN')) / 3):.2f}")
 open(cs.OUTC + "cable_quant_extra_summary.txt", "w").write("\n".join(lines) + "\n")
