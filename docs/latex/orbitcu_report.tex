@@ -122,8 +122,8 @@ Copper output from heat & error 8.0\,\% vs 11.1\,\% naive on 99 hidden published
 Early warning of company output surprises & 9 of 14 flags right, about 8 weeks before publication & \textcolor{wip}{\textbf{Useful input}}\\
 Nowcast of Chinese refined copper & 2.78\,\% vs 2.95\,\% naive (48 months out of sample, $p=0.04$), 11 days before NBS & \textcolor{wip}{\textbf{Useful input}}\\
 \SOtwo{} emissions & clear at 3 of 29 sites only; software-version step of $+19$\,\% measured and corrected & \textcolor{wip}{\textbf{Check only}}\\
-Trading on copper futures, spreads, operator and fabricator shares & about 29\,000 strategies; none beats chance once tested honestly & \textcolor{todo}{\textbf{Negative}}\\
-Americas smelters $\rightarrow$ Japanese cable makers & Sharpe 1.42 in sample, 0.60 walk-forward, beats 99\,\% of placebo searches & \textcolor{done}{\textbf{Strong candidate}}\\
+Trading on copper futures, spreads, operator and fabricator shares & about 29\,000 strategies; none beats chance on copper prices themselves, but one family stands out and gives the candidate below & \textcolor{todo}{\textbf{Negative on copper}}\\
+Americas smelters $\rightarrow$ Japanese cable makers & Sharpe 1.42 in sample, 0.60 walk-forward, beats 99\,\% of placebo searches; an interesting candidate for live trading & \textcolor{done}{\textbf{Strong candidate}}\\
 \bottomrule
 \end{tabularx}
 \caption{Results at a glance. ``Useful product'': can be used as it is. ``Useful input'': improves a forecast, not enough on its own. ``Strong candidate'': passes every check on 2013--2026 and is ready to be tested in live trading.}
@@ -170,7 +170,7 @@ Finch and Palmer [9] & Automatic detection of \SOtwo{} plumes in satellite image
 \end{table}
 
 \begin{notebox}[The gap we fill]
-No open-source system combines these building blocks into an end-to-end, reproducible copper smelter activity index and tests its value for trading. Out of scope: real-money trading, paid high-resolution imagery, mine monitoring.
+The tools above each do one part of the job, but no free, public tool links them together. None takes raw satellite data, turns it into a weekly measure of how busy each large copper smelter is, and then checks whether that measure helps on the copper market. OrbitCu does all three steps, and anyone can rerun them from the published code. We did not trade real money, did not buy expensive high-resolution images and did not watch copper mines.
 \end{notebox}
 
 \subsection{The questions we set out to answer}
@@ -181,13 +181,13 @@ The project answers four questions; each one is covered by one part of this repo
   \item \textbf{Can they anticipate the official statistics?} (Sections~\ref{sec:index} and~\ref{sec:nowcast})
   \item \textbf{Is the information worth money on the copper market?} (Section~\ref{sec:trading})
 \end{enumerate}
-The course proposal turned these into eight requirements: (1) a smelter list, (2) the download of five satellite sources since 2018, (3) a heat score and an \SOtwo{} emission per smelter, (4) a running/stopped status and activity indices, (5) validation against known events and official figures, (6) market data and an output nowcast, (7) a backtest of futures strategies and (8) a dashboard. Their status today is in Table~\ref{tab:req}.
+The course proposal turned these into eight requirements: (1) a smelter list, (2) the download of five satellite sources since 2018, (3) a heat score and an \SOtwo{} emission per smelter, (4) a running/stopped status and activity indices, (5) validation against known events and official figures, (6) market data and an output nowcast, (7) a backtest of futures strategies and (8) a dashboard.
 
 % =====================================================================
 \clearpage
 \section{What we tried}\label{sec:tried}
 
-The project was run as a series of experiments. For each one, the rule and the success criterion were written down before the test, and the outcome decided whether the method was kept. One thing we had to watch throughout was that no test used information that was not yet public at the time (Section~\ref{sec:rules}). Table~\ref{tab:tried} lists every approach, in the order of the chain; details are in Section~\ref{sec:results} and in the appendices.
+We started with very little information. No public source says, week by week, whether a given smelter is running or how much copper it makes: operators publish output a few times a year at best, often for several plants together, and the free satellite images are coarse. With no ground truth to build on, we could not design the method in one go. We had to try an approach, compare it with the few facts that are known (published output figures, announced stops, national statistics), and keep it only if it matched them. To make these checks fair, we fixed the rule and what would count as success before running each test, and never let a test use information that was not yet public at the time (Section~\ref{sec:rules}). Table~\ref{tab:tried} lists every approach we tried, in the order of the chain, with what happened and whether we kept it. Details are in Section~\ref{sec:results} and in the appendices.
 
 {\small
 \setlength{\tabcolsep}{4pt}
