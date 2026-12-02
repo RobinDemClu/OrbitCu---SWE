@@ -49,6 +49,7 @@ FONT_FAMILIES = {"saira-condensed": "Saira Condensed", "ibm-plex-sans": "IBM Ple
 ENTITY_SITE = {"PL-KGHM": "PL-GLOGOW"}
 ENTITY_NOTE = {"PL-GLOGOW": "KGHM publishes Glogow + Legnica together (electrolytic copper); "
                             "the estimate shown adds the two smelters."}
+NOVIS_MAX_KNOWN = 0.10
 # Sites whose SO2 plume is seen every year (see the SO2 section of the report).
 SO2_SITES = ["RU-NORILSK-CU", "IR-SARCHESHMEH", "CN-JINCHANG"]
 METRIC_LABEL = {
@@ -184,7 +185,10 @@ def build_data(data_dir: Path, sites_csv: Path = SITES_CSV) -> dict:
             "grade": s.operator_check, "confidence": s.geoloc_confidence,
             "lat": float(s.lat), "lon": float(s.lon),
             "moved": None if mv is None else {"on": mv.changed_on, "lat": float(mv.old_lat), "lon": float(mv.old_lon)},
-            "status": "".join(st), "r": rr, "surprise": "".join(sp), "events": events, "alerts": alerts,
+            "status": "".join(st), "r": rr, "surprise": "".join(sp),
+            # VIIRS gives a status in fewer than 10 % of the weeks: the plant is not visible from space
+            # (enclosed furnaces, slag handled indoors, or too recent); shown as its own category, not as "unknown"
+            "novis": bool(weeks) and sum(c != "u" for c in st) < NOVIS_MAX_KNOWN * len(weeks), "events": events, "alerts": alerts,
             "est": estq, "reported": reported, "surprises": surprises, "entity_note": ENTITY_NOTE.get(sid),
             "images": images,
             "img_cov": None if c.empty else {"n": int(c.iloc[0]["n"]), "clear": _r(c.iloc[0]["clear"], 3),
