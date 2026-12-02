@@ -114,19 +114,19 @@ Table~\ref{tab:glance} gives the main results and which of them are useful; Sect
 \centering\small
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.3cm} X >{\raggedright\arraybackslash}p{2.5cm}@{}}
 \toprule
-\textbf{Result} & \textbf{Key number} & \textbf{Verdict}\\
+\textbf{Result} & \textbf{Key number} & \textbf{Assessment}\\
 \midrule
-Smelter list with operator evidence & 29 sites, 11.7\,Mt/yr ($\approx$47\,\% of world capacity); satellites confirm 9 of the 10 sites that no operator document confirmed & \textcolor{done}{\textbf{Useful product}}\\
-Weekly running/stopped status and dated events & 55 stops and 57 restarts 2019--2026; Hamburg 2024 shutdown seen after 37 days & \textcolor{done}{\textbf{Useful product}}\\
-Copper output from heat & error 8.0\,\% vs 11.1\,\% naive on 99 hidden published figures; shutdowns caught, no false alarm & \textcolor{done}{\textbf{Useful product}}\\
-Early warning of company output surprises & 9 of 14 flags right, about 8 weeks before publication & \textcolor{wip}{\textbf{Useful input}}\\
-Nowcast of Chinese refined copper & 2.78\,\% vs 2.95\,\% naive (48 months out of sample, $p=0.04$), 11 days before NBS & \textcolor{wip}{\textbf{Useful input}}\\
-\SOtwo{} emissions & clear at 3 of 29 sites only; software-version step of $+19$\,\% measured and corrected & \textcolor{wip}{\textbf{Check only}}\\
-Trading on copper futures, spreads, operator and fabricator shares & about 29\,000 strategies; none beats chance on copper prices themselves, but one family stands out and gives the candidate below & \textcolor{todo}{\textbf{Negative on copper}}\\
-Americas smelters $\rightarrow$ Japanese cable makers & Sharpe 1.42 in sample, 0.60 walk-forward, beats 99\,\% of placebo searches; an interesting candidate for live trading & \textcolor{done}{\textbf{Strong candidate}}\\
+Smelter list with operator evidence & 29 sites, 11.7\,Mt/yr ($\approx$47\,\% of world capacity); satellites confirm 9 of the 10 sites that no operator document confirmed & \textcolor{done}{\textbf{Validated}}\\
+Weekly running/stopped status and dated events & 55 stops and 57 restarts 2019--2026; Hamburg 2024 shutdown seen after 37 days & \textcolor{done}{\textbf{Validated}}\\
+Copper output from heat & error 8.0\,\% vs 11.1\,\% naive on 99 hidden published figures; shutdowns caught, no false alarm & \textcolor{done}{\textbf{Validated}}\\
+Early warning of company output surprises & 9 of 14 flags right, about 8 weeks before publication & \textcolor{wip}{\textbf{Partial gain}}\\
+Nowcast of Chinese refined copper & 2.78\,\% vs 2.95\,\% naive (48 months out of sample, $p=0.04$), 11 days before NBS & \textcolor{wip}{\textbf{Partial gain}}\\
+\SOtwo{} emissions & clear at 3 of 29 sites only; software-version step of $+19$\,\% measured and corrected & \textcolor{wip}{\textbf{Cross-check only}}\\
+Trading on copper futures, spreads, operator and fabricator shares & about 29\,000 strategies; none beats chance on copper prices themselves, but one family stands out and gives the candidate below & \textcolor{todo}{\textbf{No effect on copper prices}}\\
+Americas smelters $\rightarrow$ Japanese cable makers & Sharpe 1.42 in sample, 0.60 walk-forward, beats 99\,\% of placebo searches; an interesting candidate for live trading & \textcolor{done}{\textbf{Ready for live trading}}\\
 \bottomrule
 \end{tabularx}
-\caption{Results at a glance. ``Useful product'': can be used as it is. ``Useful input'': improves a forecast, not enough on its own. ``Strong candidate'': passes every check on 2013--2026 and is ready to be tested in live trading.}
+\caption{Results at a glance. \emph{Validated}: checked against independent data (operator documents, published figures, dated events) and better than the reference method out of sample. \emph{Partial gain}: a measurable gain, statistically significant or right in most cases, but too small or based on too few cases to be used alone. \emph{Cross-check only}: reliable at a few sites only. \emph{Ready for live trading}: passes every check on 2013--2026 (placebo searches, walk-forward selection, untouched stocks). \emph{No effect}: no result better than chance in out-of-sample tests.}
 \label{tab:glance}
 \end{table}
 
@@ -871,7 +871,7 @@ Buy and hold copper     & 2019--22 & $5.3$\,\% & 11.3\,\% & $0.52$\\
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} X r >{\raggedright\arraybackslash}p{3.0cm}@{}}
 \toprule
-\textbf{Test} & \textbf{Main result} & \textbf{Tried} & \textbf{Verdict}\\
+\textbf{Test} & \textbf{Main result} & \textbf{Tried} & \textbf{Outcome}\\
 \midrule
 First test on copper futures & test-year Sharpe $-0.02$ & 4 & No: 48\,\% of placebos as good\\
 Trade in the 11 days before the Chinese statistics & Sharpe $-0.10$; the price does not react to the official figure & 68 months & No\\
@@ -887,7 +887,7 @@ Shanghai calendar spread & $1.08$ in test years, then $-0.38$ on 2014--2018 & 2\
 One model with all signals; risk timing & out-of-sample Sharpe $-0.76$ to $-0.03$ & 20 & No\\
 Sulphuric acid price; nickel & right sign, not significant; nickel moves on policy news & checks & No\\
 Wide search on 2013--2026 & best $1.19$; walk-forward selection $0.60$ & 18\,432 & One family stands out (1\,\% of placebos as good)\\
-Americas smelters $\rightarrow$ Japanese cable makers & Sharpe $1.42$; 24 of 27 positions gain & 1 rule & Strong candidate, ready for live trading\\
+Americas smelters $\rightarrow$ Japanese cable makers & Sharpe $1.42$; 24 of 27 positions gain & 1 rule & Ready for live trading\\
 \bottomrule
 \end{tabularx}
 \caption{All trading tests (2019--2026 unless stated), after costs. ``Tried'': number of strategies, events or trades.}
@@ -909,25 +909,25 @@ Americas smelters $\rightarrow$ Japanese cable makers & Sharpe $1.42$; 24 of 27 
 \clearpage
 \section{Which results are useful}\label{sec:useful}
 
-\subsection{Verdict for each result}
+\subsection{Assessment of each result}
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{2.1cm} X@{}}
 \toprule
-\textbf{Result} & \textbf{Verdict} & \textbf{Why}\\
+\textbf{Result} & \textbf{Assessment} & \textbf{Evidence and limits}\\
 \midrule
-Smelter list with evidence grades & \textcolor{done}{\textbf{Useful}} & No free equivalent; satellites confirm 9 of the 10 smelters that no operator document confirmed\\
-Weekly status, stops and restarts & \textcolor{done}{\textbf{Useful}} & Objective monitoring of the largest smelters, months before company reports; but only one stop in three is followed by a visible loss of output\\
-Copper output from heat & \textcolor{done}{\textbf{Useful}} & Cuts the error by a quarter by catching shutdowns, with no false alarm; does not size normal 10--20\,\% changes\\
-Surprise flags & \textcolor{wip}{\textbf{Useful input}} & Two flags in three are right, about 8 weeks early; few cases (14 flags)\\
-China nowcast & \textcolor{wip}{\textbf{Useful input}} & Small but significant gain with honest $\pm$60\,kt bands, 11 days before NBS; misses the large surprises\\
-\SOtwo{} emissions & \textcolor{wip}{\textbf{Check only}} & Confirms activity at Norilsk, Sarcheshmeh, Jinchang; not a copper counter\\
-Japanese cable-maker rule & \textcolor{done}{\textbf{Strong candidate}} & Passes every check on 2013--2026, with a clear supply-chain logic; rule fixed and ready for live trading\\
-Trading on copper prices, spreads, shares & \textcolor{todo}{\textbf{Not useful}} & Prices react to demand and to information the market already has\\
-Image intensity, fine adjustment, \SOtwo{} fusion, more Chinese sites, nickel & \textcolor{todo}{\textbf{Not useful (yet)}} & No gain in honest tests; kept in the code for a re-test with more data\\
+Smelter list with evidence grades & \textcolor{done}{\textbf{Validated}} & No free equivalent; satellites confirm 9 of the 10 smelters that no operator document confirmed\\
+Weekly status, stops and restarts & \textcolor{done}{\textbf{Validated}} & Objective monitoring of the largest smelters, months before company reports; but only one stop in three is followed by a visible loss of output\\
+Copper output from heat & \textcolor{done}{\textbf{Validated}} & Cuts the error by a quarter by catching shutdowns, with no false alarm; does not size normal 10--20\,\% changes\\
+Surprise flags & \textcolor{wip}{\textbf{Partial gain}} & Two flags in three are right, about 8 weeks early; few cases (14 flags)\\
+China nowcast & \textcolor{wip}{\textbf{Partial gain}} & Small but significant gain, with $\pm$60\,kt bands that hold in 81\,\% of months for an 80\,\% target, 11 days before NBS; misses the large surprises\\
+\SOtwo{} emissions & \textcolor{wip}{\textbf{Cross-check only}} & Confirms activity at Norilsk, Sarcheshmeh, Jinchang; not a copper counter\\
+Japanese cable-maker rule & \textcolor{done}{\textbf{Ready for live trading}} & Passes every check on 2013--2026, with a clear supply-chain logic; rule fixed and ready for live trading\\
+Trading on copper prices, spreads, shares & \textcolor{todo}{\textbf{No effect}} & Prices react to demand and to information the market already has\\
+Image intensity, fine adjustment, \SOtwo{} fusion, more Chinese sites, nickel & \textcolor{todo}{\textbf{No gain}} & No gain in out-of-sample tests; kept in the code for a re-test with more data\\
 \bottomrule
 \end{tabularx}
-\caption{Which results are useful.}
+\caption{Assessment of each result, with the categories defined under Table~\ref{tab:glance}.}
 \label{tab:useful}
 \end{table}
 
