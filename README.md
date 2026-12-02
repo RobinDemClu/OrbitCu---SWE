@@ -14,7 +14,7 @@ CSE 406 Software Engineering term project, team CoPPernicus.
 [`docs/latex/orbitcu_report.pdf`](docs/latex/orbitcu_report.pdf)**
 (LaTeX source `docs/latex/orbitcu_report.tex`). It covers the project goal and
 requirements, architecture, data sources, smelter registry, what has been built,
-how to use the code, difficulties and next steps.
+how to use the code, difficulties and possible improvements.
 
 The containers, the daily runs on Kubernetes and the storage are described in
 the report, section "Deployment: containers and daily runs"; the commands are
@@ -31,8 +31,12 @@ summarised under [Infrastructure](#infrastructure) below.
 ## Repository layout
 
 ```
-data/registry/      smelter registry, exclusions, site coordinates
-data/reference/     known events and published output (validation)
+data/registry/      smelter registry, exclusions, site coordinates, thumbnails
+data/reference/     known events, published output and official statistics (validation)
+data/activity_index/ weekly status, activity index and dated stops (results)
+data/nowcast/       China nowcast results
+data/trading/       market data, strategy searches and the frozen trading rules
+data/nickel/        nickel price check (side study)
 src/orbitcu/        Python package (sites, ingestion, status map, SO2, activity index, nowcast, signal)
 tests/              unit tests (no network)
 scripts/            analysis scripts (trading, nowcast, ...)
@@ -185,7 +189,7 @@ bash infra/storage/test_storage_roundtrip.sh orbitcu:dev   # storage + backup (A
 kind create cluster --name orbitcu-test
 docker tag orbitcu:dev ghcr.io/robindemclu/orbitcu:dev && kind load docker-image ghcr.io/robindemclu/orbitcu:dev --name orbitcu-test
 bash infra/kubernetes/test/test_cluster.sh                 # manifests on a real cluster
-bash infra/kubernetes/test/validate_phase10.sh             # real satellite data, backup, disaster recovery
+bash infra/kubernetes/test/validate_real_data.sh             # real satellite data, backup, disaster recovery
 ```
 
 ### Deployment instructions

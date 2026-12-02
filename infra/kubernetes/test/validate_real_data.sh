@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 10 validation with REAL satellite data on a (local) Kubernetes cluster
+# Validation with REAL satellite data on a (local) Kubernetes cluster
 # (the report, section Deployment).
 #
 # Downloads real Sentinel-2 image scores for one smelter from Microsoft Planetary Computer
@@ -303,5 +303,5 @@ backfill bf-4 '{}' images "$YEAR" "$YEAR"
 
 echo
 [ -n "${KEEP_NAMESPACE:-}" ] || $KUBECTL delete namespace "$NS" --wait=true --timeout=300s > /dev/null
-if [ "$fails" -ne 0 ]; then echo "Phase 10 validation: $fails check(s) FAILED"; exit 1; fi
-echo "Phase 10 validation: all checks passed"
+if [ "$fails" -ne 0 ]; then echo "Real-data validation: $fails check(s) FAILED"; exit 1; fi
+echo "Real-data validation: all checks passed"

@@ -112,7 +112,7 @@ check "statusmap reports missing site-months but exits 0: step partial, run exit
   '[ $RC -eq 3 ] && [ "$(status_of firms)" = partial ] && [ "$(field status)" = partial ]'
 
 STUB_s5p_batch=skipped ORBITCU_TODAY=2026-11-11 run daily.sh
-check "s5p-batch prints SKIPPED with exit 0 (audit R3): step partial, run exit 3" '[ $RC -eq 3 ] && [ "$(status_of s5p)" = partial ]'
+check "s5p-batch prints SKIPPED with exit 0: step partial, run exit 3" '[ $RC -eq 3 ] && [ "$(status_of s5p)" = partial ]'
 
 STUB_s5p_batch=fail ORBITCU_TODAY=2026-11-30 run daily.sh
 check "s5p-batch crashes: step failed, image scores still run, exit 1" \
