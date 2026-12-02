@@ -387,17 +387,24 @@ Under the hood, OrbitCu is a set of small programs (``jobs''), one per task, tha
 \textbf{How to read it.} The figure reads from left to right, column by column, and its headings are used below. The \textsc{Sources} are the five free providers. Each \textsc{Download} job fetches one source for every smelter of the \emph{Smelter list} (top band) and writes it to the \textsc{Raw} store, where every record carries two dates: the day it was observed and the day it became available. The \textsc{Measure} jobs turn raw data into one number per smelter: a heat score for each image, the cloud-corrected count of VIIRS hot days, an \SOtwo{} emission rate from the plume and the wind, and market tables with their publication dates. These numbers go to the \textsc{Processed} store. The \textsc{Combine \& test} jobs use them to estimate copper output (Section~\ref{sec:production}), give each smelter a weekly running or stopped status, add the smelters up into the activity index with its dated stops (Section~\ref{sec:index}), compare everything with official statistics and the China nowcast (Section~\ref{sec:nowcast}), and backtest trading strategies (Section~\ref{sec:trading}). Their results go to the \textsc{Final} store, which is the only thing the \textsc{Use} column reads: the results map, the trading candidate and, later, a live weekly signal. The bottom band, \emph{Orchestration}, is how the jobs are started: every job is ready to run every morning on Kubernetes (Section~\ref{sec:deploy}); only the market prices and the official statistics are still loaded by hand, and the strategy searches are one-off studies. Every box is green: the project is finished and every job is built and tested.
 
 \subsection{Design choices}\label{sec:rules}
-A few choices run through the whole system. Each one came from a problem we met along the way.
+Table~\ref{tab:design} lists the main technical choices of the system, the reason for each and an example.
 
-The most important concerns time. A backtest is only honest if, on each past date, it uses only what could have been known on that date. Every piece of data therefore stores two dates: when the satellite observed it and when it could first be downloaded. When a provider gives no publication time we add a cautious delay: 3 hours for VIIRS, 1 day for Sentinel-2, 16 days for Landsat and 5 days for ERA5. A Landsat image taken on 1 March, for instance, is only published around 17 March, so the weekly status of 5 March cannot use it. Without this care a backtest would quietly use information from the future.
-
-Clouds needed the same kind of care. An image without hot pixels only shows a cold furnace if the plant was not under cloud, so each image keeps its share of cloud and shadow and a flag (\emph{clear}, \emph{partial}, \emph{cloudy} or \emph{no data}), and a plant is only judged cold from clear images. A month of cloudy images at Glogow, for example, says nothing about the smelter.
-
-The work is split into small jobs, each doing one thing: it reads the smelter list and its input files and writes its own output, so it can be rerun alone. Downloads are kept month by month, so an update only fetches the new month and a long run picks up where it stopped: if the scoring of the 29\,315 images stops half-way, a rerun starts from the first image not yet scored. We also download only a small box around each smelter. The Planetary Computer cuts the 3\,$\times$\,3\,km box on its own servers, so an image costs about 90\,kB instead of about 1\,GB for the full scene, and each Sentinel-5P orbit is read once for all the smelters it passes over (data volumes in Section~\ref{sec:datasize}).
-
-To keep tests fair, every threshold and success criterion was written in the code, or in a file for the trading tests (\code{data/trading/frozen\_rule\_*.json}), and saved in the project history before the result was looked at, so the dates prove the order. The level ``stopped below 60\,\% of the usual level'', for example, was set before the shutdown test and could not be adjusted afterwards to make the result look better.
-
-Finally, code that is used more than once lives in the \code{orbitcu} package with its tests, while one-off studies live in \code{scripts/}. The weekly status, used by both the results page and the nowcast, is in \code{orbitcu.activity\_index}; the search that found the cable-maker strategy is a script that was run once and reads the package's outputs.
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Choice} & \textbf{Reason} & \textbf{Example}\\
+\midrule
+Each record stores its observation date and its publication date & A backtest may only use data available on the date it simulates. Without a publication time we add a fixed delay: 3\,h for VIIRS, 1 day for Sentinel-2, 16 days for Landsat, 5 days for ERA5 & A Landsat image of 1 March, published around 17 March, is not used by the status of 5 March\\
+Each image keeps a cloud share and a quality flag (clear, partial, cloudy, no data) & An image without hot pixels only shows a cold furnace if the sky was clear & A month of cloudy images at Glogow gives no status\\
+One job per task, rerunnable alone; downloads stored month by month & Updates fetch only new data, and an interrupted run resumes where it stopped & Scoring of the 29\,315 images restarts from the first image not yet scored\\
+Only a 3\,$\times$\,3\,km box around each smelter is downloaded & About 90\,kB per image instead of about 1\,GB per scene; each Sentinel-5P orbit is read once for all smelters & Total data kept: 0.31\,GB (Section~\ref{sec:datasize})\\
+Thresholds and success criteria saved before each test & The project history dates them, so they cannot be adjusted after seeing the result & ``Stopped below 60\,\% of usual level'' fixed before the shutdown test\\
+Reused code in the \code{orbitcu} package with tests; one-off studies in \code{scripts/} & Shared functions are tested once and used everywhere & Weekly status in \code{orbitcu.activity\_index}, used by the results page and the nowcast\\
+\bottomrule
+\end{tabularx}
+\caption{Main design choices.}\label{tab:design}
+\end{table}
 
 All data sources are free, which was a requirement of the project from the start.
 
