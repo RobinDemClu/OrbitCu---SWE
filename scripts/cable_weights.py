@@ -88,5 +88,5 @@ say(f"  real signal: best two picked in sample = {top}, portfolio Sharpe {real:.
 rng2 = np.random.default_rng(17); PL = []
 for sh in [int(rng2.integers(52, 400)) for _ in range(300)]:
     PL.append(best_combo(pd.Series(np.roll(x.values, sh), index=x.index))[0])
-PL = np.array(PL); say(f"  300 placebos: median {np.nanmedian(PL):.2f}, 95th pct {np.nanpercentile(PL, 95):.2f}, max {np.nanmax(PL):.2f}; share >= real {np.nanmean(PL >= actual):.3f}")
+PL = np.array(PL); say(f"  300 placebos: median {np.nanmedian(PL):.2f}, 95th pct {np.nanpercentile(PL, 95):.2f}, max {np.nanmax(PL):.2f}; share >= real (same procedure) {np.nanmean(PL >= real):.3f}")
 open(cs.OUTC + "cable_weights_summary.txt", "w").write("\n".join(lines) + "\n")
