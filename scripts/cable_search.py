@@ -9,7 +9,7 @@ its own signal (52-400 weeks), and the whole family against the placebo maximum.
 Usage: python cable_search.py WORK_DIR   (new_weekly_status.csv from cable_new_sites_status.py)"""
 import os, sys, importlib.util, numpy as np, pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
-W = sys.argv[1]; sys.argv = [sys.argv[0]]
+W = os.environ.get("CABLE_WORK") or sys.argv[1]; sys.argv = [sys.argv[0]]
 spec = importlib.util.spec_from_file_location("ps", os.path.join(HERE, "trading_pairs_search.py")); ps = importlib.util.module_from_spec(spec); spec.loader.exec_module(ps)
 T, idxW = ps.T, ps.idxW
 OUTC = ps.D + "trading/cable_search/"; os.makedirs(OUTC, exist_ok=True); lines = []
@@ -73,40 +73,41 @@ def shs(p):
     p = p[p != 0]
     return np.nan if len(p) < 40 else p.mean() / p.std() * np.sqrt(52)
 def n_positions(w): s = np.sign(np.round(w, 6)); return int(((s != 0) & (s != np.roll(s, 1))).sum())
-# pre-registered pairs: Chile/Peru signals on every country's cable makers; domestic supply on its own cable makers
-PAIRS = [(s, "basket " + c) for s in ["Americas (candidate)", "Chile+Peru, 8 plants", "New Chilean plants only"] for c in CAB]
-PAIRS += [("China", "basket China"), ("India", "basket India"), ("South Korea", "basket Korea"), ("Europe + Ronnskar", "basket Europe"),
-          ("Zambia + Namibia", "basket South Africa"), ("USA (Miami)", "basket USA"), ("Australia", "basket Japan"), ("Philippines", "basket Japan"),
-          ("Indonesia", "basket Indonesia"), ("Bulgaria (Pirdop)", "basket Greece (Cenergy)"), ("Japan", "basket Japan"),
-          ("Poland (KGHM)", "basket Europe"), ("Germany (Hamburg)", "basket Europe")]
-PAIRS = [q for q in PAIRS if q[0] in SIG]
-PAIRS += [(s, tk) for s in ["Americas (candidate)", "Chile+Peru, 8 plants"] for c in CAB for tk in CAB[c] if c != "Japan"]
-rng = np.random.default_rng(7); SH = [int(rng.integers(52, 400)) for _ in range(300)]
-def roll(x, sh): return pd.Series(np.roll(x.values, sh), index=x.index)
-rows = []
-for s, inst in PAIRS:
-    x = SIG[s]; p, w = pnl(x, inst); ok = RET[inst].notna().values & (p != 0)
-    pl = np.array([shs(pnl(roll(x, sh), inst)[0]) for sh in SH])
-    nb = [shs(pnl(x, inst, tr, sm, h)[0]) for tr in ["chg4", "chg8", "chg13"] for sm in [1, 4] for h in [4, 8, 13]]
-    rows.append(dict(signal=s, instrument=inst, sharpe=shs(p), sharpe_2013_19=shs(p[idxW < "2020"]), sharpe_2020_26=shs(p[idxW >= "2020"]),
-                     placebo_p=float(np.nanmean(pl >= shs(p))), placebo_median=float(np.nanmedian(pl)), neighbours_positive=float(np.nanmean(np.array(nb) > 0)),
-                     positions=n_positions(w), weeks=int(ok.sum()), first=str(idxW[ok][0].date()) if ok.any() else ""))
-R = pd.DataFrame(rows); R.to_csv(OUTC + "cable_search_results.csv", index=False)
-pd.set_option("display.width", 250)
-say("[baskets]\n" + R[R.instrument.str.startswith("basket")].round(2).to_string(index=False))
-say("[single stocks, Chile/Peru signals]\n" + R[~R.instrument.str.startswith("basket")].round(2).sort_values("sharpe", ascending=False).to_string(index=False))
-# family control: best basket Sharpe among non-Japanese pairs vs the same maximum on placebo signals
-fam = [(s, i) for s, i in PAIRS if i.startswith("basket") and i != "basket Japan"]
-real = max(shs(pnl(SIG[s], i)[0]) for s, i in fam)
-plmax = [np.nanmax([shs(pnl(roll(SIG[s], sh), i)[0]) for s, i in fam]) for sh in SH[:200]]
-say(f"[family] best non-Japanese basket pair Sharpe {real:.2f}; placebo maximum median {np.median(plmax):.2f}, share >= real {np.mean(np.array(plmax) >= real):.3f}")
-open(OUTC + "cable_search_summary.txt", "w").write("\n".join(lines) + "\n")
-# ------------------------------------------------------------ how independent are the best pairs from the candidate?
-cand, _ = pnl(SIG["Americas (candidate)"], "basket Japan")
-for s, i in [("Americas (candidate)", "basket Korea"), ("Chile+Peru, 8 plants", "basket Korea"), ("New Chilean plants only", "basket Korea"),
-             ("Americas (candidate)", "basket India"), ("Chile+Peru, 8 plants", "basket Europe"), ("Chile+Peru, 8 plants", "basket Japan")]:
-    if s not in SIG: continue
-    p, _ = pnl(SIG[s], i); m = (p != 0) & (cand != 0)
-    say(f"[independence] {s} -> {i}: correlation with the candidate {np.corrcoef(p[m], cand[m])[0, 1]:.2f}; "
-        f"half candidate + half this pair: Sharpe {shs((p + cand) / 2):.2f} (candidate alone {shs(cand):.2f})")
-open(OUTC + "cable_search_summary.txt", "w").write("\n".join(lines) + "\n")
+if __name__ == "__main__":
+    # pre-registered pairs: Chile/Peru signals on every country's cable makers; domestic supply on its own cable makers
+    PAIRS = [(s, "basket " + c) for s in ["Americas (candidate)", "Chile+Peru, 8 plants", "New Chilean plants only"] for c in CAB]
+    PAIRS += [("China", "basket China"), ("India", "basket India"), ("South Korea", "basket Korea"), ("Europe + Ronnskar", "basket Europe"),
+              ("Zambia + Namibia", "basket South Africa"), ("USA (Miami)", "basket USA"), ("Australia", "basket Japan"), ("Philippines", "basket Japan"),
+              ("Indonesia", "basket Indonesia"), ("Bulgaria (Pirdop)", "basket Greece (Cenergy)"), ("Japan", "basket Japan"),
+              ("Poland (KGHM)", "basket Europe"), ("Germany (Hamburg)", "basket Europe")]
+    PAIRS = [q for q in PAIRS if q[0] in SIG]
+    PAIRS += [(s, tk) for s in ["Americas (candidate)", "Chile+Peru, 8 plants"] for c in CAB for tk in CAB[c] if c != "Japan"]
+    rng = np.random.default_rng(7); SH = [int(rng.integers(52, 400)) for _ in range(300)]
+    def roll(x, sh): return pd.Series(np.roll(x.values, sh), index=x.index)
+    rows = []
+    for s, inst in PAIRS:
+        x = SIG[s]; p, w = pnl(x, inst); ok = RET[inst].notna().values & (p != 0)
+        pl = np.array([shs(pnl(roll(x, sh), inst)[0]) for sh in SH])
+        nb = [shs(pnl(x, inst, tr, sm, h)[0]) for tr in ["chg4", "chg8", "chg13"] for sm in [1, 4] for h in [4, 8, 13]]
+        rows.append(dict(signal=s, instrument=inst, sharpe=shs(p), sharpe_2013_19=shs(p[idxW < "2020"]), sharpe_2020_26=shs(p[idxW >= "2020"]),
+                         placebo_p=float(np.nanmean(pl >= shs(p))), placebo_median=float(np.nanmedian(pl)), neighbours_positive=float(np.nanmean(np.array(nb) > 0)),
+                         positions=n_positions(w), weeks=int(ok.sum()), first=str(idxW[ok][0].date()) if ok.any() else ""))
+    R = pd.DataFrame(rows); R.to_csv(OUTC + "cable_search_results.csv", index=False)
+    pd.set_option("display.width", 250)
+    say("[baskets]\n" + R[R.instrument.str.startswith("basket")].round(2).to_string(index=False))
+    say("[single stocks, Chile/Peru signals]\n" + R[~R.instrument.str.startswith("basket")].round(2).sort_values("sharpe", ascending=False).to_string(index=False))
+    # family control: best basket Sharpe among non-Japanese pairs vs the same maximum on placebo signals
+    fam = [(s, i) for s, i in PAIRS if i.startswith("basket") and i != "basket Japan"]
+    real = max(shs(pnl(SIG[s], i)[0]) for s, i in fam)
+    plmax = [np.nanmax([shs(pnl(roll(SIG[s], sh), i)[0]) for s, i in fam]) for sh in SH[:200]]
+    say(f"[family] best non-Japanese basket pair Sharpe {real:.2f}; placebo maximum median {np.median(plmax):.2f}, share >= real {np.mean(np.array(plmax) >= real):.3f}")
+    open(OUTC + "cable_search_summary.txt", "w").write("\n".join(lines) + "\n")
+    # ------------------------------------------------------------ how independent are the best pairs from the candidate?
+    cand, _ = pnl(SIG["Americas (candidate)"], "basket Japan")
+    for s, i in [("Americas (candidate)", "basket Korea"), ("Chile+Peru, 8 plants", "basket Korea"), ("New Chilean plants only", "basket Korea"),
+                 ("Americas (candidate)", "basket India"), ("Chile+Peru, 8 plants", "basket Europe"), ("Chile+Peru, 8 plants", "basket Japan")]:
+        if s not in SIG: continue
+        p, _ = pnl(SIG[s], i); m = (p != 0) & (cand != 0)
+        say(f"[independence] {s} -> {i}: correlation with the candidate {np.corrcoef(p[m], cand[m])[0, 1]:.2f}; "
+            f"half candidate + half this pair: Sharpe {shs((p + cand) / 2):.2f} (candidate alone {shs(cand):.2f})")
+    open(OUTC + "cable_search_summary.txt", "w").write("\n".join(lines) + "\n")
