@@ -187,7 +187,7 @@ The course proposal turned these into eight requirements: (1) a smelter list, (2
 \clearpage
 \section{What we tried}\label{sec:tried}
 
-We started with very little information. No public source says, week by week, whether a given smelter is running or how much copper it makes: operators publish output a few times a year at best, often for several plants together, and the free satellite images are coarse. With no ground truth to build on, we could not design the method in one go. We had to try an approach, compare it with the few facts that are known (published output figures, announced stops, national statistics), and keep it only if it matched them. To make these checks fair, we fixed the rule and what would count as success before running each test, and never let a test use information that was not yet public at the time (Section~\ref{sec:rules}). Table~\ref{tab:tried} lists every approach we tried, in the order of the chain, with what happened and whether we kept it. Details are in Section~\ref{sec:results} and in the appendices.
+We started with very little information. No public source says, week by week, whether a given smelter is running or how much copper it makes: operators publish output a few times a year at best, often for several plants together, and the free satellite images are coarse. With no ground truth to build on, we could not design the method in one go. We had to try an approach, compare it with the few facts that are known (published output figures, announced stops, national statistics), and keep it only if it matched them. To make these checks fair, we fixed the rule and what would count as success before running each test, and never let a test use information that was not yet public at the time (Section~\ref{sec:rules}). Table~\ref{tab:tried} lists every approach we tried, in the order of the chain, with what happened and whether we kept it. Details are in Section~\ref{sec:results}, and Appendix~\ref{app:dropped} explains the idea behind each approach we dropped and why.
 
 {\small
 \setlength{\tabcolsep}{4pt}
@@ -250,7 +250,7 @@ Most of the time went into problems of data and of honest testing, not into mode
   \item \textbf{Clouds.} Only one Sentinel-2 image in three is clear in Poland. Without a cloud correction a cloudy month looks like a shutdown, hence the ERA5 cloud cover at each VIIRS overpass.
   \item \textbf{\SOtwo{} could not measure output as planned.} The proposal counted on \SOtwo{} plumes to estimate how much concentrate each smelter processes. Modern smelters capture more than 99\,\% of their sulfur in acid plants, so the satellite sees nothing there, and where a plume is seen it is often mixed with other sources (coal power plants near Kutch and Dahej, the Nadezhda nickel smelter next to Norilsk). Only three old smelters have a clear plume of their own, so \SOtwo{} became a check rather than a measure (Section~\ref{sec:so2}).
   \item \textbf{Changing products.} Sentinel-2 images processed since January 2022 carry an offset of 1000; the Sentinel-5P \SOtwo{} software changed 8 times in 2022--2026 and the archive is not reprocessed (Appendix~\ref{sec:so2-versions}).
-  \item \textbf{Limits of free services.} NASA FIRMS allows 5\,000 requests per 10 minutes and returns at most 5 days per area request (about 17\,000 requests for the history); price sites (Yahoo, Westmetall) are blocked from the cloud environment and were read through a browser on a team laptop, with a checksum; the Iranian exchange site is blocked from outside Iran; monthly nickel output (INSG) and treatment charges are paid.
+  \item \textbf{Limits of free services.} NASA FIRMS allows 5\,000 requests per 10 minutes and returns at most 5 days per area request (about 17\,000 requests for the history); the Iranian exchange site is blocked from outside Iran; monthly nickel output (INSG) and treatment charges are paid.
   \item \textbf{Over-fitting in strategy searches.} With thousands of strategies, good-looking results appear by chance. Placebo searches on time-shifted signals, deflated Sharpe ratios and a holdout on 2013--2018 were needed to tell them apart; they rejected the one promising lead of 2019--2026.
 \end{itemize}
 
@@ -1237,6 +1237,41 @@ On Linux or macOS use \code{export FIRMS\_MAP\_KEY=...}; in \code{cmd}, \code{se
 \end{table}
 
 \textbf{Example (Glogow, October 2026).} \code{optical} found 19 Sentinel-2 images in 18\,s (10 clear); \code{firms} returned 127 heat spots on 22 days; \code{s5p} read 3 orbits and 792 \SOtwo{} pixels.
+
+\section{Ideas we dropped, and why}\label{app:dropped}
+Table~\ref{tab:tried} lists every approach in one line. This appendix gives, for each one we dropped or replaced, the idea behind it and the reason it did not make it into the final system. Most of them failed for the same few reasons: too few known events to learn from, clouds and seasons that look like real changes, or a gain that vanished once the test used only information available at the time.
+
+\subsection*{Finding and watching the smelters}
+\textbf{A ready-made capacity table.} The simplest start would have been a public list of smelters with their capacity, taken as it is. No free source gives this plant by plant and up to date: industry yearbooks are paid or aggregated by country, and old lists include closed plants. We built our own list from operator documents instead, grading each plant by how recent the proof of activity is (Appendix~\ref{app:registry}).
+
+\textbf{The published hot-pixel rule.} A published rule [21] flags a pixel as hot when it is much brighter in one short-wave infrared band (2.2\,$\mu$m) than in another (1.6\,$\mu$m), since molten metal glows more strongly at the longer wavelength. In practice sunlit metal roofs pass that test too: over central Paris, with no smelter at all, the rule fired on 95\,\% of clear images. We kept the idea but made the thresholds much stricter, so that only very hot surfaces such as molten slag pass, and checked the new rule on four areas without hot industry.
+
+\textbf{A daily ``running or stopped'' model.} The proposal planned a hidden Markov model, a statistical model that guesses a hidden state (here, running or stopped) from noisy daily observations and learns how often the state changes. To learn this it needs many examples of switches, but operators publish dates for only about a dozen stops, and clouds leave most days without any observation. Since real stops last weeks rather than days, a simple weekly rule sees them just as well and is far easier to explain and check.
+
+\textbf{Comparing each week with the last twelve months.} The first weekly rule compared recent heat with the median of the past year. Each winter then looked like a stop, because clouds, fog (at Ilo in Peru) or snow (in Poland) hide the heat every year at the same season. Comparing with the same weeks of earlier years removes that seasonal effect, and this is the rule we kept.
+
+\subsection*{Estimating copper output}
+\textbf{Output proportional to heat.} The natural idea is that a plant twice as hot makes twice as much copper. A linear model fitted on past figures gave a very small slope and no gain over simply assuming that output continues at its recent rate. Heat says clearly whether a plant is running, but its day-to-day level depends on clouds, on which furnace is tapped and on the viewing angle more than on tonnage. We therefore only cut the estimate when heat falls well below normal (the shutdown rule).
+
+\textbf{Adding \SOtwo{} to heat.} Since \SOtwo{} comes from the sulfur in the concentrate, it should track how much concentrate is smelted. At Norilsk, the only plant with a clear plume and output figures, adding it made the estimate worse (16.4\,\% error against 9.5\,\% with heat alone), because the plume also carries \SOtwo{} from the nickel plant next door and moves with changes in the satellite's processing software. On yearly country totals it was also worse. \SOtwo{} stays a check, not an input (Appendix~\ref{sec:fusion}).
+
+\textbf{Finer adjustments from optical images.} Two ideas used Sentinel-2 and Landsat images rather than VIIRS: adjusting output by the share of images showing a hot spot, and by how hot the spot is. The first looked helpful until the test was redone using only images available at the date of each estimate, and the gain disappeared. The second was noisier than the simple rule (8.9\,\% error). Both stay in the code for a re-test with more data (Appendix~\ref{sec:finer}).
+
+\subsection*{Anticipating official statistics}
+\textbf{More Chinese smelters in the nowcast.} Adding four large Chinese plants should cover more of China's output. Instead the error rose (2.88\,\% against 2.78\,\%): some of the new plants are recent or enter the data late, and the weekly status rule needs one to three years of history before it can say what ``normal'' is for a plant. They can be added once that history exists.
+
+\textbf{Japan and country totals.} Japan publishes monthly output (METI), but only one Japanese smelter shows usable heat, the others being enclosed, so there is nothing to compare. For yearly output of twelve countries the satellite estimate was slightly worse than the naive one (12.5\,\% against 11.2\,\%) and flagged only 5 of 27 large moves, with 14 false alarms. At country level, changes in the plants we do not see, and in ore grades, probably weigh more than the stops we do see.
+
+\subsection*{Trading}
+\textbf{Trading copper on supply surprises.} The first idea was direct: when smelters run less than usual, refined copper should become scarcer and its price should rise. Traded weekly on COMEX and LME futures, the signal earned nothing in its test years (Sharpe $-0.02$, against 0.60 for simply holding copper). Copper prices are driven mostly by demand, the dollar and Chinese policy; smelter stops are small next to world supply, and stocks held along the chain absorb them.
+
+\textbf{Events, statistics releases, stocks and company shares.} We then looked where a supply signal might act more directly: around smelter stops and restarts, in the days before China publishes its output figures, on LME stocks and the gap between spot and three-month prices, and on the shares of the operators themselves. None gave a robust effect. Restarts were followed by a small fall in copper, but with only a few dozen events and many tests run, this could be chance.
+
+\textbf{Large strategy searches.} Rather than guess one rule, we tested thousands of combinations of signal, transformation, holding period and market, and compared the best with the best obtained from shifted signals that carry no information (placebos). On copper futures, other metals, Shanghai prices and operator shares, the best real rules did no better than the best placebos, and the rules that were best on the early years did not stay good on the later ones (Appendix~\ref{app:trading}).
+
+\textbf{The Shanghai calendar spread.} A rule trading the gap between near and later Shanghai copper contracts reached a Sharpe of 1.08 in its test years. When we extended the data back to 2014--2018, it lost money ($-0.38$), and part of its earlier gain came from the way the continuous price series was built rather than from the market itself. We rejected it.
+
+\textbf{Nickel.} Indonesian nickel smelters are numerous and hot, so the same method could have been used on another metal. Nickel prices over the period moved mostly on Indonesian export rules and policy news rather than on plant activity, and monthly nickel output figures are paid, so we did not pursue it.
 
 % =====================================================================
 \section*{References}
