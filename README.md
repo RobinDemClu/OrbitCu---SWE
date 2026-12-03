@@ -136,7 +136,8 @@ Plain manifests and Kustomize in [`infra/kubernetes/`](infra/kubernetes/):
 ### Daily scheduling
 
 `orbitcu-daily` runs at **06:30 UTC** with `concurrencyPolicy: Forbid`, up to
-3 attempts and a 4 h limit. Each step is independent, so one failing source
+3 attempts after a crash (none after a `partial` or `locked` result, which a
+retry would only repeat) and a 4 h limit. Each step is independent, so one failing source
 does not stop the others:
 
 | Step | Command | What it does |
@@ -213,7 +214,7 @@ enable the weekly backup.
 | Symptom | What to check |
 |---|---|
 | A daily Job `Failed` | `kubectl -n orbitcu logs job/<name> -c pipeline`: the summary table names the failed step; `/work/logs/last-daily.json` has the same |
-| Run status `partial` (exit 3) | a source reported gaps (`SKIPPED`, missing orbits, FIRMS quota): the next run retries them |
+| Run status `partial` (exit 3) | a source reported gaps (`SKIPPED`, missing orbits, FIRMS quota, wrong key): the Job shows `Failed` (reason `PodFailurePolicy`, no automatic retry) and the next day's run fills the gaps; after fixing a key, start a run by hand |
 | Exit 75 `locked` | another run or a backfill holds `/work/.orbitcu.lock`; a lock without heartbeat for 15 min is taken over |
 | `era5` step partial | the CDS refused queued requests: lower `ORBITCU_ERA5_WORKERS` |
 | Storage "object count went DOWN" | the upload stops on purpose; restore from `versions/` or the backup |
