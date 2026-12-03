@@ -16,7 +16,17 @@ spec:
   failedJobsHistoryLimit: 7
   jobTemplate:
     spec:
-      backoffLimit: 2               # up to 3 attempts; every step is incremental
+      backoffLimit: 2               # up to 3 attempts for real crashes; every step is incremental
+      # No retry when the script itself ends with 3 (partial: a source failed, e.g. a wrong key or a
+      # provider down) or 75 (another run holds the lock): a retry would hit the same error at once.
+      # The Job is marked Failed (reason PodFailurePolicy, kubectl get jobs) and the next day's run
+      # fills the gaps. A node drain or eviction (DisruptionTarget) does not use up an attempt.
+      podFailurePolicy:
+        rules:
+          - action: FailJob
+            onExitCodes: {containerName: pipeline, operator: In, values: [3, 75]}
+          - action: Ignore
+            onPodConditions: [{type: DisruptionTarget}]
       activeDeadlineSeconds: 14400  # 4 h hard limit
       ttlSecondsAfterFinished: 1209600   # keep finished Jobs and their logs 14 days
       template:
