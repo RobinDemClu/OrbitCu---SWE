@@ -53,7 +53,9 @@ def run(sites, sensors, years, out: Path, workers: int = 16, max_cloud: float | 
                     print(f"SKIPPED search {s.id} {sen.key} {y}: {type(e).__name__}: {e}", flush=True)
                     continue
                 if sc.empty:
-                    pd.DataFrame(columns=["site_id"]).to_parquet(f)
+                    tmp = f.with_suffix(".tmp")
+                    pd.DataFrame(columns=["site_id"]).to_parquet(tmp)
+                    tmp.rename(f)
                     print(f"{s.id} {sen.key} {y}: 0 scenes", flush=True)
                     continue
                 with ThreadPoolExecutor(workers) as ex:
@@ -63,7 +65,9 @@ def run(sites, sensors, years, out: Path, workers: int = 16, max_cloud: float | 
                 if n_miss > 0.2 * len(d):   # network trouble: do not freeze a bad year, retry later
                     print(f"RETRY LATER {s.id} {sen.key} {y}: {n_miss}/{len(d)} failed", flush=True)
                     continue
-                d.to_parquet(f)
+                tmp = f.with_suffix(".tmp")
+                d.to_parquet(tmp)
+                tmp.rename(f)
                 print(f"{s.id} {sen.key} {y}: {len(d)} images, {int(d['hot_seen'].fillna(False).sum())} hot, "
                       f"{(d['quality'] == 'clear').sum()} clear, {n_miss} failed, {time.time() - t0:.0f} s", flush=True)
 
