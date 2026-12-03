@@ -74,6 +74,9 @@ def main(argv=None):
     cfg = em.FitConfig(tau_h=a.tau, sigma_km=a.sigma, radius_km=a.radius)
     sites = load_sites(ids=a.sites or None)
     px = s5p_batch.load(a.data, a.start, a.end)
+    from . import so2_versions
+    if not px.empty and {"orbit", "mode"}.issubset(px.columns):
+        px = so2_versions.correct_pixels(px)
     print(f"{len(px):,} pixels, {px['site_id'].nunique()} sites, "
           f"{px['pixel_time_utc'].min():%Y-%m} .. {px['pixel_time_utc'].max():%Y-%m}")
 
