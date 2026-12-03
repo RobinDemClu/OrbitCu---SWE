@@ -64,9 +64,19 @@ All commands and options are described in the report, section "Using the code".
 
 ## Infrastructure
 
-Nothing is deployed for real use yet. That needs an always-on machine, the
-Azure storage account and the data-provider keys in a Secret (report,
-section "Deployment").
+**Deployment status (3 December 2026):**
+
+| Part | Status |
+|---|---|
+| Container image | Published on GHCR from `main` after the full CI |
+| Always-on machine | **Running**: a small Azure VM (about 4 GiB of memory, Ubuntu 24.04) with single-node k3s |
+| Daily run (`orbitcu-daily`, 06:30 UTC) | **Running**: `firms`, `firms-noaa20`, `s5p`, `era5` ok on the first real runs; `images` and `so2` run on Mondays |
+| Daily upload (`orbitcu-upload`, 12:00 UTC) | **Running**: Azure Blob container `orbitcu` (France Central); first upload 458 files, about 100 MB |
+| `index`, `nowcast`, `signal`, `map` | **Waiting** for the project results folder to be uploaded to `results/` in the storage (they are skipped until then) |
+| Backup to a second storage | **Not enabled**: the tooling is ready and tested (`backup-cronjob.yaml`), but no second storage exists, so there is a **single durable copy** of the data |
+
+Keys and the storage SAS live only in Kubernetes Secrets on the VM. Market
+prices and official statistics are still updated by hand.
 
 ### Architecture overview
 
@@ -76,7 +86,7 @@ GitHub ──CI (tests, image, Kubernetes, security)──► GHCR image ghcr.io
 Kubernetes namespace orbitcu                              ▼
   06:30 UTC CronJob orbitcu-daily : restore missing files ─► daily.sh (downloads, analysis, results map)
   12:00 UTC CronJob orbitcu-upload: check files ─► copy-only upload
-  PVC /work (working copy)                    Azure Blob (durable copy) ──weekly──► second storage (backup)
+  PVC /work (working copy)                    Azure Blob (durable copy) ──weekly──► second storage (backup, not enabled)
 ```
 
 The infrastructure only runs `orbitcu` CLI commands: every step can also be
@@ -114,7 +124,8 @@ There are no secrets in CI and every action is SHA-pinned.
 deploy), `:X.Y.Z` / `:X.Y` for release tags `vX.Y.Z`, and `:main`. There is no
 `latest`. The image is published by
 [`docker-publish.yml`](.github/workflows/docker-publish.yml) after the full CI
-passes on `main` or on a release tag. **None is published yet.**
+passes on `main` or on a release tag. The deployed tag is set in
+`infra/kubernetes/kustomization.yaml` on the VM.
 
 ### Kubernetes setup
 
@@ -167,12 +178,16 @@ run separately with [`backfill.sh`](infra/scripts/backfill.sh).
   uploaded.
 * **Working copy:** the PVC `/work`. It is refilled from the durable copy
   after a loss.
-* **Second copy:** a weekly backup to another storage.
+* **Second copy:** a weekly backup to another storage (`backup-cronjob.yaml`,
+  Sundays 15:30 UTC). **Not enabled yet:** it needs a second storage account
+  or provider. A second account in the same Azure for Students subscription
+  would not survive the end of the subscription; an external drive would.
 * **Never:** satellite data in Git or in the image.
 
 Tested against the Azure Blob emulator, including the loss of the whole
-primary storage. **The Azure account and the second storage are not created
-yet.**
+primary storage, and in production with the real Azure account (uploads with a
+container SAS without delete permission and `KEEP_VERSIONS=0`). The second
+storage is not created.
 
 ### Secrets configuration
 
@@ -208,6 +223,20 @@ tag with `kustomize edit set image`, `kubectl apply -k infra/kubernetes`,
 start a first run with
 `kubectl -n orbitcu create job --from=cronjob/orbitcu-daily first-run`, then
 enable the weekly backup.
+
+Notes from the real deployment:
+
+* Student subscriptions only allow some regions and have a vCPU quota of 0
+  for several VM families: check *Subscriptions → Usage + quotas* before
+  choosing a VM size. Keep the VM in the storage account's region.
+* The memory limits (2.5 GiB for a run) are sized for a 4 GiB VM; check the
+  peak with `kubectl -n orbitcu top pod` during a Monday run.
+* `CDSAPI_KEY` is the personal access token of the CDS profile page, and the
+  ERA5 licences must be accepted on the CDS website.
+* On Windows, run the `.sh` scripts from WSL2 (Ubuntu) with Docker Desktop's
+  WSL integration; `.gitattributes` keeps them with Unix line endings.
+* A VM bills its compute while it runs: stop it in the portal when the
+  project no longer needs daily runs.
 
 ### Troubleshooting
 
