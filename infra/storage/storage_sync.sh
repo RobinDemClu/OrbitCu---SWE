@@ -49,6 +49,16 @@ case "$RCLONE_REMOTE" in *:*) ;; *) die "RCLONE_REMOTE must look like <remote>:<
 case "$DATASET" in ""|*/*|*..*) die "DATASET must be a simple name, got '$DATASET'" 2 ;; esac
 command -v rclone > /dev/null 2>&1 || die "rclone is not installed" 2
 
+# rclone may rewrite its config file while it runs (seen with a real Azure SAS URL: "Failed to save
+# config ... read-only file system"). In Kubernetes the file is a read-only Secret, so work on a
+# private copy in /tmp (mode 600, removed at exit). Nothing changes when the file is writable.
+if [ -n "${RCLONE_CONFIG:-}" ] && [ -f "$RCLONE_CONFIG" ] && [ ! -w "$RCLONE_CONFIG" ]; then
+  conf_copy="$(umask 077 && mktemp "${TMPDIR:-/tmp}/rclone-conf.XXXXXX")" || die "cannot create a private copy of $RCLONE_CONFIG in ${TMPDIR:-/tmp}" 2
+  trap 'rm -f "$conf_copy"' EXIT
+  cp "$RCLONE_CONFIG" "$conf_copy" || die "cannot read $RCLONE_CONFIG" 2
+  RCLONE_CONFIG="$conf_copy"; export RCLONE_CONFIG
+fi
+
 REMOTE_BASE="${RCLONE_REMOTE%/}/$DATASET"
 CURRENT="$REMOTE_BASE/current"
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
