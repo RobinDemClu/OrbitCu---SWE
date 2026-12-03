@@ -145,10 +145,14 @@ k delete job hold-lock --ignore-not-found > /dev/null
 run_job hold-lock "cd /work && mkdir .orbitcu.lock && printf 'run_id=OTHER\\nkind=backfill\\nstarted_epoch=%s\\n' \$(date +%s) > .orbitcu.lock/owner && date +%s > .orbitcu.lock/heartbeat"
 [ "$(wait_job hold-lock 120)" = Complete ] || fail "could not create the test lock"
 k create job --from=cronjob/orbitcu-daily daily-locked > /dev/null
-k patch job daily-locked --type=json -p '[{"op":"replace","path":"/spec/backoffLimit","value":0}]' > /dev/null 2>&1 || true
 r="$(wait_job daily-locked 300)"
 [ "$r" = Failed ] && k logs job/daily-locked -c pipeline 2>&1 | grep -q "ANOTHER RUN IS ACTIVE" \
   && pass "a lock held by another pod: daily Job does not start the pipeline (exit 75, Failed, reason in logs)" || fail "lock across pods: $r"
+# podFailurePolicy: exit 75 (and 3) fails the Job at once, without the backoffLimit retries
+reason="$(k get job daily-locked -o jsonpath='{.status.conditions[?(@.type=="Failed")].reason}')"
+pods="$(k get pods -l job-name=daily-locked --no-headers 2>/dev/null | wc -l | tr -d ' ')"
+[ "$reason" = PodFailurePolicy ] && [ "$pods" = 1 ] \
+  && pass "exit 75 is not retried (1 pod, Job Failed by podFailurePolicy)" || fail "exit 75 retried or wrong reason: reason=$reason pods=$pods"
 k delete job remove-lock --ignore-not-found > /dev/null
 run_job remove-lock "rm -rf /work/.orbitcu.lock"
 [ "$(wait_job remove-lock 120)" = Complete ] || fail "could not remove the test lock"

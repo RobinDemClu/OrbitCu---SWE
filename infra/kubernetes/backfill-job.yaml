@@ -14,6 +14,14 @@ metadata:
     app.kubernetes.io/component: backfill
 spec:
   backoffLimit: 3
+  # Same rule as the daily run: no automatic retry when backfill.sh ends with 3 (partial) or 75
+  # (locked); start it again by hand once the cause is fixed (it skips what is already done).
+  podFailurePolicy:
+    rules:
+      - action: FailJob
+        onExitCodes: {containerName: backfill, operator: In, values: [3, 75]}
+      - action: Ignore
+        onPodConditions: [{type: DisruptionTarget}]
   activeDeadlineSeconds: 86400
   ttlSecondsAfterFinished: 1209600
   template:
