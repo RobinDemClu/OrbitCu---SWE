@@ -67,3 +67,38 @@ for met in ["blister_copper_output", "electrolytic_copper_output"]:
         d = pd.concat([x_m.rename("s"), yd.shift(-lag).rename("y")], axis=1).dropna()
         if len(d) > 20: say(f"  {met:28s} {lag} month(s) after: Spearman {spearmanr(d.s, d.y)[0]:+.2f} (p {spearmanr(d.s, d.y)[1]:.3f}), n {len(d)}")
 say.save()
+
+say("\n== (d) Japanese imports of copper concentrate (HS 2603.00, Japan Customs, monthly 2012-01 to 2026-10)")
+import os
+imp = pd.read_csv(os.path.join(c.HERE, "..", "data", "trading", "ideas_2026-12-04", "japan_imports_hs2603_monthly.csv"))
+imp["m"] = pd.PeriodIndex(imp.month.astype(str).str[:7], freq="M")
+q = imp.pivot_table(index="m", columns="country", values="quantity", aggfunc="sum").fillna(0)
+cols = {k: [col for col in q if k.lower() in col.lower()] for k in ["Chile", "Peru", "TOTAL"]}
+say(f"  countries matched: {cols}")
+cp = q[cols["Chile"]].sum(axis=1) + q[cols["Peru"]].sum(axis=1); tot = q[cols["TOTAL"]].sum(axis=1)
+say(f"  Chile+Peru share of total imports {cp.sum()/tot.sum():.0%}")
+for lbl, y in [("Chile+Peru", cp), ("Chile", q[cols["Chile"]].sum(axis=1)), ("Peru", q[cols["Peru"]].sum(axis=1)), ("Total", tot), ("Chile+Peru share of total", cp / tot)]:
+    yd = y / y.rolling(12, min_periods=9).mean().shift(1) - 1
+    out = []
+    for lag in [0, 1, 2, 3, 4, 6]:
+        d = pd.concat([x_m.rename("s"), yd.shift(-lag).rename("y")], axis=1).dropna(); r, p = spearmanr(d.s, d.y); out.append(f"{lag}m {r:+.2f} (p {p:.2f})")
+    say(f"  three-plant share vs {lbl:26s} imports k months later: " + ", ".join(out))
+# months with a Chuquicamata or Ilo stop: imports from Chile / Peru over the next 1-3 months
+for sid, ctry in [("CL-CHUQUI", "Chile"), ("PE-ILO", "Peru"), ("CL-CALETONES", "Chile")]:
+    y = q[cols[ctry]].sum(axis=1); yd = y / y.rolling(12, min_periods=9).mean().shift(1) - 1
+    nxt = (yd.shift(-1) + yd.shift(-2) + yd.shift(-3)) / 3
+    d = pd.concat([run[sid].rename("run"), nxt.rename("y")], axis=1).dropna(); stp = d.run < 0.5
+    say(f"  {sid}: months mostly stopped {stp.sum():3d}; {ctry} imports next 3 months {d.y[stp].mean()*100:+.1f}% vs {d.y[~stp].mean()*100:+.1f}% otherwise")
+# Codelco mine output -> Japanese imports from Chile
+yc = q[cols["Chile"]].sum(axis=1); ycd = yc / yc.rolling(12, min_periods=9).mean().shift(1) - 1
+for lag in [0, 1, 2, 3]:
+    d = pd.concat([yoy_dev(mine["Codelco"]).rename("x"), ycd.shift(-lag).rename("y")], axis=1).dropna(); r, p = spearmanr(d.x, d.y)
+    say(f"  Codelco output vs Chile imports {lag} month(s) later: Spearman {r:+.2f} (p {p:.3f})")
+# imports as a trading signal (published ~45 days after month end)
+for lbl, y in [("Chile+Peru imports", cp), ("Chile+Peru share of imports", cp / tot)]:
+    s = (y / y.rolling(12, min_periods=9).mean()) if "share" not in lbl else y
+    xw = weekly_from_monthly(s, 45).reindex(c.x0.index); P, W = c.port(xw)
+    g = np.random.default_rng(6); real = c.stats(P)["EW"]
+    PL = np.array([c.sr(c.port(pd.Series(np.roll(xw.values, int(g.integers(52, 400))), index=xw.index))[0].EW.loc[c.WIN]) for _ in range(200)])
+    say(f"  {lbl} as signal (frozen rule, +45 days): {c.fmt(c.stats(P))}; placebo median {np.nanmedian(PL):.2f}, p {np.nanmean(PL >= real):.3f}")
+say.save()
