@@ -1,32 +1,31 @@
 # OrbitCu
 
-OrbitCu is an open, reproducible pipeline that uses **free satellite data** to
-measure, every day, whether the world's largest copper smelters are running.
-The activity signal is turned into capacity-weighted indices, used to nowcast
-refined copper supply before official statistics are published, and tested
-inside point-in-time backtests of copper futures strategies.
-
+**Watching the world's largest copper smelters from space.**
 CSE 406 Software Engineering term project, team CoPPernicus.
 
-## Documentation
+| | |
+|---|---|
+| **Project report** | [`docs/latex/orbitcu_report.pdf`](docs/latex/orbitcu_report.pdf) (LaTeX source [`orbitcu_report.tex`](docs/latex/orbitcu_report.tex)) |
+| **Presentation** | [`docs/presentation/OrbitCu_Presentation.pptx`](docs/presentation/OrbitCu_Presentation.pptx) (speaker script in the slide notes and in [`OrbitCu_Presentation_Script.pdf`](docs/presentation/OrbitCu_Presentation_Script.pdf)) |
 
-**All the documentation is in one file:
-[`docs/latex/orbitcu_report.pdf`](docs/latex/orbitcu_report.pdf)**
-(LaTeX source `docs/latex/orbitcu_report.tex`). It covers the project goal and
-requirements, architecture, data sources, smelter registry, what has been built,
-how to use the code, difficulties and possible improvements.
+OrbitCu is an open, reproducible pipeline that uses **free satellite data** to
+measure, every week, whether the world's largest copper smelters are running.
+The activity signal is turned into capacity-weighted indices, used to estimate
+copper output, to nowcast Chinese refined copper before the official statistics,
+and to test trading strategies point in time.
 
-The containers, the daily runs on Kubernetes and the storage are described in
-the report, section "Deployment: containers and daily runs"; the commands are
-summarised under [Infrastructure](#infrastructure) below.
+The report covers the goal and requirements, architecture, data sources,
+smelter registry, results, how to use the code, difficulties and possible
+improvements. The containers, the daily runs on Kubernetes and the storage are
+described in its section "Deployment: containers and daily runs"; the commands
+are summarised under [Infrastructure](#infrastructure) below.
 
 > **Status (December 2026): the project is complete.** Every step of the chain
 > is built and tested: smelter registry (29 sites), the 5 satellite sources,
 > heat scores and SO2 emissions, weekly running/stopped status and activity
 > index, copper output estimates, China nowcast, trading backtests and signal,
-> and the offline results page, all run by one daily job. The daily job is
-> tested in containers but not deployed; this and other improvements are listed
-> in the report, section "What could be improved".
+> and the offline results page, all run by one daily job on an Azure virtual
+> machine (see [Infrastructure](#infrastructure)).
 
 ## Repository layout
 
@@ -40,7 +39,8 @@ data/nickel/        nickel price check (side study)
 src/orbitcu/        Python package (sites, ingestion, status map, SO2, activity index, nowcast, signal)
 tests/              unit tests (no network)
 scripts/            analysis scripts (trading, nowcast, ...)
-docs/latex/         project documentation (LaTeX + PDF)
+docs/latex/         project report (LaTeX + PDF)
+docs/presentation/  presentation (slides with speaker notes, script)
 Dockerfile, docker/ container image and its pinned dependencies
 .github/            CI/CD workflows and their helper scripts
 infra/kubernetes/   Kubernetes manifests (Kustomize)
