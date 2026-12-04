@@ -1,0 +1,12 @@
+{
+  "purpose": "Idea 4 (exploratory, 4 Dec 2026): widen the out-of-sample test without touching the rule. Downstream copper-exposed firms other than cable makers, chosen on economic criteria BEFORE any of their prices were looked at. The frozen rule (three-plant running share, chg8, smooth 4, sign, hold 8, 10 % vol target, 4 bp, Friday closes) is applied unchanged; each country basket is held against its home index, as for the cable makers.",
+  "registered_on": "2026-12-04",
+  "criteria": "Listed in Japan, Korea or India (the three countries of the cable portfolio); main business is a copper product other than power/telecom cable or a product whose largest metal input is copper; not a smelter or miner; weekly prices on Yahoo Finance over most of 2014-2026.",
+  "categories": {
+    "copper and brass semi-products": {"JP": ["5958.T San-Etsu Metals (brass rods and wire)", "6498.T Kitz (bronze and brass valves)"], "KR": ["103140.KS Poongsan (copper and copper-alloy sheet and strip)", "012800.KS Daechang (brass rods)"], "IN": []},
+    "magnet (enamelled) wire": {"JP": ["5807.T Totoku Electric"], "KR": [], "IN": ["PRECWIRE.NS Precision Wires India", "RAMRAT.NS Ram Ratna Wires"]},
+    "copper-intensive appliances (air conditioners, copper tubing)": {"JP": ["6367.T Daikin Industries"], "KR": ["066570.KS LG Electronics"], "IN": ["VOLTAS.NS Voltas", "BLUESTARCO.NS Blue Star", "AMBER.NS Amber Enterprises (listed 2018)"]}
+  },
+  "tests": ["each country basket of the new firms (EW, at least 2 priced stocks)", "each category basket across countries", "all new firms, equal-weight portfolio of country baskets", "joint time-shift placebo of the signal (300 draws)"],
+  "success": "positive Sharpe on the pooled new-firm portfolio with placebo p < 0.10; single names reported for information only"
+}
