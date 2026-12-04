@@ -6,8 +6,19 @@ Output: ideas_2026-12-04/idea4_new_firms_summary.txt."""
 import os, json, re, numpy as np, pandas as pd, ideas_common as c
 say = c.Log("idea4_new_firms_summary.txt")
 U = json.load(open(os.path.join(c.HERE, "..", "data", "trading", "ideas_4_universe.json")))
-NEW = os.path.join(c.OUT, "yahoo_ideas4_weekly_logret.csv")
-extra = pd.read_csv(NEW, parse_dates=["week_monday"]).set_index("week_monday") if os.path.exists(NEW) else pd.DataFrame()
+REPO = os.path.join(c.HERE, "..", "data", "trading", "ideas_2026-12-04", "yahoo_ideas4_weekly_adjclose.csv")
+extra = pd.DataFrame()
+if os.path.exists(REPO):
+    A = pd.read_csv(REPO, parse_dates=["bar_date"]).set_index("bar_date").sort_index()
+    A.index = A.index - pd.to_timedelta(A.index.weekday, unit="D")  # Monday of the bar's week
+    A = A[~A.index.duplicated(keep="last")]
+    extra = np.log(A).diff()
+    # label check against the project's Nikkei series (same convention as the fixed cable files)
+    if "^N225" in extra and "^N225" in c.cs.LR:
+        j = pd.concat([extra["^N225"], c.cs.LR["^N225"]], axis=1).dropna()
+        best = max(range(-2, 3), key=lambda k: pd.concat([extra["^N225"].shift(k), c.cs.LR["^N225"]], axis=1).dropna().corr().iloc[0, 1])
+        print(f"[label check] corr with project Nikkei at shift 0: {j.corr().iloc[0,1]:.3f}; best shift {best} weeks")
+        if best: extra = extra.shift(best)
 def fwd(tk):
     if tk in c.cs.LR: return c.cs.fwd(tk)
     if tk in extra: return (np.exp(extra[tk]) - 1).shift(-1).reindex(c.idxW)
