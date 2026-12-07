@@ -1,0 +1,28 @@
+{
+  "frozen_on": "2026-12-07",
+  "status": "Exploratory hypothesis written and committed BEFORE any test of it. It does not replace or amend frozen_rule_forward.json, the report or the quant note.",
+  "origin": "Idea suggested by the in-sample decomposition of the cable-maker portfolio (scripts/ideas_6_mechanism.py, 4 Dec 2026): long periods earned +35.4 % of capital, short periods +8.6 %. Because the idea comes from the same 2014-2026 sample, no in-sample result can confirm it; only live weeks after 2026-12-07 can.",
+  "hypothesis": "Smelter restarts at Chuquicamata, Caletones and Ilo (a rise of their running share) carry the information; stops do not. The cable-maker baskets should outperform their home index after a rise and show no reliable move after a fall.",
+  "primary_rule_A": {
+    "signal_transform_delay": "identical to the frozen rule (3-plant running share, chg8 z-score, 4-week mean, traded 8 days after the satellite week)",
+    "position": "raw = 1 if z > 0, 0 if z <= 0, flat if z undefined; averaged over the last 8 weeks (hold 8), so the position is in [0, 1]",
+    "instruments": "same three legs as scripts/ideas_common.py: JP 5801/5802/5803 minus Nikkei, KR 4 cable makers minus KOSPI, IN 5 cable makers minus Nifty; portfolio = equal weight of the three legs (EW)",
+    "sizing_costs": "10 % volatility target on past 26-week volatility of each leg, |w| <= 1, 4 bp per unit of turnover",
+    "window": "2014-08-04 to 2026-11-23 (same window as the EW 1.36 reference)"
+  },
+  "pre_registered_criteria": {
+    "C1": "EW Sharpe of A greater than the symmetric rule (EW 1.36) on the same window",
+    "C2": "basket return (vol-scaled leg returns, EW) in weeks where A is long minus weeks where A is flat but the signal is defined: positive with Newey-West t (8 lags) > 2",
+    "C3": "time-shift placebo of the signal (300 shifts of 52-520 weeks, seed 29, as in ideas_common.placebo): p < 0.05 for the EW Sharpe of A, and p < 0.05 for A minus the exposure-matched drift benchmark D (D = constant long equal to A's average position whenever the signal is defined)",
+    "verdict": "'consistent with the hypothesis in-sample' only if C1, C2 and C3 all pass; otherwise 'not supported'. In both cases the asymmetric rule is not adopted: the frozen rule stays the only live candidate."
+  },
+  "secondary_descriptive_checks": [
+    "mirror rule: short if z < 0, flat otherwise",
+    "event rule B: long for 8 weeks after any of the three plants switches from stopped to running (known statuses only), flat otherwise; and its mirror after stops",
+    "variants of A: z thresholds 0.5 and 1, hold 4 / 13, delay 2, costs x3",
+    "per leg, per plant (restarts at Chuquicamata, Caletones, Ilo separately), halves 2014-2019 / 2020-2026, by year",
+    "leave-one-period-out and drop the top 1/3/5 long periods",
+    "bootstrap of decision periods for the long-minus-short difference",
+    "power: how many live years are needed to tell A from D and A from the symmetric rule"
+  ]
+}
