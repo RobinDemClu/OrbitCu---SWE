@@ -1,0 +1,12 @@
+{
+  "written_on": "2026-12-07",
+  "status": "defined before computing the combined result; the three legs' separate results were already known (JP 1.28, KR 0.55, IN 0.55)",
+  "signal_and_rule": "frozen rule unchanged (Chuquicamata/Caletones/Ilo share, chg8, smooth 4, sign, hold 8, 10 % vol target per leg, 4 bp, equal-weight legs)",
+  "hedges": {
+    "JP": "per-stock rolling 104-week OLS beta to the Nikkei 225, estimated on weeks ending 2 weeks before the trade; stock minus beta x Nikkei",
+    "KR": "same, against the KOSPI",
+    "IN": "1:1 against the Nifty 50 (frozen hedge)"
+  },
+  "reported": ["portfolio Sharpe 2014-08..2026-11", "max drawdown", "volatility", "beta and correlation of the weekly P&L to the local index", "P&L in the 10 % worst index weeks", "hedge-ratio turnover", "placebo p (300 time shifts)"],
+  "compared_with": "frozen hedge (all three legs 1:1) and all three legs beta-hedged"
+}
