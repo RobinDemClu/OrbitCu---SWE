@@ -26,7 +26,9 @@ X = pd.DataFrame(index=c.cs.LR.index)
 f_yh = os.path.join(REPO, "hedges_2026-12-07", "yahoo_hedges_weekly_adjclose.csv")
 if os.path.exists(f_yh):
     A = pd.read_csv(f_yh, parse_dates=["bar_date"]).set_index("bar_date").sort_index()
-    A.index = A.index - pd.to_timedelta(A.index.weekday, unit="D"); A = A[~A.index.duplicated(keep="last")]
+    # Yahoo stamps US bars on Sunday 23:00 when its current UTC offset is applied to summer timestamps: those are Monday bars
+    A.index = A.index + pd.to_timedelta((A.index.weekday == 6).astype(int), unit="D")
+    A.index = A.index - pd.to_timedelta(A.index.weekday, unit="D"); A = A.groupby(level=0).last()
     X = np.log(A.astype(float)).diff()
     if "^N225" in X:
         best = max(range(-2, 3), key=lambda k: pd.concat([X["^N225"].shift(k), c.cs.LR["^N225"]], axis=1).dropna().corr().iloc[0, 1])
@@ -44,11 +46,16 @@ CLEANED = []
 def clean(tk, s, broad=True):
     """Hedge data guard: a weekly return that differs from the home benchmark by more than 12 % (broad) or 18 % (sector)
     is treated as a data error (splits/unit changes in Yahoo adjusted closes) and dropped."""
-    ref = next((BENCH[k] for k in BENCH if tk.endswith(k)), None) if not tk.startswith("^") else None
+    ref = {"229200.KS": "^KQ11"}.get(tk) or (next((BENCH[k] for k in BENCH if tk.endswith(k)), None) if not tk.startswith("^") else None)
     if ref is None or s is None: return s
     d = (s - fwd(ref)).abs(); bad = d > (0.12 if broad else 0.18)
     for i in s.index[bad.fillna(False).values]: CLEANED.append(f"{tk} {i:%Y-%m-%d} r={s[i]:+.3f} vs {ref} {fwd(ref)[i]:+.3f}")
-    return s.where(~bad.fillna(False))
+    s = s.where(~bad.fillna(False))
+    # weeks with no hedge price (holes in the Yahoo series) are filled with the home benchmark, so that no position is lost
+    gap = s.isna() & fwd(ref).notna(); gap.loc[:s.first_valid_index()] = False
+    if gap.loc[START:END].sum(): FILLED.append(f"{tk} {int(gap.loc[START:END].sum())} weeks")
+    return s.where(~gap, fwd(ref))
+FILLED = []
 def have(tk):
     s = fwd(tk); return s is not None and s.loc[START:END].notna().mean() > 0.6
 FX = {"JP": "JPY=X", "KR": "KRW=X", "IN": "INR=X"}
@@ -161,7 +168,16 @@ for lg, d in SECT.items():
         h = clean(tk, fwd(tk), broad=False)
         if h is None or h.loc[START:END].notna().mean() < 0.6: say(f"  {lg} {name + ' ' + tk:44s} (no data)"); continue
         H[lg][f"{name} {tk}"] = h; add(lg, "B sector 1:1", f"{name} {tk}", ratio1(lg, h), keep=lg != "JP" or tk in ("1623.T", "1625.T", "1624.T"))
+COMPO = {"JP": ["Nikkei 225 (frozen)", "TOPIX ETF 1306.T", "TOPIX Core30 ETF 1311.T", "JPX-Nikkei 400 ETF 1591.T", "MSCI Japan EWJ (in JPY)"],
+         "KR": ["KOSPI (frozen)", "KODEX 200 069500.KS", "KOSDAQ", "MSCI Korea EWY (in KRW)"],
+         "IN": ["Nifty 50 (frozen)", "Nifty 100", "Nifty 500", "Nifty Midcap 50", "MSCI India INDA (in INR)"]}
+say("\n== A2. composite hedge: equal-weighted average of the local broad indices (no choice among them)")
+for lg, names in COMPO.items():
+    hs = [H[lg][n] for n in names if n in H[lg]]; h = pd.concat(hs, axis=1).mean(axis=1, skipna=False)
+    add(lg, "A2 composite", "average of local broad indices 1:1", ratio1(lg, h), keep=True)
+    add(lg, "A2 composite", "  average of local broad indices, beta 104w", beta_leg(lg, h, win=104))
 say("  data guard dropped these hedge weeks: " + "; ".join(CLEANED))
+say("  missing hedge weeks filled with the home benchmark: " + "; ".join(FILLED))
 # ------------------------------------------------------------------ C beta-neutral
 say("\n== C. beta-neutral hedges (per-stock betas unless stated; betas from weeks ending 2 weeks before)")
 MAINB = {"JP": ["Nikkei 225 (frozen)", "TOPIX ETF 1306.T", "JPX-Nikkei 400 ETF 1591.T", "MSCI Japan EWJ (in JPY)", "Steel & nonferrous 1623.T", "Electric appliances 1625.T"],
@@ -266,8 +282,9 @@ def preset(name, picks):
     if not all(p in PL[lg] for lg, p in picks.items()): say(f"    {name:52s} (missing series)"); return
     e = pd.concat([PL[lg][p] for lg, p in picks.items()], axis=1).mean(axis=1); say(f"    {name:52s} EW SR {c.sr(e.loc[START:END]):.2f}")
 preset("home benchmark 1:1 (frozen)", {"JP": "Nikkei 225 (frozen)", "KR": "KOSPI (frozen)", "IN": "Nifty 50 (frozen)"})
-preset("broadest cap-weighted index 1:1", {"JP": "TOPIX ETF 1306.T", "KR": "KOSPI 200", "IN": "Nifty 500"})
-preset("broadest cap-weighted index, beta 104w", {"JP": "beta 104w vs TOPIX ETF 1306.T", "KR": "beta 104w vs KOSPI 200", "IN": "beta 104w vs Nifty 500"})
+preset("broadest cap-weighted index 1:1", {"JP": "TOPIX ETF 1306.T", "KR": "KODEX 200 069500.KS", "IN": "Nifty 500"})
+preset("broadest cap-weighted index, beta 104w", {"JP": "beta 104w vs TOPIX ETF 1306.T", "KR": "beta 104w vs KODEX 200 069500.KS", "IN": "beta 104w vs Nifty 500"})
+preset("average of the local broad hedges 1:1", {lg: "average of local broad indices 1:1" for lg in PL})
 preset("home benchmark, beta 104w", {"JP": "beta 104w vs Nikkei 225 (frozen)", "KR": "beta 104w vs KOSPI (frozen)", "IN": "beta 104w vs Nifty 50 (frozen)"})
 preset("MSCI country fund 1:1 (local ccy)", {"JP": "MSCI Japan EWJ (in JPY)", "KR": "MSCI Korea EWY (in KRW)", "IN": "MSCI India INDA (in INR)"})
 preset("MSCI country fund, beta 104w", {"JP": "beta 104w vs MSCI Japan EWJ (in JPY)", "KR": "beta 104w vs MSCI Korea EWY (in KRW)", "IN": "beta 104w vs MSCI India INDA (in INR)"})
