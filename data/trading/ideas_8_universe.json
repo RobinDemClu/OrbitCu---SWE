@@ -1,0 +1,32 @@
+{
+  "purpose": "Idea 8 (exploratory, 7 Dec 2026): diversify the smelter signal rather than refine it. Add integrated smelters with captive mines outside Chile and Peru, chosen on an economic criterion BEFORE any backtest with them. The frozen rule, the report and the quant note are not changed.",
+  "registered_on": "2026-12-07",
+  "economic_criterion": "The three plants of the signal (Chuquicamata, Caletones, Ilo) are integrated smelters: the same group owns the mines that supply most of their concentrate, so a stop reflects the group's mined-copper supply (mine problems, strikes, maintenance on the integrated chain) rather than a custom smelter's treatment-charge margin decision. The extension keeps the same economic type: (1) primary smelter outside Chile and Peru; (2) the operating group owns the mine(s) that supply the majority of the plant's concentrate over most of 2013-2026 (company documents); (3) the plant has a measurable VIIRS status in the S-NPP 2012-2026 index (known status in at least half of the weeks). Custom smelters (China, Japan, Korea, India, Germany, Bulgaria, Philippines, Namibia) are excluded whatever their size.",
+  "primary_set": {
+    "PL-GLOGOW": "KGHM, fed by KGHM's Lubin, Rudna and Polkowice-Sieroszowice mines",
+    "PL-LEGNICA": "KGHM, same captive mines (plus scrap)",
+    "RU-NORILSK-CU": "Nornickel Copper Plant, fed by Nornickel's Norilsk-Talnakh mines",
+    "IR-SARCHESHMEH": "NICICO, fed by its Sarcheshmeh and Miduk mines",
+    "AU-OLYMPICDAM": "BHP, smelter on the Olympic Dam mine site, fed by that mine",
+    "ZM-KANSANSHI": "First Quantum, fed 100 % by its Kansanshi and Sentinel mines (company, 2022); status from its 2015 start",
+    "US-MIAMI": "Freeport-McMoRan, fed by Freeport's Arizona mines"
+  },
+  "borderline_set_robustness_only": {
+    "AU-MOUNTISA": "Glencore; own Mount Isa mines plus Ernest Henry and third parties; own mines closed July 2025, so weeks after 2025-06-30 are dropped",
+    "CN-JINCHANG": "Jinchuan Group; own Ni-Cu mines plus imported concentrate; status unknown 31 % of weeks",
+    "SE-RONNSKAR": "Boliden; Aitik and other Boliden mines plus purchased concentrate and e-scrap",
+    "ZM-CHAMBISHI": "CNMC; own Zambian mines plus purchased Congolese concentrate"
+  },
+  "excluded_by_data": {"CD-KAMOA": "no measurable status", "ID-MANYAR": "no measurable status", "ID-GRESIK": "no measurable status"},
+  "signal_construction": "Same as the frozen rule: weekly running share of capacity (S-NPP index, unknown weeks left out, defined when known capacity >= 50 % of the group), chg8 z-score, 4-week mean, sign, hold 8, 10 % vol target, 4 bp, traded Monday 8 days after the satellite week, JP/KR/IN cable baskets each against its home index, equal-weight portfolio (EW).",
+  "tests": {
+    "T1_extension_alone": "Primary set only (without the three base plants). Out-of-sample test of the economic hypothesis.",
+    "T2_pooled_share": "One running share of the three base plants plus the primary set.",
+    "T3_blend": "Position = mean of sign(z) of the base signal and sign(z) of the extension signal (each weighted 1/2).",
+    "T4_borderline": "T1 and T3 with primary + borderline set (robustness only).",
+    "T5_per_plant": "Each plant alone (information only, never used for selection).",
+    "placebo": "Joint time-shift placebo of all signals involved (300 draws, 52-520 weeks), as in ideas_common.py.",
+    "count_of_decisions": "Number of new 8-week positions (sign changes of the JP weight) over the base window."
+  },
+  "success": "T1: EW Sharpe > 0.3 with placebo p < 0.10 (the effect extends to other integrated smelters). T2 or T3: EW Sharpe placebo p < 0.05, more decisions than the base signal, and per-week P&L difference vs base not significantly negative (Newey-West t > -1). Otherwise the diversification is rejected."
+}
