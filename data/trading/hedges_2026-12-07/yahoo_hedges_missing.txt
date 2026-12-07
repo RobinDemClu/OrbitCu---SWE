@@ -1,0 +1,6 @@
+1312.T	HTTP Error 404: Not Found
+^KS200	too few bars
+232080.KQ	HTTP Error 404: Not Found
+NIFTY_MIDCAP_100.NS	too few bars
+^CNXSC	too few bars
+MID150BEES.NS	too few bars
