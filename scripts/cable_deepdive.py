@@ -13,7 +13,7 @@ def say(s): print(s, flush=True); lines.append(s)
 def add(name, tks):
     legs = []
     for tk in tks:
-        r = (cs.fwd(tk) - cs.fwd(cs.home(tk))).loc["2013-01-01":].clip(-0.5, 0.5).reindex(idxW); RET[tk] = r; legs.append(r)
+        r = (cs.fwd(tk) - cs.hedge(tk)).loc["2013-01-01":].clip(-0.5, 0.5).reindex(idxW); RET[tk] = r; legs.append(r)
     L = pd.concat(legs, axis=1); RET[name] = L.mean(axis=1).where(L.notna().sum(axis=1) >= min(2, len(tks)))
 add("JP3", ["5801.T", "5802.T", "5803.T"])
 add("KR untouched", ["103590.KS", "006340.KS", "012800.KS", "103140.KS"])

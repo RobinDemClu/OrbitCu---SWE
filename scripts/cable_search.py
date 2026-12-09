@@ -55,6 +55,17 @@ def home(tk):
     for suf, ix in HOME.items():
         if suf and tk.endswith(suf): return ix
     return HOME[""]
+# Hedge (decided 9 Dec 2026): Japanese stocks are hedged beta-neutral against the Nikkei 225, with each stock's rolling
+# 104-week beta (at least 52 weeks, from 2013) lagged two weeks so that it is known at the trade; all other stocks are
+# hedged 1:1 against their home index. CABLE_HEDGE=1to1 restores the 1:1 hedge for every stock.
+HEDGE_MODE = os.environ.get("CABLE_HEDGE", "beta_jp")
+def hedge(tk, f=None):
+    """Return of the hedge held against stock tk (same index and units as f(tk)); f defaults to fwd."""
+    f = f or fwd; ix = home(tk); hh = f(ix)
+    if HEDGE_MODE != "beta_jp" or ix != "^N225": return hh
+    y = f(tk).loc["2013-01-01":].reindex(idxW); hx = hh.reindex(idxW)
+    b = (y.rolling(104, min_periods=52).cov(hx) / hx.rolling(104, min_periods=52).var()).shift(2)
+    return b * hx
 CAB = {"Japan": ["5801.T", "5802.T", "5803.T", "5805.T"], "Korea": ["001440.KS", "000500.KS", "229640.KS", "006260.KS"],
        "Taiwan": ["1605.TW", "1609.TW", "1612.TW", "1608.TW"], "China": ["600487.SS", "600522.SS", "600869.SS", "600973.SS", "603606.SS", "002276.SZ", "002203.SZ"],
        "India": ["KEI.NS", "FINCABLES.NS", "HAVELLS.NS", "UNIVCABLES.NS", "POLYCAB.NS"], "Europe": ["NKT.CO", "PRY.MI", "NEX.PA"],
@@ -64,7 +75,7 @@ RET = {}
 for c, tks in CAB.items():
     legs = []
     for tk in tks:
-        r = (fwd(tk) - fwd(home(tk))).loc["2013-01-01":].clip(-0.5, 0.5).reindex(idxW); RET[tk] = r; legs.append(r)
+        r = (fwd(tk) - hedge(tk)).loc["2013-01-01":].clip(-0.5, 0.5).reindex(idxW); RET[tk] = r; legs.append(r)
     L = pd.concat(legs, axis=1); RET["basket " + c] = L.mean(axis=1).where(L.notna().sum(axis=1) >= min(2, len(tks)))
 # ------------------------------------------------------------ the fixed rule
 def pnl(x, inst, tr="chg8", sm=4, hold=8, dr=1):

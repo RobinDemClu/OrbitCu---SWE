@@ -12,7 +12,7 @@ idxW, shs, SIG, RET, share, T, ps = cs.idxW, cs.shs, cs.SIG, cs.RET, cs.share, c
 lines = []
 def say(s): print(s, flush=True); lines.append(s)
 def add(name, tks):
-    L = pd.concat([(cs.fwd(t) - cs.fwd(cs.home(t))).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
+    L = pd.concat([(cs.fwd(t) - cs.hedge(t)).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
     RET[name] = L.mean(axis=1).where(L.notna().sum(axis=1) >= 2)
 add("JP3", ["5801.T", "5802.T", "5803.T"]); add("KR", ["001440.KS", "000500.KS", "229640.KS", "006260.KS"])
 add("IN", ["KEI.NS", "FINCABLES.NS", "HAVELLS.NS", "UNIVCABLES.NS", "POLYCAB.NS"])

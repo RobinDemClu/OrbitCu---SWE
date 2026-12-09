@@ -127,12 +127,12 @@ log(f"  peak at lag 0 for {int((A4[['lag-1', 'lag+0', 'lag+1']].idxmax(axis=1) =
 LR_bad = cs.LR.copy(); LR_bad.index = LR_bad.index + pd.Timedelta(days=7)
 def leg_bad(tks):
     f = lambda tk: (np.exp(LR_bad[tk]) - 1).shift(-1).reindex(idxW)
-    L = pd.concat([(f(t) - f(cs.home(t))).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
+    L = pd.concat([(f(t) - cs.hedge(t, f)).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
     return L.mean(axis=1).where(L.notna().sum(axis=1) >= 2)
 LR_early = cs.LR.copy(); LR_early.index = LR_early.index - pd.Timedelta(days=7)
 def leg_early(tks):
     f = lambda tk: (np.exp(LR_early[tk]) - 1).shift(-1).reindex(idxW)
-    L = pd.concat([(f(t) - f(cs.home(t))).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
+    L = pd.concat([(f(t) - cs.hedge(t, f)).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
     return L.mean(axis=1).where(L.notna().sum(axis=1) >= 2)
 Fb = rule(rets={k: leg_bad(v) for k, v in ic.LEGS.items()}); Fe = rule(rets={k: leg_early(v) for k, v in ic.LEGS.items()})
 log(f"  EW Sharpe if returns were taken one week LATER than the trade (pure delay): {sr(Fb.loc[WIN, 'pnl_EW']):.2f};"
@@ -149,7 +149,7 @@ for tk in LATE:
         f" with {peer} (same file) lag 0 {LR_st[tk].corr(LRC[peer]):.2f}, lag 1 {LR_st[tk].corr(LRC[peer].shift(1)):.2f}")
 def leg_st(tks):
     f = lambda tk: (np.exp(LR_st[tk]) - 1).shift(-1).reindex(idxW)
-    L = pd.concat([(f(t) - f(cs.home(t))).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
+    L = pd.concat([(f(t) - cs.hedge(t, f)).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
     return L.mean(axis=1).where(L.notna().sum(axis=1) >= 2)
 RET_ST = {k: leg_st(v) for k, v in ic.LEGS.items()}
 F_st = rule(rets=RET_ST)

@@ -35,7 +35,7 @@ end = runs.idxmax(); n = int(runs.max()); susp = r.index[(r.index > end - pd.Tim
 LRm = cs.LR.copy(); LRm.loc[susp, "001440.KS"] = np.nan
 def leg_from(LRx, tks, clip=True):
     f = lambda tk: (np.exp(LRx[tk]) - 1).shift(-1).reindex(idxW)
-    L = pd.concat([(f(t) - f(cs.home(t))).loc["2013-01-01":].pipe(lambda s: s.clip(-.5, .5) if clip else s).reindex(idxW) for t in tks], axis=1)
+    L = pd.concat([(f(t) - cs.hedge(t, f)).loc["2013-01-01":].pipe(lambda s: s.clip(-.5, .5) if clip else s).reindex(idxW) for t in tks], axis=1)
     return L.mean(axis=1).where(L.notna().sum(axis=1) >= min(2, len(tks)))
 Pt, _ = c.port(rets={"KR": leg_from(LRm, c.LEGS["KR"])})
 say(f"[taihan] {n} zero weeks ending {end:%Y-%m-%d} masked: KR {sr(Pt.KR.loc[WIN]):.2f}, EW {sr(Pt.EW.loc[WIN]):.2f}")
@@ -129,7 +129,7 @@ Pu, _ = c.port(rets={"IN": c.leg(tks)}); say(f"[universal] without Universal Cab
 lastw = W.index[-1]; say(f"[position] {lastw:%Y-%m-%d}: " + ", ".join(f"{k} {W.loc[lastw, k]:.3f}" for k in LEGS))
 # ---------------------------------------------------------------- Universal Cables traded one week late (spread over the next week)
 _P, _W = c.port(); _w = _W["IN"]
-_cols = {t: (cs.fwd(t) - cs.fwd(cs.home(t))).loc["2013-01-01":].clip(-.5, .5).reindex(c.idxW) for t in c.LEGS["IN"]}
+_cols = {t: (cs.fwd(t) - cs.hedge(t)).loc["2013-01-01":].clip(-.5, .5).reindex(c.idxW) for t in c.LEGS["IN"]}
 _L = pd.DataFrame(_cols); _n = _L.notna().sum(axis=1); _ok = _n >= 2
 _wk = pd.DataFrame({t: (_w.shift(1) if t == "UNIVCABLES.NS" else _w) for t in _L}, index=_L.index)
 _pin = ((_wk * _L.fillna(0)).sum(axis=1) / _n).where(_ok, 0) - 4e-4 * _w.diff().abs().fillna(0)

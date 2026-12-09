@@ -55,14 +55,14 @@ for dl in [0, 1, 2, 3, 4, 5, 6]:
 say("\n== D. Basket membership")
 for c, tks in LEGS.items():
     for t in tks:
-        r = (cs.fwd(t) - cs.fwd(cs.home(t))).loc["2013-01-01":].clip(-.5, .5).reindex(idxW); RET["_" + t] = r
+        r = (cs.fwd(t) - cs.hedge(t)).loc["2013-01-01":].clip(-.5, .5).reindex(idxW); RET["_" + t] = r
         p, w, _ = run(x0, "_" + t); fv = r.first_valid_index()
         say(f"   {c} {t:13s} first price {fv:%Y-%m}; single-stock leg SR {sr(p.loc[idx]):.2f}")
     early = [t for t in tks if RET["_" + t].first_valid_index() <= idx[0]]
     if len(early) < len(tks) and len(early) >= 2:
         add(c + "_fixed", early); p, w, _ = run(x0, c + "_fixed")
         say(f"   {c} fixed membership ({', '.join(early)}): SR {sr(p.loc[idx]):.2f}, 2014-19 {sr(p.loc[idx][:'2019']):.2f}, 2020-26 {sr(p.loc[idx]['2020':]):.2f}")
-RET["_5805"] = (cs.fwd("5805.T") - cs.fwd("^N225")).loc["2013-01-01":].clip(-.5, .5).reindex(idxW)
+RET["_5805"] = (cs.fwd("5805.T") - cs.hedge("5805.T")).loc["2013-01-01":].clip(-.5, .5).reindex(idxW)
 say(f"   Japan SWCC 5805.T (not in the search universe, used as a check): single-stock SR {sr(run(x0, '_5805')[0].loc[idx]):.2f}")
 add("JP4", ["5801.T", "5802.T", "5803.T", "5805.T"]); say(f"   Japan with SWCC added (4 stocks): SR {sr(run(x0, 'JP4')[0].loc[idx]):.2f}")
 

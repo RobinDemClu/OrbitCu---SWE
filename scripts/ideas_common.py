@@ -18,7 +18,7 @@ def leg(tks, hedge=None):
     """Equal-weight basket of stocks minus a hedge return series (default: each stock's home index)."""
     cols = []
     for t in tks:
-        h = cs.fwd(cs.home(t)) if hedge is None else hedge
+        h = cs.hedge(t) if hedge is None else hedge
         cols.append((cs.fwd(t) - h).loc["2013-01-01":].clip(-.5, .5).reindex(idxW))
     L = pd.concat(cols, axis=1); return L.mean(axis=1).where(L.notna().sum(axis=1) >= min(2, len(tks)))
 for k, v in LEGS.items(): RET[k] = leg(v)
