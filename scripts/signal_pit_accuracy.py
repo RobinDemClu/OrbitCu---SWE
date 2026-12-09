@@ -138,26 +138,29 @@ Fb = rule(rets={k: leg_bad(v) for k, v in ic.LEGS.items()}); Fe = rule(rets={k: 
 log(f"  EW Sharpe if returns were taken one week LATER than the trade (pure delay): {sr(Fb.loc[WIN, 'pnl_EW']):.2f};"
     f" one week EARLIER (look-ahead, the week before the trade): {sr(Fe.loc[WIN, 'pnl_EW']):.2f}; frozen {sr(F0.loc[WIN, 'pnl_EW']):.2f}")
 
-# two stocks of the cable file sit one week later than their own index and than the other stocks of the same file
+# two stocks of the cable file were one week late after the +7 fix; cable_search.py realigns them since 9 Dec 2026.
+# Rebuild the stored (late) version to show the defect and keep the quant-note figures reproducible.
 LATE = ["229640.KS", "POLYCAB.NS"]
+LR_st = cs.LR.copy()
+for tk in LATE: LR_st[tk] = cs.LR[tk].shift(1)            # as stored before the realignment: one week late
 for tk in LATE:
     peer = "KEI.NS" if tk.endswith(".NS") else "000500.KS"
-    log(f"  {tk}: corr with {cs.home(tk)} at lag 0 {LRC[tk].corr(LRC[cs.home(tk)]):.2f}, with the index one week earlier {LRC[tk].corr(LRC[cs.home(tk)].shift(1)):.2f};"
-        f" with {peer} (same file) lag 0 {LRC[tk].corr(LRC[peer]):.2f}, lag 1 {LRC[tk].corr(LRC[peer].shift(1)):.2f}")
-LR_fix = cs.LR.copy()
-for tk in LATE: LR_fix[tk] = cs.LR[tk].shift(-1)          # move these two columns one week earlier
-def leg_fix(tks):
-    f = lambda tk: (np.exp(LR_fix[tk]) - 1).shift(-1).reindex(idxW)
+    log(f"  {tk} as stored: corr with {cs.home(tk)} at lag 0 {LR_st[tk].corr(LRC[cs.home(tk)]):.2f}, with the index one week earlier {LR_st[tk].corr(LRC[cs.home(tk)].shift(1)):.2f};"
+        f" with {peer} (same file) lag 0 {LR_st[tk].corr(LRC[peer]):.2f}, lag 1 {LR_st[tk].corr(LRC[peer].shift(1)):.2f}")
+def leg_st(tks):
+    f = lambda tk: (np.exp(LR_st[tk]) - 1).shift(-1).reindex(idxW)
     L = pd.concat([(f(t) - f(cs.home(t))).loc["2013-01-01":].clip(-.5, .5).reindex(idxW) for t in tks], axis=1)
     return L.mean(axis=1).where(L.notna().sum(axis=1) >= 2)
-RET_FIX = {k: leg_fix(v) for k, v in ic.LEGS.items()}
-F_fix = rule(rets=RET_FIX)
-log(f"  -> these two columns were downloaded with the correct label, so the +7 fix put them one week late: in the backtest they earn the week"
-    f" BEFORE the trade (Friday m-3 to Friday m+4) against the index of the right week. Realigned: " + "  ".join(f"{k} {sr(F_fix.loc[WIN, f'pnl_{k}']):.2f}" for k in LEGS + ["EW"])
-    + "  (frozen as stored: " + "  ".join(f"{k} {sr(F0.loc[WIN, f'pnl_{k}']):.2f}" for k in LEGS + ["EW"]) + ")")
+RET_ST = {k: leg_st(v) for k, v in ic.LEGS.items()}
+F_st = rule(rets=RET_ST)
+F_fix, RET_FIX = F0, {}
+log(f"  -> these two columns were downloaded with the correct label, so the +7 fix put them one week late: in the backtest they earned the week"
+    f" BEFORE the trade (Friday m-3 to Friday m+4) against the index of the right week. Realigned (cable_search.py since 9 Dec 2026): "
+    + "  ".join(f"{k} {sr(F0.loc[WIN, f'pnl_{k}']):.2f}" for k in LEGS + ["EW"])
+    + "  (as stored before: " + "  ".join(f"{k} {sr(F_st.loc[WIN, f'pnl_{k}']):.2f}" for k in LEGS + ["EW"]) + ")")
 for tk in LATE:
-    tks = [t for t in ic.LEGS["KR" if tk.endswith(".KS") else "IN"] if t != tk]; k = "KR" if tk.endswith(".KS") else "IN"
-    log(f"  {k} leg without {tk}: {sr(rule(rets={k: leg_fix(tks)}, legs=[k]).loc[WIN, f'pnl_{k}']):.2f}")
+    k = "KR" if tk.endswith(".KS") else "IN"; tks = [t for t in ic.LEGS[k] if t != tk]
+    log(f"  {k} leg without {tk}: {sr(rule(rets={k: ic.leg(tks)}, legs=[k]).loc[WIN, f'pnl_{k}']):.2f}")
 
 log("\n== A5. Status thresholds (stored ratio r = activity / seasonal reference)")
 S = ps.st[ps.st.site_id.isin(S3)].copy()
@@ -420,6 +423,6 @@ def accuracy(F0, rets, tag, label):
     log("weight distribution (non-zero weeks): " + "  ".join(f"{k} median |w| {WW[k][WW[k] != 0].abs().median():.2f}, max {WW[k].abs().max():.2f}" for k in LEGS))
     F0.loc[WIN].to_csv(OUT + tag + "weekly_frame.csv")
 
-for F_, R_, tag, label in [(F_fix, RET_FIX, "", "Korean and Indian stocks realigned (reference from now on)"), (F0, {}, "stored_", "price files as stored (quant note figures)")]:
+for F_, R_, tag, label in [(F_fix, RET_FIX, "", "Korean and Indian stocks realigned (reference from now on)"), (F_st, RET_ST, "stored_", "price files as stored before 9 Dec 2026 (two stocks one week late)")]:
     accuracy(F_, R_, tag, label)
 log.save(); print("saved", OUT)

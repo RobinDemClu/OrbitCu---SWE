@@ -44,6 +44,10 @@ for n, x in list(SIG.items()):
 # ------------------------------------------------------------ instruments: cable makers minus home index
 LR2 = pd.read_csv(OUTC + "yahoo_cables_weekly_logret.csv", parse_dates=["week_monday"]).set_index("week_monday")
 LR2.index = LR2.index + pd.Timedelta(days=7)  # same labelling fix as ps.LR (bar labelled one week early in the file)
+# 229640.KS and POLYCAB.NS were downloaded with the correct label already, so the +7 day fix above makes them one week
+# late (checked on 9 Dec 2026: they correlate with their index of the previous week, 0.35 / 0.45, not the same week);
+# move them back one week.
+for _tk in ["229640.KS", "POLYCAB.NS"]: LR2[_tk] = LR2[_tk].shift(-1)
 LR = ps.LR.join(LR2, how="outer")
 def fwd(tk): return (np.exp(LR[tk]) - 1).shift(-1).reindex(idxW)
 HOME = dict(ps.HOME, **{".TW": "^TWII", ".CO": "^OMXC25", ".JO": "^J203.JO", ".JK": "^JKSE"})
