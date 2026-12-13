@@ -1,70 +1,141 @@
 # OrbitCu
 
 **Watching the world's largest copper smelters from space.**
-CSE 406 Software Engineering term project, team CoPPernicus.
+CSE 406 Software Engineering term project, group CoPPernicus.
 
-| | |
+## Project report
+
+**[Read the project report (PDF)](docs/latex/orbitcu_report.pdf)**, the reference document of the project
+(LaTeX source: [`docs/latex/orbitcu_report.tex`](docs/latex/orbitcu_report.tex)).
+
+It answers one question: can free satellite data tell, before the official
+figures, how much copper the largest smelters produce, and is this information
+worth money? It covers the goal and requirements, what was tried, the system
+and its architecture, the data sources, the deployment, every result with its
+evidence, and how to use the code.
+
+| Result | Key number |
 |---|---|
-| **Project report** | [`docs/latex/orbitcu_report.pdf`](docs/latex/orbitcu_report.pdf) (LaTeX source [`orbitcu_report.tex`](docs/latex/orbitcu_report.tex)) |
-| **Presentation** | [`docs/presentation/OrbitCu_Presentation.pptx`](docs/presentation/OrbitCu_Presentation.pptx) (speaker script in the slide notes and in [`OrbitCu_Presentation_Script.pdf`](docs/presentation/OrbitCu_Presentation_Script.pdf)) |
+| Smelter list | 29 active smelters, 11.7 Mt/yr, about 47 % of world capacity |
+| Running or stopped, every week | 55 stops and 57 restarts dated since 2019 |
+| Copper output from heat | 8.0 % error vs 11.1 % naive on 99 hidden published figures |
+| China nowcast | 2.78 % vs 2.95 % naive error, 11 days before the official figure |
+| Trading | cable makers in Japan, Korea and India: Sharpe 1.26 (2014-2026), worst loss 3.8 %, ready for live trading |
 
-OrbitCu is an open, reproducible pipeline that uses **free satellite data** to
-measure, every week, whether the world's largest copper smelters are running.
-The activity signal is turned into capacity-weighted indices, used to estimate
-copper output, to nowcast Chinese refined copper before the official statistics,
-and to test trading strategies point in time.
+## Documents
 
-The report covers the goal and requirements, architecture, data sources,
-smelter registry, results, how to use the code, difficulties and possible
-improvements. The containers, the daily runs on Kubernetes and the storage are
-described in its section "Deployment: containers and daily runs"; the commands
-are summarised under [Infrastructure](#infrastructure) below.
+Everything is in [`docs/`](docs/):
 
-> **Status (December 2026): the project is complete.** Every step of the chain
-> is built and tested: smelter registry (29 sites), the 5 satellite sources,
-> heat scores and SO2 emissions, weekly running/stopped status and activity
-> index, copper output estimates, China nowcast, trading backtests and signal,
-> and the offline results page, all run by one daily job on an Azure virtual
-> machine (see [Infrastructure](#infrastructure)).
+| Document | Files |
+|---|---|
+| Project report | [`docs/latex/orbitcu_report.pdf`](docs/latex/orbitcu_report.pdf) (source `.tex` and `figures/` in the same folder) |
+| Presentation (9 slides, speaker notes) | [`docs/presentation/OrbitCu_Presentation.pptx`](docs/presentation/OrbitCu_Presentation.pptx), [PDF](docs/presentation/OrbitCu_Presentation.pdf), [speaker script](docs/presentation/OrbitCu_Presentation_Script.pdf) |
+| Poster (A3 landscape) | [`docs/poster/OrbitCu_Poster_A3.pptx`](docs/poster/OrbitCu_Poster_A3.pptx), [PDF](docs/poster/OrbitCu_Poster_A3.pdf) |
+
+## How to run the program
+
+OrbitCu is one Python package with one command-line tool, `orbitcu`. Every
+step can be run by hand on a laptop, in Docker, or automatically every day on
+Kubernetes.
+
+### 1. Install and test (Python 3.10 or later)
+
+```bash
+git clone https://github.com/RobinDemClu/OrbitCu---SWE.git
+cd OrbitCu---SWE
+pip install -e ".[dev,era5,s5p,emissions]"
+pytest                        # 90 unit tests, no internet and no key needed
+```
+
+### 2. Set the two free data keys
+
+| Key | Where to get it | Used for |
+|---|---|---|
+| `FIRMS_MAP_KEY` | NASA FIRMS: https://firms.modaps.eosdis.nasa.gov/api/map_key | VIIRS heat spots |
+| `CDSAPI_KEY` | Copernicus Climate Data Store profile page (accept the ERA5 licence) | ERA5 wind and clouds |
+
+```bash
+export FIRMS_MAP_KEY=...      # Windows PowerShell: $env:FIRMS_MAP_KEY = "..."
+export CDSAPI_KEY=...         # Windows PowerShell: $env:CDSAPI_KEY = "..."
+```
+
+Images and SO2 (Microsoft Planetary Computer) need no key. Keys are never
+committed; for Docker put them in a git-ignored `.env` file (`cp .env.example .env`).
+
+### 3. Download, compute and look at the results
+
+```bash
+orbitcu statusmap --open                  # VIIRS heat of the last 12 months on a world map
+orbitcu optical --sensor sentinel2 --sites PL-GLOGOW --start 2026-10-01 --end 2026-10-31
+orbitcu era5-update --out output          # wind and cloud cover at each smelter
+orbitcu activity-index --results <results folder>   # weekly status, index, dated stops
+orbitcu nowcast-china  --results <results folder>   # China output nowcast
+orbitcu trading-signal --results <results folder>   # weekly position of the cable-maker rule
+orbitcu sitemap --data <results folder> --out output/carte_statut_fonderies.html   # results page (7 tabs)
+orbitcu serve --dir output --open         # serve the page at http://localhost:8000/
+```
+
+The results folder (weekly status since 2019, index, estimates, nowcast,
+trading history, about 0.3 GB) is not stored in Git: it lives in the project's
+Azure storage under `results/`, from which the daily job restores it. Every
+command has `-h`, and the report's appendix "Using the code" lists them all.
+
+### 4. Run in Docker
+
+```bash
+cp .env.example .env          # then put your keys in .env
+docker build -t orbitcu:dev .
+docker run --rm --env-file .env -v "$PWD/work:/work" orbitcu:dev statusmap --months 3
+```
+
+### 5. Run every day on Kubernetes
+
+```bash
+kubectl apply -k infra/kubernetes/local   # Docker Desktop: results page at http://localhost:8080/
+kubectl apply -k infra/kubernetes         # always-on machine (k3s), daily runs at 06:30 UTC
+```
+
+The production set-up (Azure VM, storage, secrets) is described step by step
+under [Infrastructure](#infrastructure) below.
+
+### 6. Publish the results page on the internet
+
+The page can be shared through a free Cloudflare quick tunnel, with no port
+opened and no account:
+
+```bash
+orbitcu serve --dir output                       # page at http://localhost:8000/
+cloudflared tunnel --url http://localhost:8000   # prints a public https://<words>.trycloudflare.com link
+```
+
+The link is public and changes each time the tunnel restarts; a named
+Cloudflare tunnel on your own domain gives a fixed address.
 
 ## Repository layout
 
 ```
-data/registry/      smelter registry, exclusions, site coordinates, thumbnails
-data/reference/     known events, published output and official statistics (validation)
-data/activity_index/ weekly status, activity index and dated stops (results)
-data/nowcast/       China nowcast results
-data/trading/       market data, strategy searches and the frozen trading rules
-data/nickel/        nickel price check (side study)
-src/orbitcu/        Python package (sites, ingestion, status map, SO2, activity index, nowcast, signal)
-tests/              unit tests (no network)
-scripts/            analysis scripts (trading, nowcast, ...)
-docs/latex/         project report (LaTeX + PDF)
-docs/presentation/  presentation (slides with speaker notes, script)
-Dockerfile, docker/ container image and its pinned dependencies
-.github/            CI/CD workflows and their helper scripts
-infra/kubernetes/   Kubernetes manifests (Kustomize)
-infra/scripts/      daily pipeline and backfills run by Kubernetes
-infra/storage/      durable-storage adapter (check, upload, restore, backup)
+docs/latex/          project report (PDF, LaTeX source, figures)
+docs/presentation/   presentation (pptx with speaker notes, PDF, script)
+docs/poster/         A3 poster (pptx, PDF)
+src/orbitcu/         Python package (sites, ingestion, status map, SO2, activity index, nowcast, signal, results page)
+tests/               unit tests (no network)
+scripts/             analysis scripts (trading, nowcast, figures, ...)
+notebooks/           hit-ratio notebook of the trading rule
+data/registry/       smelter registry, exclusions, site coordinates, thumbnails
+data/reference/      known events, published output and official statistics (validation)
+data/nowcast/        China nowcast results
+data/trading/        market data, strategy searches and the frozen trading rules
+data/nickel/         nickel price check (side study)
+Dockerfile, docker/  container image and its pinned dependencies
+.github/             CI/CD workflows and their helper scripts
+infra/kubernetes/    Kubernetes manifests (Kustomize)
+infra/scripts/       daily pipeline and backfills run by Kubernetes
+infra/storage/       durable-storage adapter (check, upload, restore, backup)
 ```
-
-## Quick start
-
-```bash
-pip install -e ".[dev,era5,s5p,emissions]"
-export FIRMS_MAP_KEY=...      # Windows PowerShell: $env:FIRMS_MAP_KEY = "..."
-export CDSAPI_KEY=...         # Windows PowerShell: $env:CDSAPI_KEY = "..."
-pytest                        # unit tests, no network (needs the extras above)
-orbitcu statusmap --open      # interactive smelter status map
-orbitcu sitemap --data <data folder>   # results map (status, events, output, alerts, images, SO2)
-orbitcu serve --dir output --open     # serve the results page at http://localhost:8000/
-```
-
-All commands and options are described in the report, section "Using the code".
 
 ## Infrastructure
 
-**Deployment status (3 December 2026):**
+**Deployment status (December 2026):**
 
 | Part | Status |
 |---|---|
@@ -72,7 +143,8 @@ All commands and options are described in the report, section "Using the code".
 | Always-on machine | **Running**: a small Azure VM (about 4 GiB of memory, Ubuntu 24.04) with single-node k3s |
 | Daily run (`orbitcu-daily`, 06:30 UTC) | **Running**: `firms`, `firms-noaa20`, `s5p`, `era5` ok on the first real runs; `images` and `so2` run on Mondays |
 | Daily upload (`orbitcu-upload`, 12:00 UTC) | **Running**: Azure Blob container `orbitcu` (France Central); first upload 458 files, about 100 MB |
-| `index`, `nowcast`, `signal`, `map` | **Waiting** for the project results folder to be uploaded to `results/` in the storage (they are skipped until then) |
+| `index`, `nowcast`, `signal`, `map` | **Running**: the project results folder was uploaded to `results/` in the storage on 3 December 2026 |
+| Public results page | **Available on demand**: `orbitcu serve` behind a Cloudflare quick tunnel (address `*.trycloudflare.com`, changes when the tunnel restarts) |
 | Backup to a second storage | **Not enabled**: the tooling is ready and tested (`backup-cronjob.yaml`), but no second storage exists, so there is a **single durable copy** of the data |
 
 Keys and the storage SAS live only in Kubernetes Secrets on the VM. Market

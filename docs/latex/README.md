@@ -1,6 +1,6 @@
 # OrbitCu documentation (LaTeX)
 
-`orbitcu_report.tex` is the single project document; `orbitcu_report.pdf` is
+`orbitcu_report.tex` is the project report; `orbitcu_report.pdf` is
 its compiled version. Figures are in `figures/`.
 
 Compile (TeX Live or MiKTeX, run twice for the table of contents):
