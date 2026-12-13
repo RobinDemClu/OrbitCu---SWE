@@ -141,7 +141,7 @@ infra/storage/       durable-storage adapter (check, upload, restore, backup)
 |---|---|
 | Container image | Published on GHCR from `main` after the full CI |
 | Always-on machine | **Running**: a small Azure VM (about 4 GiB of memory, Ubuntu 24.04) with single-node k3s |
-| Daily run (`orbitcu-daily`, 06:30 UTC) | **Running**: one successful run every day since 3 December 2026 (`firms`, `firms-noaa20`, `s5p`, `era5` daily; `images` and `so2` on Mondays). Note: NASA FIRMS has delivered almost no S-NPP detections since November 2026, so `firms` (S-NPP) reports OK with nearly empty data; NOAA-20 is unaffected |
+| Daily run (`orbitcu-daily`, 06:30 UTC) | **Running**: one successful run every day since 3 December 2026 (`firms`, `firms-noaa20`, `s5p`, `era5` daily; `images` and `so2` on Mondays). Note: NASA FIRMS has delivered almost no S-NPP detections since November 2026, so the published status map counts NOAA-20 days from November 2026 (`ORBITCU_STATUSMAP_NOAA20_FROM`, default `2026-11`; needs an image built from commit 24ecc98 or later). S-NPP is still downloaded for the index and the trading signal |
 | Daily upload (`orbitcu-upload`, 12:00 UTC) | **Running**: Azure Blob container `orbitcu` (France Central); first upload 458 files, about 100 MB |
 | `index`, `nowcast`, `signal`, `map` | **Skipped**: the results folder (`/work/results/activity_index`) is not on the VM's working disk yet, so these steps log "no results folder"; run them by hand until it is restored |
 | Public results page | **Available on demand**: `orbitcu serve` behind a Cloudflare quick tunnel (address `*.trycloudflare.com`, changes when the tunnel restarts) |
