@@ -63,8 +63,11 @@ check "2 Dec (Wednesday): previous month refreshed first, status map 2025-12..20
 check "2 Dec: s5p-batch on 2026-11..2026-12; image scores not due (weekly, not Monday)" \
   'grep -q "^s5p-batch --start 2026-11 --end 2026-12" "$CALLS" && ! grep -q "^image-scores" "$CALLS" && [ "$(status_of images)" = skipped ]'
 
-check "2 Dec: NOAA-20 heat for 2026-11..2026-12 with refresh, into its own cache" \
-  'grep -q "^statusmap --sensor VIIRS_NOAA20 --start 2026-11 --end 2026-12 --refresh --firms-dir cache/firms_hist_noaa20" "$CALLS"'
+check "2 Dec: NOAA-20 heat: 2026-11 refreshed, then 2026-11..2026-12 into its own cache" \
+  'grep -q "^statusmap --sensor VIIRS_NOAA20 --start 2026-11 --end 2026-11 --refresh --firms-dir cache/firms_hist_noaa20" "$CALLS" && grep -q "^statusmap --sensor VIIRS_NOAA20 --start 2026-11 --end 2026-12 --firms-dir cache/firms_hist_noaa20" "$CALLS"'
+check "2 Dec: published status map = S-NPP 2026-01..2026-10 + NOAA-20 from 2026-11; S-NPP map to /tmp" \
+  'grep -q "^statusmap --sensor VIIRS_NOAA20 .*--earlier-dir cache/firms_hist --earlier-from 2026-01 --out output/status_map.html --json output/status_map.json" "$CALLS" && grep -q "^statusmap --start 2026-01 --end 2026-12 --firms-dir cache/firms_hist --out /tmp/status_map_snpp.html" "$CALLS"'
+check "2 Dec: NOAA-20 step ok in the summary" '[ "$(status_of firms-noaa20)" = ok ]'
 check "2 Dec: ERA5 point series updated from ORBITCU_ERA5_START; SO2 fit not due (weekly)" \
   'grep -q "^era5-update --out output --start 2022-01-01" "$CALLS" && ! grep -q "^so2-copper" "$CALLS" && [ "$(status_of so2)" = skipped ]'
 

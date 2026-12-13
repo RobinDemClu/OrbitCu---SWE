@@ -53,3 +53,19 @@ def test_statusmap_reads_monthly_cache(tmp_path):
                       "acq_date": days}).to_parquet(d / f"{m}.parquet")
     glogow = next(s for s in build_data(tmp_path, "2026-01", "2026-03")["sites"] if s["id"] == "PL-GLOGOW")
     assert glogow["days"] == [2, 1, 0] and glogow["has_data"]
+
+
+def test_statusmap_earlier_months_from_other_satellite(tmp_path):
+    from orbitcu.statusmap import build_data
+    snpp, n20 = tmp_path / "snpp" / "PL-GLOGOW", tmp_path / "n20" / "PL-GLOGOW"
+    for d, m, days in [(snpp, "2026-01", ["2026-01-02", "2026-01-03"]), (snpp, "2026-02", ["2026-02-10"]),
+                       (snpp, "2026-03", []), (n20, "2026-03", ["2026-03-04", "2026-03-05", "2026-03-06"])]:
+        d.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"latitude": [51.68775] * len(days), "longitude": [15.98032] * len(days),
+                      "acq_date": days}).to_parquet(d / f"{m}.parquet")
+    data = build_data(tmp_path / "n20", "2026-03", "2026-03", sensor="VIIRS_NOAA20",
+                      earlier_dir=tmp_path / "snpp", earlier_from="2026-01")
+    glogow = next(s for s in data["sites"] if s["id"] == "PL-GLOGOW")
+    assert data["months"] == ["2026-01", "2026-02", "2026-03"]
+    assert glogow["days"] == [2, 1, 3] and glogow["baseline"] == 2.0
+    assert "S-NPP jusqu'à 2026-02, puis VIIRS NOAA-20" in data["sensor"]

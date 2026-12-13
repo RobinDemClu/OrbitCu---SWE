@@ -15,6 +15,8 @@
 #   ORBITCU_RUN_SO2            weekly             daily | weekly (Mondays) | never
 #   ORBITCU_ERA5_WORKERS       2                  parallel CDS requests (the CDS limits queued requests)
 #   ORBITCU_STATUSMAP_MONTHS   12                 months covered by the status map
+#   ORBITCU_STATUSMAP_NOAA20_FROM  2026-11        first month the status map reads from NOAA-20
+#                                                 (S-NPP has sent almost no detections since then)
 #   ORBITCU_SITES              (all)              site ids for s5p-batch and image-scores
 #   ORBITCU_RUN_IMAGE_SCORES   weekly             daily | weekly (Mondays) | never
 #   ORBITCU_IMAGE_SCORES_SENSORS  sentinel2 landsat
@@ -41,7 +43,8 @@ sites=()
 [ -n "${ORBITCU_SITES:-}" ] && read -r -a sites <<< "--sites ${ORBITCU_SITES}"
 echo "[daily] current month $cur, previous $prev, steps:${steps}"
 
-# 1. VIIRS heat (NASA FIRMS) -> cache/firms_hist/<site>/<month>.parquet + output/status_map.html
+# 1. VIIRS heat (NASA FIRMS, S-NPP) -> cache/firms_hist/<site>/<month>.parquet (kept for the
+#    trading signal and the index; the published map is built by step 1b)
 #    statusmap never refreshes a past month once cached, so on days 1-5 the previous month is
 #    downloaded again first, to pick up its last hours.
 if [[ "$steps" == *" firms "* ]]; then
@@ -53,20 +56,28 @@ if [[ "$steps" == *" firms "* ]]; then
           --out /tmp/refresh_status_map.html --workers "${ORBITCU_FIRMS_WORKERS:-4}"
     fi
     step firms statusmap --start "$first" --end "$cur" --firms-dir cache/firms_hist \
-        --out output/status_map.html --json output/status_map.json --workers "${ORBITCU_FIRMS_WORKERS:-4}"
+        --out /tmp/status_map_snpp.html --workers "${ORBITCU_FIRMS_WORKERS:-4}"
   fi
 fi
 
-# 1b. VIIRS heat from the second satellite (NOAA-20) -> cache/firms_hist_noaa20/, current month
-#     only (older months are in the stored activity index). Used with S-NPP by the index step.
+# 1b. VIIRS heat from the second satellite (NOAA-20) -> cache/firms_hist_noaa20/, from
+#     ORBITCU_STATUSMAP_NOAA20_FROM (older months are in the stored activity index), and the
+#     published status map output/status_map.html: S-NPP months before that month, NOAA-20 after.
+#     Used with S-NPP by the index step.
 if [[ "$steps" == *" firms-noaa20 "* ]]; then
   if [ -z "${FIRMS_MAP_KEY:-}" ] && [ "${ORBITCU_DRY_RUN:-0}" != "1" ]; then
     not_run firms-noaa20 failed "FIRMS_MAP_KEY is not set (Secret orbitcu-credentials)"
   else
-    first_n20="$cur"; [ "$day" -le 5 ] && first_n20="$prev"
-    [ "$day" -le 5 ] && refresh=(--refresh) || refresh=()
-    step firms-noaa20 statusmap --sensor VIIRS_NOAA20 --start "$first_n20" --end "$cur" "${refresh[@]}" \
-        --firms-dir cache/firms_hist_noaa20 --out /tmp/status_map_noaa20.html --workers "${ORBITCU_FIRMS_WORKERS:-4}"
+    n20_from="${ORBITCU_STATUSMAP_NOAA20_FROM:-2026-11}"
+    [[ "$n20_from" < "$first" ]] && n20_from="$first"
+    [[ "$n20_from" > "$cur" ]] && n20_from="$cur"
+    if [ "$day" -le 5 ]; then
+      step firms-noaa20-refresh statusmap --sensor VIIRS_NOAA20 --start "$prev" --end "$prev" --refresh \
+          --firms-dir cache/firms_hist_noaa20 --out /tmp/refresh_status_map_noaa20.html --workers "${ORBITCU_FIRMS_WORKERS:-4}"
+    fi
+    step firms-noaa20 statusmap --sensor VIIRS_NOAA20 --start "$n20_from" --end "$cur" \
+        --firms-dir cache/firms_hist_noaa20 --earlier-dir cache/firms_hist --earlier-from "$first" \
+        --out output/status_map.html --json output/status_map.json --workers "${ORBITCU_FIRMS_WORKERS:-4}"
   fi
 fi
 

@@ -46,17 +46,39 @@ def typical_level(days: list[int], min_months: int = 3) -> float:
     return float(np.median(hot)) if len(hot) >= min_months else 0.0
 
 
+SENSOR_LABEL = {"VIIRS_SNPP": "VIIRS S-NPP", "VIIRS_NOAA20": "VIIRS NOAA-20"}
+
+
 def build_data(firms_dir: Path, start: str, end: str, radius_km: float = 1.5,
-               sites_csv: Path = SITES_CSV) -> dict:
+               sites_csv: Path = SITES_CSV, sensor: str = "VIIRS_SNPP",
+               earlier_dir: Path | None = None, earlier_from: str | None = None,
+               earlier_sensor: str = "VIIRS_SNPP") -> dict:
+    """Monthly detection days of every site from ``start`` to ``end`` (cache in ``firms_dir``).
+
+    With ``earlier_dir`` and ``earlier_from`` the map starts at ``earlier_from`` and the
+    months before ``start`` are read from ``earlier_dir``, the cache of another VIIRS
+    satellite (both carry the same 375 m instrument). This keeps a 12-month map when one
+    satellite stops delivering (S-NPP has sent almost no detections since November 2026)."""
+    split = earlier_dir is not None and earlier_from is not None and earlier_from < start
+    if split:
+        before = str(pd.Period(start, freq="M") - 1)
+        map_start = earlier_from
+    else:
+        map_start = start
     sites = pd.read_csv(sites_csv)
     reg = pd.read_csv(REGISTRY_DIR / "smelter_registry.csv")[["id", "operator_activity_evidence"]]
     sites = sites.merge(reg, on="id", how="left")
-    months = [str(p) for p in pd.period_range(start, end, freq="M")]
+    months = [str(p) for p in pd.period_range(map_start, end, freq="M")]
     out = []
     for r in sites.itertuples(index=False):
         df = load_cached(firms_dir, r.id)
         m = monthly_detection_days(df, r.lat, r.lon, radius_km, start=start, end=end)
         days = [int(v) for v in m.values]
+        if split:
+            old = load_cached(earlier_dir, r.id)
+            m0 = monthly_detection_days(old, r.lat, r.lon, radius_km, start=earlier_from, end=before)
+            days = [int(v) for v in m0.values] + days
+            df = pd.concat([old, df], ignore_index=True)
         out.append({
             "id": r.id,
             "name": r.smelter,
@@ -75,7 +97,9 @@ def build_data(firms_dir: Path, start: str, end: str, radius_km: float = 1.5,
     return {
         "months": months,
         "radius_km": radius_km,
-        "sensor": "VIIRS S-NPP 375 m (NASA FIRMS ; archive SP, puis NRT pour les derniers mois)",
+        "sensor": (f"{SENSOR_LABEL[earlier_sensor]} jusqu'à {before}, puis {SENSOR_LABEL[sensor]} "
+                   "375 m (NASA FIRMS)" if split else
+                   f"{SENSOR_LABEL[sensor]} 375 m (NASA FIRMS ; archive SP, puis NRT pour les derniers mois)"),
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "sites": out,
     }
@@ -209,6 +233,11 @@ def main(argv=None):
     p.add_argument("--workers", type=int, default=6, help="parallel FIRMS requests (default 6)")
     p.add_argument("--sensor", default="VIIRS_SNPP", choices=["VIIRS_SNPP", "VIIRS_NOAA20"],
                    help="VIIRS satellite (default S-NPP; NOAA-20 feeds the two-satellite activity index)")
+    p.add_argument("--earlier-dir", type=Path, default=None,
+                   help="cache of the other VIIRS satellite, read (never downloaded) for the map's "
+                        "months before --start; needs --earlier-from")
+    p.add_argument("--earlier-from", default=None,
+                   help="first month YYYY-MM of the map when --earlier-dir is given")
     p.add_argument("--open", action="store_true", help="open the page in the web browser")
     a = p.parse_args(argv)
     start, end = default_months(a.months)
@@ -216,7 +245,10 @@ def main(argv=None):
     missing = []
     if not a.no_download:
         missing = fetch_history(a.firms_dir, start, end, refresh=a.refresh, sensor=a.sensor, workers=a.workers)
-    data = build_data(a.firms_dir, start, end, a.radius_km)
+    other = "VIIRS_NOAA20" if a.sensor == "VIIRS_SNPP" else "VIIRS_SNPP"
+    data = build_data(a.firms_dir, start, end, a.radius_km, sensor=a.sensor,
+                      earlier_dir=a.earlier_dir, earlier_from=a.earlier_from, earlier_sensor=other)
+    start = data["months"][0]
     if a.json:
         a.json.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     out = render(data, a.out).resolve()
