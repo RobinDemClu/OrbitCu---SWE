@@ -77,7 +77,7 @@ orbitcu serve --dir output --open         # serve the page at http://localhost:8
 
 The results folder (weekly status since 2019, index, estimates, nowcast,
 trading history, about 0.3 GB) is not stored in Git: it lives in the project's
-Azure storage under `results/`, from which the daily job restores it. Every
+Azure storage under `work/current/results/`, restored to `/work/results` on the VM before each daily run. Every
 command has `-h`, and the report's appendix "Using the code" lists them all.
 
 ### 4. Run in Docker
