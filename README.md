@@ -44,7 +44,7 @@ Kubernetes.
 git clone https://github.com/RobinDemClu/OrbitCu---SWE.git
 cd OrbitCu---SWE
 pip install -e ".[dev,era5,s5p,emissions]"
-pytest                        # 90 unit tests, no internet and no key needed
+pytest                        # 91 unit tests, no internet and no key needed
 ```
 
 ### 2. Set the two free data keys

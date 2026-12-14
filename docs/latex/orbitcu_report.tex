@@ -474,7 +474,7 @@ Maps and coordinates & rasterio, shapely, pyproj & Cut the box around each smelt
 Data storage & numpy, pandas, pyarrow; Parquet, CSV, JSON, GeoTIFF files & Hold tables and image cut-outs; Parquet for large tables, CSV for results meant to be read\\
 Statistics and models & scipy, xarray, netCDF4 & Fit the \SOtwo{} plume model, compute the statistical tests (bootstrap, Diebold--Mariano, regressions) and read gridded weather data\\
 Figures and results page & matplotlib; HTML with d3 (embedded) & Draw the report figures; build the results page, a single file that opens without internet\\
-Tests & pytest (90 tests, no internet needed), GitHub Actions & Check every job and every date rule automatically at each change to the code\\
+Tests & pytest (91 tests, no internet needed), GitHub Actions & Check every job and every date rule automatically at each change to the code\\
 Containers and scheduling & Docker, Kubernetes (Kustomize), rclone, Azure Blob storage & Package the code into one image, run it every day, keep a copy of the data (Section~\ref{sec:deploy})\\
 Version control & Git, GitHub (\code{developpement} $\rightarrow$ \code{main}) & Keep the history of the code, the fixed trading rules and this report\\
 Report & LaTeX (pdflatex), TikZ & Write this document and draw its diagrams\\
@@ -550,7 +550,7 @@ The whole chain, from the downloads to the results page, runs automatically ever
 \node[hd] at (17.6,5.4) {OUTSIDE SERVICES};
 % build column
 \node[o,text width=34mm] (repo) at (0,3.3) {\textbf{Code repository}\\{\scriptsize \texttt{orbitcu} package, smelter list,}\\{\scriptsize Kubernetes files}};
-\node[d,text width=34mm] (ci) at (0,0.2) {\textbf{Checks at every change}\\{\scriptsize 90 tests on 3 Python versions,}\\{\scriptsize image build, run on a test cluster,}\\{\scriptsize scan for leaked keys}};
+\node[d,text width=34mm] (ci) at (0,0.2) {\textbf{Checks at every change}\\{\scriptsize 91 tests on 3 Python versions,}\\{\scriptsize image build, run on a test cluster,}\\{\scriptsize scan for leaked keys}};
 \node[d,text width=34mm] (img) at (0,-3.0) {\textbf{Container image}\\{\scriptsize one sealed package per version}\\{\scriptsize (GitHub image registry)}};
 \draw[arr] (repo)--(ci);
 \draw[arr] (ci)--(img);
@@ -1324,7 +1324,7 @@ cd OrbitCu-{}-{}-SWE\\
 pip install -e ".[dev,era5,s5p,emissions]"\\
 \$env:FIRMS\_MAP\_KEY = "your\_key"\qquad \# free: firms.modaps.eosdis.nasa.gov/api/map\_key\\
 \$env:CDSAPI\_KEY = "your\_token"\qquad \# Copernicus CDS account\\
-pytest\qquad\qquad\qquad\qquad\qquad\quad \# 90 tests, no internet needed
+pytest\qquad\qquad\qquad\qquad\qquad\quad \# 91 tests, no internet needed
 \end{tcolorbox}
 On Linux or macOS use \code{export FIRMS\_MAP\_KEY=...}; in \code{cmd}, \code{set FIRMS\_MAP\_KEY=...}. To keep a key on Windows: \code{setx FIRMS\_MAP\_KEY "..."}, then open a new terminal. Keys are never committed.
 
